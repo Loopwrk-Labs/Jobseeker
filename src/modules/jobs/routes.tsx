@@ -22,6 +22,7 @@ import { notFoundPage } from '../../views/notfound';
 import { RejectionPanel, getRejection } from '../rejections/routes';
 import { TrustBadge, TrustPanel } from '../trust/view';
 import { scamSignals } from '../trust/signals';
+import { StageDots, TodoChip, NextIvChip, StagePanel, STAGE_KEYS } from './stage';
 import {
   listJobs,
   getJob,
@@ -42,6 +43,9 @@ type Vars = { user: SessionUser | null };
 export const jobRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 const OK_MSG: Record<string, string> = {
+  stage: 'Faza procesa je sačuvana.',
+  todo: 'Zadatak je sačuvan.',
+  tododone: 'Zadatak je označen kao urađen.',
   trust: 'Ocena legitimnosti je sačuvana.',
   rej: 'Odbijenica je sačuvana.',
   rejtpl: 'Odgovor je vraćen na šablon.',
@@ -147,6 +151,11 @@ jobRoutes.get('/jobs', async (c) => {
   const statusSel = stQ.filter(isStatus) as JobStatus[];
   const active = statusSel.length ? statusSel : view === 'board' ? STATUSES : (['review', 'ready', 'applied', 'interview', 'offer'] as JobStatus[]);
   const jobs = await listJobs(c.env.DB, { status: active, level, q: q || undefined, sort });
+  const nextIv = new Map<number, string>();
+  if (view === 'board') {
+    const { results } = await c.env.DB.prepare("SELECT job_id, MIN(starts_at) AS at FROM interviews WHERE starts_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 hour') GROUP BY job_id").all<{ job_id: number; at: string }>();
+    for (const r of results ?? []) nextIv.set(r.job_id, r.at);
+  }
   const ok = c.req.query('ok');
 
   const link = (over: Record<string, string | string[] | undefined>) => {
@@ -238,6 +247,9 @@ jobRoutes.get('/jobs', async (c) => {
                         <div class="name">{j.title}</div>
                         <div class="co">{j.company}</div>
                         <SalaryTag job={j} />
+                        {['applied', 'interview', 'offer'].includes(j.status) && <StageDots job={j} />}
+                        <TodoChip job={j} />
+                        <NextIvChip at={nextIv.get(j.id)} />
                         <div class="foot">
                           <LevelTag level={j.level} />
                           <FitBadge fit={j.fit} />
@@ -598,6 +610,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
               <div class="stack">
                 {tab === 'pregled' && (
                   <>
+                    {['applied', 'interview', 'offer'].includes(job.status) && <StagePanel job={job} />}
                     {(job.status === 'rejected' || rej) && <RejectionPanel job={job} r={rej} rounds={pastRounds} />}
                     {trustTop && <TrustPanel job={job} signals={signals} />}
                     <div class="panel">
@@ -870,6 +883,36 @@ jobRoutes.post('/jobs/:id/edit', async (c) => {
   if (typeof input === 'string') return c.redirect(`/jobs/${id}?edit=1`);
   await updateJob(c.env.DB, id, input, user.name);
   return c.redirect(`/jobs/${id}?ok=saved`);
+});
+
+jobRoutes.post('/jobs/:id/stage', async (c) => {
+  const user = c.get('user') as SessionUser;
+  const id = Number(c.req.param('id'));
+  const b = await c.req.parseBody();
+  const st = String(b.stage);
+  if (!STAGE_KEYS.includes(st as any)) return c.redirect(`/jobs/${id}#proces`);
+  // Reaching an interview-type stage also moves the card to the Intervju column; Ponuda moves it to Ponuda.
+  const status = st === 'offer' ? 'offer' : st === 'applied' ? null : 'interview';
+  const r = await c.env.DB.prepare(
+    `UPDATE jobs SET stage = ?, status = CASE WHEN ? IS NULL OR status IN ('rejected') THEN status ELSE ? END, updated_at = datetime('now') WHERE id = ?`,
+  ).bind(st, status, status, id).run();
+  if (!r.meta.changes) return c.redirect('/jobs');
+  await addEvent(c.env.DB, id, user.name, `Faza procesa: ${st}.`);
+  return c.redirect(`/jobs/${id}?ok=stage#proces`);
+});
+
+jobRoutes.post('/jobs/:id/todo', async (c) => {
+  const user = c.get('user') as SessionUser;
+  const id = Number(c.req.param('id'));
+  const b = await c.req.parseBody();
+  const done = b.done === '1';
+  const todo = done ? null : String(b.todo ?? '').trim() || null;
+  const due = done || !todo ? null : /^\d{4}-\d{2}-\d{2}$/.test(String(b.todo_due)) ? String(b.todo_due) : null;
+  const prev = await c.env.DB.prepare('SELECT todo FROM jobs WHERE id = ?').bind(id).first<{ todo: string | null }>();
+  if (!prev) return c.redirect('/jobs');
+  await c.env.DB.prepare("UPDATE jobs SET todo = ?, todo_due = ?, updated_at = datetime('now') WHERE id = ?").bind(todo, due, id).run();
+  await addEvent(c.env.DB, id, user.name, done ? `Urađeno: ${prev.todo ?? 'zadatak'}.` : todo ? `Zadatak: ${todo}${due ? ` (rok ${due})` : ''}.` : 'Zadatak uklonjen.');
+  return c.redirect(`/jobs/${id}?ok=${done ? 'tododone' : 'todo'}#proces`);
 });
 
 jobRoutes.post('/jobs/:id/trust', async (c) => {

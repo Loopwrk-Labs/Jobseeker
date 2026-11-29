@@ -464,3 +464,35 @@ a.next-step{display:block;color:inherit;text-decoration:none}
 .trust-check{font-size:.86rem;margin:8px 0 10px;padding-left:18px;display:grid;gap:4px}
 .trust-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .trust-form select{width:auto}
+
+/* Hiring-process stage squares and the task waiting on Alex */
+.stage-dots{display:flex;align-items:center;gap:3px;margin-top:8px}
+.stage-dots .sd{width:11px;height:11px;border-radius:3px;background:var(--surface-2);border:1px solid var(--hairline-strong)}
+.stage-dots .sd.done{background:var(--green);border-color:var(--green)}
+.stage-dots .sd.cur{background:var(--blue,#3b82f6);border-color:var(--blue,#3b82f6)}
+.stage-dots .sd.wait{background:var(--amber,#f5a524);border-color:var(--amber,#f5a524)}
+.stage-dots .sd.rej{background:var(--red);border-color:var(--red)}
+.stage-dots .sd-label{font-family:'IBM Plex Mono',monospace;font-size:.62rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-dim);margin-left:5px}
+.todo-chip{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;margin-top:8px;padding:6px 8px;border-radius:6px;font-size:.78rem;line-height:1.3;background:color-mix(in srgb,var(--amber,#f5a524) 12%,transparent);border:1px solid color-mix(in srgb,var(--amber,#f5a524) 45%,transparent)}
+.todo-chip .todo-k{font-family:'IBM Plex Mono',monospace;font-size:.6rem;text-transform:uppercase;letter-spacing:.05em;color:var(--amber,#f5a524);font-weight:700}
+.todo-chip .todo-t{color:var(--ink);font-weight:600}
+.todo-chip .todo-d{color:var(--ink-dim);font-family:'IBM Plex Mono',monospace;font-size:.68rem}
+.todo-chip.soon,.todo-chip.late{background:color-mix(in srgb,var(--red) 12%,transparent);border-color:color-mix(in srgb,var(--red) 50%,transparent)}
+.todo-chip.soon .todo-k,.todo-chip.late .todo-k,.todo-chip.late .todo-d{color:var(--red)}
+.iv-chip{margin-top:8px;padding:5px 8px;border-radius:6px;font-size:.76rem;font-weight:600;color:var(--blue,#3b82f6);background:color-mix(in srgb,var(--blue,#3b82f6) 10%,transparent);border:1px solid color-mix(in srgb,var(--blue,#3b82f6) 40%,transparent)}
+.stage-pick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.stage-pick .sp{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;border-radius:8px;border:1px solid var(--hairline)}
+.stage-pick .sp:hover{border-color:var(--hairline-strong)}
+.stage-pick .sp-sq{width:18px;height:18px;border-radius:4px;background:var(--surface-2);border:1px solid var(--hairline-strong)}
+.stage-pick .sp.done .sp-sq{background:var(--green);border-color:var(--green)}
+.stage-pick .sp.cur .sp-sq{background:var(--blue,#3b82f6);border-color:var(--blue,#3b82f6)}
+.stage-pick .sp.wait .sp-sq{background:var(--amber,#f5a524);border-color:var(--amber,#f5a524)}
+.stage-pick .sp.rej .sp-sq{background:var(--red);border-color:var(--red)}
+.stage-pick .sp.cur,.stage-pick .sp.wait,.stage-pick .sp.rej{border-color:var(--ink-faint)}
+.stage-pick .sp-l{font-size:.74rem;color:var(--ink-dim);text-align:center}
+.todo-form{margin-top:14px}
+.todo-form .k{display:block;font-size:.8rem;color:var(--ink-dim);margin-bottom:6px}
+.todo-row{display:flex;gap:8px;flex-wrap:wrap}
+.todo-row input[name=todo]{flex:1 1 220px}
+.todo-row input[type=date]{width:auto}
+@media (max-width:700px){.stage-pick{grid-template-columns:repeat(3,1fr)}}

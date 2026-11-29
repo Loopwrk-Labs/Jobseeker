@@ -84,6 +84,9 @@ export interface JobRow {
   trust: 'ok' | 'caution' | 'scam' | null;
   trust_notes: string | null;
   trust_checked_at: string | null;
+  stage: 'applied' | 'screen' | 'task' | 'interview' | 'final' | 'offer' | null;
+  todo: string | null;
+  todo_due: string | null;
 }
 
 export interface EventRow {
