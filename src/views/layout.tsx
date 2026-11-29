@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { href: '/stats', key: 'stats', label: 'Statistika' },
   { href: '/calculator', key: 'calculator', label: 'Kalkulator' },
   { href: '/agent', key: 'agent', label: 'Agent' },
+  { href: '/platforms', key: 'platforms', label: 'Platforme' },
   { href: '/excluded', key: 'excluded', label: 'Izbačeni' },
   { href: '/profile', key: 'profile', label: 'Profil i kriterijumi' },
 ] as const;

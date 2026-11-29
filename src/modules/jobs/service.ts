@@ -7,6 +7,7 @@ export interface JobFilter {
   level?: JobLevel;
   q?: string;
   sort?: 'fit' | 'found' | 'updated' | 'company';
+  platform?: number;
 }
 
 export async function listJobs(db: D1Database, f: JobFilter = {}): Promise<JobRow[]> {
@@ -19,6 +20,10 @@ export async function listJobs(db: D1Database, f: JobFilter = {}): Promise<JobRo
   if (f.level) {
     where.push('level = ?');
     args.push(f.level);
+  }
+  if (f.platform) {
+    where.push('platform_id = ?');
+    args.push(f.platform);
   }
   if (f.q) {
     where.push('(company LIKE ? OR title LIKE ? OR domain LIKE ?)');

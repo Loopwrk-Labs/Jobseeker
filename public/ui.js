@@ -26,6 +26,19 @@
     } catch (e) { /* older browsers: harmless */ }
   }
 
+  // ---- Selects that save on change (e.g. platform session status), and forms that ask before submitting.
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el && el.matches && el.matches('select[data-autosubmit]') && el.form) {
+      if (el.form.requestSubmit) el.form.requestSubmit(); else el.form.submit();
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    var msg = form && form.getAttribute && form.getAttribute('data-confirm');
+    if (msg && !window.confirm(msg)) e.preventDefault();
+  });
+
   // ---- Saved views: save what is on screen right now (live search changes the URL without a reload).
   document.addEventListener('submit', function (e) {
     var form = e.target;

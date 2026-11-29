@@ -87,6 +87,7 @@ export interface JobRow {
   stage: 'applied' | 'screen' | 'task' | 'interview' | 'final' | 'offer' | null;
   todo: string | null;
   todo_due: string | null;
+  platform_id: number | null;
 }
 
 export interface EventRow {
@@ -129,3 +130,23 @@ export interface RunRow {
 
 /** Days after applying until a follow-up is suggested. */
 export const FOLLOW_UP_DAYS = 10;
+
+export interface PlatformRow {
+  id: number;
+  name: string;
+  url: string | null;
+  search_url: string | null;
+  kind: 'api' | 'board' | 'freelance' | 'fractional' | 'expert' | 'ats' | 'community';
+  account: 'none' | 'active' | 'verify' | 'pending' | 'excluded';
+  login: 'yes' | 'no' | 'expired' | 'unknown';
+  access: 'public' | 'api' | 'session' | 'partial' | 'blocked' | 'unknown';
+  in_search: number;
+  priority: number;
+  notes: string | null;
+  last_checked_at: string | null;
+  last_result: 'ok' | 'empty' | 'blocked' | 'error' | null;
+  last_found: number | null;
+  last_note: string | null;
+  created_at: string;
+  updated_at: string;
+}

@@ -150,7 +150,12 @@ jobRoutes.get('/jobs', async (c) => {
   const stQ = c.req.queries('status') ?? [];
   const statusSel = stQ.filter(isStatus) as JobStatus[];
   const active = statusSel.length ? statusSel : view === 'board' ? STATUSES : (['review', 'ready', 'applied', 'interview', 'offer'] as JobStatus[]);
-  const jobs = await listJobs(c.env.DB, { status: active, level, q: q || undefined, sort });
+  const platformQ = Number(c.req.query('platform')) || undefined;
+  const platformName = platformQ
+    ? (await c.env.DB.prepare('SELECT name FROM platforms WHERE id = ?').bind(platformQ).first<{ name: string }>())?.name ?? null
+    : null;
+  const platform = platformName ? platformQ : undefined;
+  const jobs = await listJobs(c.env.DB, { status: active, level, q: q || undefined, sort, platform });
   const nextIv = new Map<number, string>();
   if (view === 'board') {
     const { results } = await c.env.DB.prepare("SELECT job_id, MIN(starts_at) AS at FROM interviews WHERE starts_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 hour') GROUP BY job_id").all<{ job_id: number; at: string }>();
@@ -160,7 +165,7 @@ jobRoutes.get('/jobs', async (c) => {
 
   const link = (over: Record<string, string | string[] | undefined>) => {
     const p = new URLSearchParams();
-    const merged: Record<string, string | string[] | undefined> = { view: view === 'grid' ? 'grid' : undefined, q: q || undefined, level, sort: sort === 'fit' ? undefined : sort, status: statusSel, ...over };
+    const merged: Record<string, string | string[] | undefined> = { view: view === 'grid' ? 'grid' : undefined, q: q || undefined, level, sort: sort === 'fit' ? undefined : sort, status: statusSel, platform: platform ? String(platform) : undefined, ...over };
     for (const [k, v] of Object.entries(merged)) {
       if (Array.isArray(v)) v.forEach((x) => p.append(k, x));
       else if (v) p.set(k, v);
@@ -199,6 +204,12 @@ jobRoutes.get('/jobs', async (c) => {
             </a>
           ))}
           <span class="faint mono" style="font-size:.7rem">|</span>
+          {platformName && (
+            <>
+              <a href={link({ platform: undefined })} class="chip" style="border-color:var(--ink);color:var(--ink)" title="Ukloni filter">Platforma: {platformName} ×</a>
+              <span class="faint mono" style="font-size:.7rem">|</span>
+            </>
+          )}
           <a href={link({ level: undefined })} class="chip" style={!level ? 'border-color:var(--ink);color:var(--ink)' : ''}>Svi nivoi</a>
           <a href={link({ level: 'head' })} class="chip" style={level === 'head' ? 'border-color:var(--ink);color:var(--ink)' : ''}>Head/Senior</a>
           <a href={link({ level: 'mid' })} class="chip" style={level === 'mid' ? 'border-color:var(--ink);color:var(--ink)' : ''}>Mid</a>
@@ -533,6 +544,9 @@ jobRoutes.get('/jobs/:id', async (c) => {
     tab === 'plata' ? c.env.DB.prepare('SELECT * FROM salary_research WHERE job_id = ?').bind(id).first<MarketRow>() : Promise.resolve(null),
     getRejection(c.env.DB, id),
   ]);
+  const plat = job.platform_id
+    ? await c.env.DB.prepare('SELECT id, name FROM platforms WHERE id = ?').bind(job.platform_id).first<{ id: number; name: string }>()
+    : null;
   const pastRounds = ivs.filter((x) => new Date(x.starts_at).getTime() <= Date.now()).length;
   const signals = scamSignals(job, people);
   const trustTop = job.trust === 'scam' || job.trust === 'caution' || signals.some((x) => x.level === 'red');
@@ -562,6 +576,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
               <FitBadge fit={job.fit} />
               {salary && <SalaryTag job={job} />}
               <a href="#legitimnost" class="trust-link"><TrustBadge trust={job.trust} /></a>
+              {plat && <a href={`/platforms/${plat.id}`} class="chip-s" title="Platforma na kojoj je agent našao oglas">via {plat.name}</a>}
             </div>
           </div>
           <div class="inline-actions">

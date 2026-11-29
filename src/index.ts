@@ -17,6 +17,7 @@ import { pushRoutes } from './modules/push/routes';
 import { runNotifications } from './modules/push/service';
 import { fathomRoutes } from './modules/fathom/routes';
 import { rejectionRoutes } from './modules/rejections/routes';
+import { platformRoutes } from './modules/platforms/routes';
 import { notFoundPage } from './views/notfound';
 
 const app = new Hono<{ Bindings: Env; Variables: { user: SessionUser | null } }>();
@@ -50,6 +51,7 @@ app.route('/', statsRoutes);
 app.route('/', pushRoutes);
 app.route('/', fathomRoutes);
 app.route('/', rejectionRoutes);
+app.route('/', platformRoutes);
 
 app.notFound((c) => notFoundPage(c));
 
