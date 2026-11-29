@@ -11,7 +11,8 @@ export const profileRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 const SECTIONS = [
   { key: 'profile', title: 'Profil (iz CV-ja)', hint: 'Agent piše cover lettere i CV bulletе samo iz ovoga. Ništa što ovde ne piše ne sme da izmisli.' },
-  { key: 'criteria', title: 'Kriterijumi pretrage', hint: 'Uloge, nivoi, lokacija, domeni i pravila koja agent primenjuje svako jutro.' },
+  { key: 'criteria', title: 'Pretraga: šta ulazi u tracker', hint: 'Grupe uloga, tvrdi filteri (jedino što izbacuje oglas), ocena, firme i izvori. Samo ovo odlučuje koji oglasi stižu na tablu.' },
+  { key: 'procedure', title: 'Postupak agenta', hint: 'Kako agent popunjava podatke: risks, plata, paketi, Gmail, odbijenice, STAR, provera legitimnosti, faze. Ovde ništa ne izbacuje oglase.' },
 ] as const;
 
 profileRoutes.get('/profile', async (c) => {
@@ -27,7 +28,7 @@ profileRoutes.get('/profile', async (c) => {
         <div class="page-head">
           <div>
             <h1>Profil i kriterijumi</h1>
-            <div class="sub">Agent pre svakog rada čita ove dve sekcije iz baze.</div>
+            <div class="sub">Agent pre svakog rada čita ove sekcije iz baze.</div>
           </div>
         </div>
         {SECTIONS.map((s, i) => (
