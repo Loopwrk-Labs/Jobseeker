@@ -7,6 +7,7 @@ import { statusCounts, followUpsDue, listJobs } from './jobs/service';
 import { upcomingInterviews } from './calendar/service';
 import { fmtWhen } from '../lib/tz';
 import { RunButtons } from './agent/fire';
+import { vocative } from '../lib/vocative';
 
 type Vars = { user: SessionUser | null };
 export const dashboardRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -134,7 +135,7 @@ dashboardRoutes.get('/', async (c) => {
         {firedErr && <Flash kind="err">{firedErr}</Flash>}
         <div class="page-head">
           <div>
-            <h1>{greet}, {user.name.split(' ')[0]}</h1>
+            <h1>{greet}, {vocative(user.name.split(' ')[0])}</h1>
             <div class="sub">{day} · {n === 0 ? 'ništa ne čeka tebe' : `${n} ${plural(n, 'stvar', 'stvari', 'stvari')} za danas`}</div>
           </div>
         </div>
