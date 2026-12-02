@@ -4,17 +4,11 @@ import { BrandLogo } from './logo';
 import { initials } from './helpers';
 
 const NAV_ITEMS = [
-  { href: '/', key: 'dashboard', label: 'Pregled' },
-  { href: '/jobs', key: 'jobs', label: 'Poslovi' },
-  { href: '/calendar', key: 'calendar', label: 'Kalendar' },
-  { href: '/contacts', key: 'contacts', label: 'Kontakti' },
-  { href: '/materials', key: 'materials', label: 'Materijali' },
-  { href: '/stats', key: 'stats', label: 'Statistika' },
-  { href: '/calculator', key: 'calculator', label: 'Kalkulator' },
-  { href: '/agent', key: 'agent', label: 'Agent' },
-  { href: '/platforms', key: 'platforms', label: 'Platforme' },
-  { href: '/excluded', key: 'excluded', label: 'Izbačeni' },
-  { href: '/profile', key: 'profile', label: 'Profil i kriterijumi' },
+  { href: '/', key: 'dashboard', label: 'Danas', also: [] as string[] },
+  { href: '/jobs', key: 'jobs', label: 'Oglasi', also: ['excluded'] },
+  { href: '/calendar', key: 'calendar', label: 'Intervjui', also: ['contacts'] },
+  { href: '/materials', key: 'materials', label: 'Moji materijali', also: [] },
+  { href: '/settings', key: 'settings', label: 'Podešavanja', also: ['profile', 'agent', 'platforms', 'calculator', 'stats'] },
 ] as const;
 
 function NavIcon({ name }: { name: string }) {
@@ -90,6 +84,15 @@ function NavIcon({ name }: { name: string }) {
           <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path>
         </svg>
       );
+    case 'settings':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"></path>
+          <circle cx="16" cy="6" r="2"></circle>
+          <circle cx="10" cy="12" r="2"></circle>
+          <circle cx="18" cy="18" r="2"></circle>
+        </svg>
+      );
     case 'profile':
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -144,7 +147,7 @@ export const Layout: FC<{ title: string; active: string; user: SessionUser; chil
           </a>
           <nav class="nav" aria-label="Glavni meni">
             {NAV_ITEMS.map((item) => (
-              <a href={item.href} class={active === item.key ? 'active' : ''}>
+              <a href={item.href} class={active === item.key || (item.also as readonly string[]).includes(active) ? 'active' : ''}>
                 <NavIcon name={item.key} />
                 {item.label}
               </a>

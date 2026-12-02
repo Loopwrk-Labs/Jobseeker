@@ -25,6 +25,7 @@ import { RejectionPanel, getRejection } from '../rejections/routes';
 import { TrustBadge, TrustPanel } from '../trust/view';
 import { scamSignals } from '../trust/signals';
 import { StageDots, TodoChip, NextIvChip, StagePanel, STAGE_KEYS } from './stage';
+import { ReadyHero, ReviewHero, DetailCards } from './overview';
 import {
   listJobs,
   getJob,
@@ -184,13 +185,13 @@ jobRoutes.get('/jobs', async (c) => {
   };
 
   return c.html(
-    <Layout title="Poslovi" active="jobs" user={user}>
+    <Layout title="Oglasi" active="jobs" user={user}>
       <Topbar q={q} right={<a href="/jobs/new" class="btn btn-solid btn-sm">+ Dodaj posao</a>} />
       <div class="content">
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
         <div class="page-head">
           <div>
-            <h1>Poslovi</h1>
+            <h1>Oglasi</h1>
             <div class="sub">
               {jobs.length} {statusSel.length ? 'u izabranim statusima' : view === 'board' ? 'ukupno' : 'aktivnih (bez odbijenih)'}
               {q ? ` · pretraga „${q}"` : ''}
@@ -394,7 +395,7 @@ function JobForm({ job, action, error, isNew = false }: { job?: Partial<JobRow>;
 function NewJobPage({ user, job, raw = '', applied = true, info, err }: { user: SessionUser; job?: Partial<JobRow>; raw?: string; applied?: boolean; info?: string | null; err?: string | null }) {
   return (
     <Layout title="Novi posao" active="jobs" user={user}>
-      <Topbar crumb={<><a href="/jobs">Poslovi</a> / <b>Novi</b></>} />
+      <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b>Novi</b></>} />
       <div class="content" style="max-width:900px">
         <div class="page-head"><div><h1>Dodaj posao</h1><div class="sub">Nalepi link oglasa i klikni „Uvezi“: oglas se odmah sačuva, a agent pri sledećem pokretanju dopuni fit, nivo, domen i rizike.</div></div></div>
         <form method="post" action="/jobs/import" class="mat-search import-row">
@@ -466,7 +467,7 @@ jobRoutes.post('/jobs/new', async (c) => {
   if (typeof input === 'string') {
     return c.html(
       <Layout title="Novi posao" active="jobs" user={user}>
-        <Topbar crumb={<><a href="/jobs">Poslovi</a> / <b>Novi</b></>} />
+        <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b>Novi</b></>} />
         <div class="content" style="max-width:900px"><JobForm action="/jobs/new" error={input} isNew /></div>
       </Layout>,
       400,
@@ -546,7 +547,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
     jobInterviews(c.env.DB, id),
     jobContacts(c.env.DB, id, job.company),
     tab === 'prijava' ? listCvs(c.env.DB) : Promise.resolve([]),
-    tab === 'plata' ? c.env.DB.prepare('SELECT * FROM salary_research WHERE job_id = ?').bind(id).first<MarketRow>() : Promise.resolve(null),
+    tab === 'plata' || tab === 'pregled' ? c.env.DB.prepare('SELECT * FROM salary_research WHERE job_id = ?').bind(id).first<MarketRow>() : Promise.resolve(null),
     getRejection(c.env.DB, id),
   ]);
   const cvSrc = await cvFor(c.env.DB, job);
@@ -572,7 +573,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
 
   return c.html(
     <Layout title={`${job.title} · ${job.company}`} active="jobs" user={user}>
-      <Topbar crumb={<><a href="/jobs">Poslovi</a> / <b>{job.company}</b></>} />
+      <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b>{job.company}</b></>} />
       <div class="content job-page">
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
 
@@ -590,7 +591,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
             </div>
           </div>
           <div class="inline-actions">
-            {link && <a href={link} target="_blank" rel="noopener noreferrer" class="btn btn-solid btn-sm">Otvori oglas ↗</a>}
+            {link && job.status !== 'ready' && job.status !== 'review' && <a href={link} target="_blank" rel="noopener noreferrer" class="btn btn-line btn-sm">Otvori oglas ↗</a>}
             <a href={`/jobs/${id}?edit=1`} class="btn btn-line btn-sm">Izmeni</a>
           </div>
         </div>
@@ -631,48 +632,34 @@ jobRoutes.get('/jobs/:id', async (c) => {
               ))}
             </nav>
 
+            {tab === 'pregled' && (
+              <div class="ov">
+                {job.status === 'ready' && <ReadyHero job={job} pkg={pkg} cvSrc={cvSrc} ats={ats} link={link} />}
+                {job.status === 'review' && <ReviewHero job={job} link={link} />}
+                {['applied', 'interview', 'offer'].includes(job.status) && <StagePanel job={job} />}
+                {(job.status === 'rejected' || rej) && <RejectionPanel job={job} r={rej} rounds={pastRounds} />}
+                {trustTop && <TrustPanel job={job} signals={signals} />}
+                <div class="ov-h">Detalji oglasa</div>
+                <DetailCards job={job} facts={facts} notes={notes} pay={pay} salary={salary} signals={signals} people={people} ivs={ivs} events={events} market={market} link={link} host={job.url ? hostOf(job.url) : null} sourceLabel={SOURCE_LABEL[job.source]} />
+                <div class="ov-foot">
+                  {!trustTop && <TrustPanel job={job} signals={signals} />}
+                  <details class="panel danger-zone" id="ukloni">
+                    <summary>Ukloni posao</summary>
+                    <form method="post" action={`/jobs/${id}/exclude`} style="margin-top:12px">
+                      <div class="field"><input name="reason" placeholder="Razlog (npr. ne primaju Srbiju)" /></div>
+                      <button type="submit" class="btn btn-line btn-sm" style="width:100%;justify-content:center">Izbaci, agent ga više ne vraća</button>
+                    </form>
+                    <form method="post" action={`/jobs/${id}/delete`} style="margin-top:8px" onsubmit="return confirm('Obrisati ovaj posao? Agent može ponovo da ga nađe.')">
+                      <button type="submit" class="btn btn-danger btn-sm" style="width:100%;justify-content:center">Samo obriši</button>
+                    </form>
+                  </details>
+                </div>
+              </div>
+            )}
+
+            {tab !== 'pregled' && (
             <div class="layout">
               <div class="stack">
-                {tab === 'pregled' && (
-                  <>
-                    {['applied', 'interview', 'offer'].includes(job.status) && <StagePanel job={job} />}
-                    {(job.status === 'rejected' || rej) && <RejectionPanel job={job} r={rej} rounds={pastRounds} />}
-                    {trustTop && <TrustPanel job={job} signals={signals} />}
-                    <div class="panel">
-                      <div class="panel-head"><h3>Osnovno</h3></div>
-                      <div class="kv kv-4">
-                        <div><div class="k">Plata (oglas)</div><div class="v">{salary ? <SalaryTag job={job} /> : pay ? <span class={/nije navedena|not stated/i.test(pay) ? 'faint' : 'salary-offer'}>{pay}</span> : <span class="faint">nije navedena</span>}</div></div>
-                        <div><div class="k">Lokacija</div><div class="v">{job.location ?? '—'}</div></div>
-                        <div><div class="k">Ugovor</div><div class="v">{job.contract_type ?? '—'}</div></div>
-                        <div><div class="k">Domen</div><div class="v">{job.domain ?? '—'}</div></div>
-                      </div>
-                    </div>
-
-                    {facts.length > 0 && (
-                      <div class="panel">
-                        <div class="panel-head"><h3>Uslovi rada</h3><span class="legend"><i class="t-good"></i>dobro <i class="t-warn"></i>pazi <i class="t-bad"></i>problem</span></div>
-                        <div class="facts">{facts.map((f) => <FactTile f={f} />)}</div>
-                      </div>
-                    )}
-
-                    {notes.length > 0 && (
-                      <div class="panel">
-                        <div class="panel-head"><h3>Na šta da obratiš pažnju</h3></div>
-                        <ul class="notes-list">
-                          {notes.map((n) => <li>{n.label && <b>{n.label}: </b>}{n.text}</li>)}
-                        </ul>
-                      </div>
-                    )}
-
-                    <div class="panel">
-                      <div class="panel-head"><h3>Moje beleške</h3><a href={`/jobs/${id}?edit=1`} class="faint mono" style="font-size:.7rem">izmeni →</a></div>
-                      {job.notes ? <div class="prose" style="padding:0">{raw(renderMarkdown(job.notes, { breaks: true }))}</div> : <div class="faint" style="font-size:.88rem">Još nema beležaka. Agent ovo polje nikad ne menja.</div>}
-                    </div>
-
-                    {!trustTop && <TrustPanel job={job} signals={signals} />}
-                  </>
-                )}
-
                 {tab === 'prijava' && (
                   <div class="panel" id="ats">
                     <div class="panel-head">
@@ -932,6 +919,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                 </details>
               </div>
             </div>
+            )}
           </>
         )}
       </div>

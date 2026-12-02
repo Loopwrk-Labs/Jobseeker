@@ -1,8 +1,54 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser, Theme } from '../../types';
+import { Layout, Topbar } from '../../views/layout';
 
 type Vars = { user: SessionUser | null };
 export const settingsRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
+
+const GROUPS: { h: string; items: [string, string, string][] }[] = [
+  {
+    h: 'Pretraga i agent',
+    items: [
+      ['/profile', 'Profil i kriterijumi', 'Tvoj profil, šta tražiš i kako agent radi.'],
+      ['/agent', 'Agent', 'Pokretanje, raspored i izveštaji sa svakog rada.'],
+      ['/platforms', 'Platforme', 'Gde agent traži, nalozi i pristup.'],
+      ['/excluded', 'Izbačeni oglasi', 'Oglasi koje agent više ne vraća.'],
+    ],
+  },
+  {
+    h: 'Alati',
+    items: [
+      ['/contacts', 'Kontakti', 'Recruiteri i ljudi u firmama.'],
+      ['/stats', 'Statistika', 'Kako ide pretraga kroz vreme.'],
+      ['/calculator', 'Kalkulator plate', 'Bruto, neto i poređenje ponuda.'],
+    ],
+  },
+];
+
+settingsRoutes.get('/settings', async (c) => {
+  const user = c.get('user') as SessionUser;
+  return c.html(
+    <Layout title="Podešavanja" active="settings" user={user}>
+      <Topbar crumb={<b>Podešavanja</b>} />
+      <div class="content">
+        <div class="page-head"><div><h1>Podešavanja</h1><div class="sub">Sve što ne radiš svaki dan, na jednom mestu.</div></div></div>
+        {GROUPS.map((g) => (
+          <section class="set-group">
+            <div class="dn-h">{g.h}</div>
+            <div class="set-grid">
+              {g.items.map(([href, t, d]) => (
+                <a href={href} class="set-card">
+                  <b>{t}</b>
+                  <span>{d}</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </Layout>,
+  );
+});
 
 settingsRoutes.post('/me/theme', async (c) => {
   const user = c.get('user') as SessionUser;
