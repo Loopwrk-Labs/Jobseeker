@@ -36,6 +36,7 @@ export function InterviewItem({ r, showJob = true, back, fb, rec }: { r: Intervi
           {link ? <> · <a href={link} target="_blank" rel="noopener noreferrer">link za poziv ↗</a></> : r.location ? ` · ${r.location}` : ''}
         </div>
         {r.notes && <div class="prewrap" style="font-size:.84rem;margin-top:4px">{r.notes}</div>}
+        <BriefBlock r={r} back={back} started={started} />
         {(started || fb) && <FeedbackBlock r={r} fb={fb} back={back} />}
         {rec && <RecordingBlock r={r} rec={rec} />}
       </div>
@@ -49,6 +50,36 @@ export function InterviewItem({ r, showJob = true, back, fb, rec }: { r: Intervi
           <button class="btn btn-line btn-sm" type="submit">Obriši</button>
         </form>
       </div>
+    </div>
+  );
+}
+
+function BriefBlock({ r, back, started }: { r: InterviewRow; back: string; started: boolean }) {
+  const req = (label: string) => (
+    <form method="post" action={`/interviews/${r.id}/brief`} style="display:inline">
+      <input type="hidden" name="back" value={back} />
+      <button class="btn btn-line btn-sm" type="submit">{label}</button>
+    </form>
+  );
+  if (r.brief) {
+    return (
+      <details class="brief" open={!started}>
+        <summary>
+          <span class="brief-k">Brief za intervju</span>
+          {r.brief_at && <span class="faint mono" style="font-size:.68rem"> · {fmtDateTime(r.brief_at)}</span>}
+          {r.brief_status === 'requested' && <span class="faint" style="font-size:.74rem"> · osvežavanje zatraženo</span>}
+        </summary>
+        <div class="prose brief-body">{raw(renderMarkdown(r.brief))}</div>
+        {r.brief_status !== 'requested' && <div style="margin-top:8px">{req('Osveži brief')}</div>}
+      </details>
+    );
+  }
+  if (started) return null;
+  return (
+    <div class="brief-empty">
+      {r.brief_status === 'requested'
+        ? <span class="faint" style="font-size:.8rem">Brief je zatražen: agent ga piše u sledećem pokretanju.</span>
+        : <>{req('Zatraži brief')} <span class="faint" style="font-size:.78rem">Agent ga sam piše za intervjue u narednih 14 dana.</span></>}
     </div>
   );
 }
@@ -451,6 +482,12 @@ async function saveInterview(c: any, id: number | null) {
 }
 calendarRoutes.post('/interviews', (c) => saveInterview(c, null));
 calendarRoutes.post('/interviews/:id', (c) => saveInterview(c, Number(c.req.param('id'))));
+calendarRoutes.post('/interviews/:id/brief', async (c) => {
+  const id = Number(c.req.param('id'));
+  const b = await c.req.parseBody();
+  await c.env.DB.prepare(`UPDATE interviews SET brief_status = 'requested', updated_at = datetime('now') WHERE id = ?`).bind(id).run();
+  return c.redirect(safeBack(b.back, '/calendar?view=intervjui'));
+});
 calendarRoutes.post('/interviews/:id/delete', async (c) => {
   const b = await c.req.parseBody();
   await c.env.DB.prepare('DELETE FROM interviews WHERE id = ?').bind(Number(c.req.param('id'))).run();

@@ -18,6 +18,8 @@ import { raw } from 'hono/html';
 const fmtMoney = (n: number, cur: string) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(n)} ${cur}`;
 import { fmtWhen } from '../../lib/tz';
 import { parseDateInput, stripDashes } from '../../lib/format';
+import { atsScan, atsTone } from '../../lib/ats';
+import { cvFor, jobCvLinks } from '../cv/service';
 import { notFoundPage } from '../../views/notfound';
 import { RejectionPanel, getRejection } from '../rejections/routes';
 import { TrustBadge, TrustPanel } from '../trust/view';
@@ -43,6 +45,9 @@ type Vars = { user: SessionUser | null };
 export const jobRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 const OK_MSG: Record<string, string> = {
+  cv: 'CV za ovaj oglas je sačuvan.',
+  ats: 'Tekst oglasa je sačuvan; ATS poklapanje je preračunato.',
+  cvlink: 'Napravljen je novi link za CV.',
   stage: 'Faza procesa je sačuvana.',
   todo: 'Zadatak je sačuvan.',
   tododone: 'Zadatak je označen kao urađen.',
@@ -544,6 +549,10 @@ jobRoutes.get('/jobs/:id', async (c) => {
     tab === 'plata' ? c.env.DB.prepare('SELECT * FROM salary_research WHERE job_id = ?').bind(id).first<MarketRow>() : Promise.resolve(null),
     getRejection(c.env.DB, id),
   ]);
+  const cvSrc = await cvFor(c.env.DB, job);
+  const ats = atsScan(job.description, cvSrc ? `${cvSrc.markdown}\n${pkg?.cv_bullets ?? ''}` : null, job.ats_keywords);
+  const cvLinks = tab === 'prijava' ? await jobCvLinks(c.env.DB, id) : [];
+  const origin = new URL(c.req.url).origin;
   const plat = job.platform_id
     ? await c.env.DB.prepare('SELECT id, name FROM platforms WHERE id = ?').bind(job.platform_id).first<{ id: number; name: string }>()
     : null;
@@ -574,6 +583,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
             <div class="job-meta">
               <LevelTag level={job.level} />
               <FitBadge fit={job.fit} />
+              {ats && <a href={`/jobs/${id}?tab=prijava#ats`} class={`chip-s ats-chip ats-${atsTone(ats.score)}`} title="Poklapanje CV-a sa ključnim rečima iz oglasa">ATS {ats.score}%</a>}
               {salary && <SalaryTag job={job} />}
               <a href="#legitimnost" class="trust-link"><TrustBadge trust={job.trust} /></a>
               {plat && <a href={`/platforms/${plat.id}`} class="chip-s" title="Platforma na kojoj je agent našao oglas">via {plat.name}</a>}
@@ -664,7 +674,38 @@ jobRoutes.get('/jobs/:id', async (c) => {
                 )}
 
                 {tab === 'prijava' && (
-                  <div class="panel">
+                  <div class="panel" id="ats">
+                    <div class="panel-head">
+                      <h3>ATS poklapanje</h3>
+                      {ats && <span class="faint mono" style="font-size:.68rem">{ats.mode === 'agent' ? 'ključni zahtevi iz oglasa (agent)' : 'rečnik pojmova iz oglasa'}</span>}
+                    </div>
+                    {ats ? (
+                      <>
+                        <div class="ats-row">
+                          <div class={`ats-score ats-${atsTone(ats.score)}`}><b>{ats.score}%</b><span>{ats.matched.length} od {ats.matched.length + ats.missing.length}</span></div>
+                          <div class="ats-lists">
+                            {ats.missing.length > 0 && <div><div class="k">Fali u CV-u</div><div class="ats-chips">{ats.missing.map((m) => <span class="ats-miss">{m}</span>)}</div></div>}
+                            {ats.matched.length > 0 && <div><div class="k">Ima u CV-u</div><div class="ats-chips">{ats.matched.map((m) => <span class="ats-hit">{m}</span>)}</div></div>}
+                          </div>
+                        </div>
+                        <div class="faint" style="font-size:.8rem;margin-top:8px">Dodaj u CV samo ono što stvarno radiš. Proverava se {cvSrc?.origin === 'tailored' ? 'prilagođen CV' : `CV „${cvSrc?.versionName}“`}{pkg?.cv_bullets ? ' i CV bulleti iz paketa' : ''}.</div>
+                      </>
+                    ) : (
+                      <div class="faint" style="font-size:.88rem">{cvSrc ? 'Nema teksta oglasa. Agent ga upisuje za nove oglase; za ovaj ga nalepi ispod.' : 'Nema CV teksta. Dodaj CV verziju u Materijalima.'}</div>
+                    )}
+                    <details style="margin-top:10px">
+                      <summary class="panel-sum">{job.description ? 'Tekst oglasa i ključni zahtevi' : '+ Nalepi tekst oglasa'}</summary>
+                      <form method="post" action={`/jobs/${id}/description`} style="margin-top:12px">
+                        <div class="field"><label>Tekst oglasa</label><textarea name="description" rows={10}>{job.description ?? ''}</textarea></div>
+                        <div class="field"><label>Ključni zahtevi (zarezom; ako je prazno, koristi se ugrađeni rečnik)</label><input name="ats_keywords" value={job.ats_keywords ?? ''} /></div>
+                        <div class="form-actions"><button class="btn btn-solid btn-sm" type="submit">Sačuvaj i preračunaj</button></div>
+                      </form>
+                    </details>
+                  </div>
+                )}
+
+                {tab === 'prijava' && (
+                  <div class="panel" id="cv">
                     <div class="panel-head"><h3>CV za ovaj oglas</h3><a href="/materials" class="faint mono" style="font-size:.7rem">CV verzije →</a></div>
                     {cvs.length === 0 ? (
                       <div class="faint" style="font-size:.88rem">Još nema CV verzija. Dodaj ih u <a href="/materials">Materijali</a>; agent će birati pravu za svaki oglas.</div>
@@ -681,6 +722,50 @@ jobRoutes.get('/jobs/:id', async (c) => {
                         })()}
                       </form>
                     )}
+                    {cvSrc && (
+                      <div class="cv-tailor">
+                        <div class="cv-tailor-head">
+                          <span class={`chip-s ${cvSrc.origin === 'tailored' ? 'cv-tailored' : ''}`}>
+                            {cvSrc.origin === 'tailored' ? `Prilagođen za ovaj oglas${job.cv_tailored_at ? ` · ${fmtDate(job.cv_tailored_at)}` : ''}` : `Osnovna verzija: ${cvSrc.versionName}`}
+                          </span>
+                          <a class="btn btn-solid btn-sm" href={`/jobs/${id}/cv`} target="_blank">CV kao PDF ↗</a>
+                        </div>
+                        {cvSrc.origin !== 'tailored' && <div class="faint" style="font-size:.82rem;margin-top:6px">Agent pravi prilagođen CV uz paket za oglase sa ocenom 7+. Možeš i sam: izmeni tekst ispod i sačuvaj.</div>}
+                        <details style="margin-top:10px">
+                          <summary class="panel-sum">{cvSrc.origin === 'tailored' ? 'Izmeni prilagođen CV' : '+ Napravi prilagođen CV od ove verzije'}</summary>
+                          <form method="post" action={`/jobs/${id}/cv-tailored`} style="margin-top:12px">
+                            <div class="field"><label>CV (Markdown)</label><textarea name="cv_tailored" rows={18} class="mono-ta">{cvSrc.markdown}</textarea></div>
+                            <div class="form-actions">
+                              {cvSrc.origin === 'tailored' && <button class="btn btn-line btn-sm" type="submit" name="clear" value="1" style="margin-right:auto">Vrati osnovnu verziju</button>}
+                              <button class="btn btn-solid btn-sm" type="submit">Sačuvaj prilagođen CV</button>
+                            </div>
+                          </form>
+                        </details>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {tab === 'prijava' && cvSrc && (
+                  <div class="panel" id="cvlink">
+                    <div class="panel-head"><h3>Link za CV sa praćenjem</h3></div>
+                    <div class="faint" style="font-size:.84rem;margin-bottom:10px">Pošalji link umesto PDF-a: vidiš kad i odakle je CV otvoren i dobiješ notifikaciju. Tvoja otvaranja se ne broje.</div>
+                    {cvLinks.map((l) => (
+                      <div class={`cvl ${l.active ? '' : 'off'}`}>
+                        <div class="cvl-main">
+                          <div class="cvl-url mono" id={`cvl-${l.id}`}>{`${origin}/cv/${l.token}`}</div>
+                          <div class="faint" style="font-size:.78rem">
+                            {l.label ? `${l.label} · ` : ''}{l.views ? `otvoren ${l.views}×, poslednji put ${fmtDateTime(l.last_view_at!)}` : 'još nije otvoren'}{l.active ? '' : ' · isključen'}
+                          </div>
+                        </div>
+                        <button type="button" class="btn btn-line btn-sm" data-copy-text={`${origin}/cv/${l.token}`}>Kopiraj</button>
+                        <form method="post" action={`/cv-links/${l.id}/toggle`}><button class="btn btn-line btn-sm" type="submit">{l.active ? 'Isključi' : 'Uključi'}</button></form>
+                      </div>
+                    ))}
+                    <form method="post" action={`/jobs/${id}/cv-links`} class="cvl-new">
+                      <div class="field" style="flex:1;margin:0"><input name="label" placeholder="Za koga (npr. recruiter, forma)" /></div>
+                      <button class="btn btn-solid btn-sm" type="submit">Napravi link</button>
+                    </form>
                   </div>
                 )}
 

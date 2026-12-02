@@ -88,6 +88,10 @@ export interface JobRow {
   todo: string | null;
   todo_due: string | null;
   platform_id: number | null;
+  description: string | null;
+  ats_keywords: string | null;
+  cv_tailored: string | null;
+  cv_tailored_at: string | null;
 }
 
 export interface EventRow {

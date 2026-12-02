@@ -18,6 +18,7 @@ import { runNotifications } from './modules/push/service';
 import { fathomRoutes } from './modules/fathom/routes';
 import { rejectionRoutes } from './modules/rejections/routes';
 import { platformRoutes } from './modules/platforms/routes';
+import { cvRoutes } from './modules/cv/routes';
 import { notFoundPage } from './views/notfound';
 
 const app = new Hono<{ Bindings: Env; Variables: { user: SessionUser | null } }>();
@@ -31,7 +32,8 @@ app.use('*', loadUser);
 // /fathom/webhook by Fathom's HMAC signature.
 const PUBLIC_PATHS = new Set(['/login', '/setup', '/calendar.ics', '/fathom/webhook']);
 app.use('*', async (c, next) => {
-  if (PUBLIC_PATHS.has(c.req.path)) return next();
+  // /cv/<token>: shareable CV links (random 22-char token per link, can be switched off).
+  if (PUBLIC_PATHS.has(c.req.path) || /^\/cv\/[A-Za-z0-9_-]{16,}$/.test(c.req.path)) return next();
   if (!c.get('user')) return c.redirect('/login');
   return next();
 });
@@ -52,6 +54,7 @@ app.route('/', pushRoutes);
 app.route('/', fathomRoutes);
 app.route('/', rejectionRoutes);
 app.route('/', platformRoutes);
+app.route('/', cvRoutes);
 
 app.notFound((c) => notFoundPage(c));
 

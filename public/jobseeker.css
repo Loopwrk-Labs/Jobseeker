@@ -542,3 +542,36 @@ a.next-step{display:block;color:inherit;text-decoration:none}
 .pf-del{margin-top:18px}
 #dodaj summary{cursor:pointer;list-style:none}
 #dodaj[open] summary{margin-bottom:14px}
+
+/* ---- ATS match, tailored CV, CV links, interview brief */
+.ats-chip{font-family:'IBM Plex Mono',monospace}
+.ats-chip.ats-good{color:var(--green);border-color:color-mix(in srgb,var(--green) 50%,transparent)}
+.ats-chip.ats-warn{color:var(--amber,#f5a524);border-color:color-mix(in srgb,var(--amber,#f5a524) 50%,transparent)}
+.ats-chip.ats-bad{color:var(--red);border-color:color-mix(in srgb,var(--red) 50%,transparent)}
+.ats-row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.ats-score{flex:none;width:96px;height:96px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;border:3px solid var(--hairline-strong)}
+.ats-score b{font-family:'Archivo',sans-serif;font-size:1.6rem;line-height:1}
+.ats-score span{font-family:'IBM Plex Mono',monospace;font-size:.62rem;color:var(--ink-faint);margin-top:4px}
+.ats-score.ats-good{border-color:var(--green)} .ats-score.ats-good b{color:var(--green)}
+.ats-score.ats-warn{border-color:var(--amber,#f5a524)} .ats-score.ats-warn b{color:var(--amber,#f5a524)}
+.ats-score.ats-bad{border-color:var(--red)} .ats-score.ats-bad b{color:var(--red)}
+.ats-lists{flex:1;min-width:220px;display:flex;flex-direction:column;gap:10px}
+.ats-lists .k{font-family:'IBM Plex Mono',monospace;font-size:.64rem;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-faint);margin-bottom:5px}
+.ats-chips{display:flex;flex-wrap:wrap;gap:5px}
+.ats-chips span{font-size:.76rem;padding:2px 8px;border-radius:100px;border:1px solid var(--hairline-strong)}
+.ats-miss{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent)!important;background:color-mix(in srgb,var(--red) 8%,transparent)}
+.ats-hit{color:var(--ink-dim)}
+.cv-tailor{margin-top:14px;padding-top:12px;border-top:1px solid var(--hairline)}
+.cv-tailor-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.chip-s.cv-tailored{color:var(--green);border-color:color-mix(in srgb,var(--green) 50%,transparent)}
+.cvl{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--hairline)}
+.cvl.off{opacity:.55}
+.cvl-main{flex:1;min-width:0}
+.cvl-url{font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cvl form{margin:0}
+.cvl-new{display:flex;gap:8px;margin-top:12px}
+.brief{margin-top:8px;border:1px solid color-mix(in srgb,var(--green) 35%,transparent);border-radius:var(--radius-s);padding:8px 10px;background:color-mix(in srgb,var(--green) 5%,transparent)}
+.brief summary{cursor:pointer;list-style:none}
+.brief-k{font-family:'IBM Plex Mono',monospace;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--green)}
+.brief-body{padding:8px 0 0!important;font-size:.88rem}
+.brief-empty{margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}

@@ -9,6 +9,9 @@ export interface InterviewRow {
   notes: string | null;
   reminded_at: string | null;
   source: string;
+  brief?: string | null;
+  brief_status?: 'requested' | 'ready' | null;
+  brief_at?: string | null;
   company?: string | null;
   job_title?: string | null;
 }
