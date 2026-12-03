@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser, JobRow } from '../../types';
+import { STATUSES, STATUS_LABEL, STATUS_COLOR } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
 import { hostOf } from '../../views/helpers';
 import { parseRisks } from '../jobs/facts';
@@ -94,6 +95,61 @@ function Breakdown({ title, rows }: { title: string; rows: Agg[] }) {
   );
 }
 
+function Donut({ parts }: { parts: { label: string; n: number; color: string }[] }) {
+  const total = parts.reduce((a, p) => a + p.n, 0);
+  if (!total) return <div class="faint">Nema podataka.</div>;
+  const R = 42, C = 2 * Math.PI * R;
+  let off = 0;
+  return (
+    <div class="st-donut">
+      <svg viewBox="0 0 110 110">
+        {parts.map((p) => {
+          const len = (p.n / total) * C;
+          const el = <circle cx="55" cy="55" r={R} fill="none" stroke={p.color} stroke-width="16" stroke-dasharray={`${Math.max(len - 1.5, 0.5)} ${C}`} stroke-dashoffset={-off} transform="rotate(-90 55 55)"><title>{p.label}: {p.n}</title></circle>;
+          off += len;
+          return el;
+        })}
+        <text x="55" y="58" text-anchor="middle" class="dn-donut-n">{total}</text>
+      </svg>
+      <ul>{parts.map((p) => <li><i style={`background:${p.color}`}></i>{p.label}<b>{p.n}</b></li>)}</ul>
+    </div>
+  );
+}
+
+function Stacked({ cols }: { cols: { label: string; iv: number; rej: number; wait: number; note: string }[] }) {
+  const max = Math.max(1, ...cols.map((c) => c.iv + c.rej + c.wait));
+  return (
+    <div class="st-stack">
+      {cols.map((c) => {
+        const n = c.iv + c.rej + c.wait;
+        return (
+          <div class="sc" title={`${c.label}: ${n} prijava (intervju ${c.iv}, odbijeno ${c.rej}, čeka ${c.wait})${c.note ? ` · ${c.note}` : ''}`}>
+            <div class="n mono">{n || ''}</div>
+            <div class="bars" style={`height:${Math.round((n / max) * 170)}px`}>
+              {c.wait > 0 && <i style={`flex:${c.wait};background:#f5a524`}></i>}
+              {c.rej > 0 && <i style={`flex:${c.rej};background:var(--bad)`}></i>}
+              {c.iv > 0 && <i style={`flex:${c.iv};background:#4f8cff`}></i>}
+            </div>
+            <div class="l mono">{c.label}</div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function HBars({ rows }: { rows: { label: string; a: number; b: number }[] }) {
+  const max = Math.max(1, ...rows.map((r) => r.a));
+  return (
+    <div class="st-h">
+      {rows.map((r) => (
+        <div class="row"><span class="l">{r.label}</span><span class="bar"><i class="a" style={`width:${(r.a / max) * 100}%`}></i><i class="b" style={`width:${(r.b / max) * 100}%`}></i></span><b>{r.a}</b></div>
+      ))}
+      <div class="legend" style="margin-top:6px"><i class="t-sent"></i>poslato <i class="t-resp"></i>odgovorili</div>
+    </div>
+  );
+}
+
 function isoWeekStart(d: Date): string {
   const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   const day = (x.getUTCDay() + 6) % 7;
@@ -125,55 +181,116 @@ statsRoutes.get('/stats', async (c) => {
   const tot = aggregate(jobs, () => 'Sve')[0] ?? { key: '', total: 0, applied: 0, responded: 0, interviews: 0, offers: 0 };
   const rejectedAfter = jobs.filter((j) => applied(j) && j.status === 'rejected').length;
 
-  // Applications per week, last 10 weeks
-  const weeks: { w: string; n: number }[] = [];
+  const tab = (['pregled', 'grafikoni', 'tabele'] as const).find((t) => t === c.req.query('tab')) ?? 'pregled';
+
+  // Applications per week, last 12 weeks, stacked by outcome.
+  const outcome = (j: J) => (j.status === 'offer' || interviewed(j) ? 'iv' : j.status === 'rejected' ? 'rej' : 'wait');
+  const weeks: { w: string; iv: number; rej: number; wait: number }[] = [];
   const now = new Date();
-  for (let i = 9; i >= 0; i--) weeks.push({ w: isoWeekStart(new Date(now.getTime() - i * 7 * 86400000)), n: 0 });
+  for (let i = 11; i >= 0; i--) weeks.push({ w: isoWeekStart(new Date(now.getTime() - i * 7 * 86400000)), iv: 0, rej: 0, wait: 0 });
+  // Months of the current year.
+  const year = now.getUTCFullYear();
+  const months = Array.from({ length: 12 }, (_, m) => ({ m, iv: 0, rej: 0, wait: 0, found: 0 }));
   for (const j of jobs) {
+    if (j.found_at && j.found_at.startsWith(String(year))) months[Number(j.found_at.slice(5, 7)) - 1].found++;
     if (!j.applied_at) continue;
-    const w = isoWeekStart(new Date(j.applied_at + 'T12:00:00Z'));
-    const slot = weeks.find((x) => x.w === w);
-    if (slot) slot.n++;
+    const o = outcome(j);
+    const w = weeks.find((x) => x.w === isoWeekStart(new Date(j.applied_at + 'T12:00:00Z')));
+    if (w) w[o]++;
+    if (j.applied_at.startsWith(String(year))) months[Number(j.applied_at.slice(5, 7)) - 1][o]++;
   }
-  const wmax = Math.max(1, ...weeks.map((w) => w.n));
+  const MN = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'avg', 'sep', 'okt', 'nov', 'dec'];
+  const statusN = STATUSES.map((st) => ({ st, n: jobs.filter((j) => j.status === st).length })).filter((x) => x.n);
+  const bySource = aggregate(jobs, platform).slice(0, 10);
+  const byGroup = aggregate(jobs, group);
+  const funnel = [
+    ['Pronađeno', tot.total, 'var(--stage-new)'],
+    ['Poslato', tot.applied, 'var(--stage-contacted)'],
+    ['Odgovorili', tot.responded, '#f5a524'],
+    ['Intervju', tot.interviews, '#4f8cff'],
+    ['Ponuda', tot.offers, 'var(--go)'],
+  ] as const;
+
+  const TABS: [string, string][] = [['pregled', 'Pregled'], ['grafikoni', 'Grafikoni'], ['tabele', 'Tabele']];
 
   return c.html(
     <Layout title="Statistika" active="stats" user={user}>
-      <Topbar crumb={<b>Statistika prijava</b>} />
-      <div class="content" style="max-width:1100px">
+      <Topbar crumb={<><a href="/settings">Podešavanja</a> / <b>Statistika</b></>} />
+      <div class="content" style="max-width:1140px">
         <div class="page-head">
           <div>
             <h1>Statistika</h1>
             <div class="sub">Odgovor = intervju, ponuda ili odbijenica posle prijave. Tišina se ne računa kao odgovor.</div>
           </div>
         </div>
+        <nav class="tabs st-tabs">{TABS.map(([k, l]) => <a href={`/stats?tab=${k}`} class={tab === k ? 'on' : ''}>{l}</a>)}</nav>
 
-        <div class="tiles six-m">
-          {[
-            ['Pronađeno', tot.total, null],
-            ['Poslato', tot.applied, null],
-            ['Odgovorili', tot.responded, tot.applied ? `${pct(tot.responded, tot.applied)}% od poslatih` : null],
-            ['Intervju', tot.interviews, tot.applied ? `${pct(tot.interviews, tot.applied)}% od poslatih` : null],
-            ['Odbijeno', rejectedAfter, null],
-            ['Ponuda', tot.offers, null],
-          ].map(([l, n, sub]) => (
-            <div class="tile" style="--tc:var(--ink)"><div class="num">{n}</div><div class="lbl">{l}</div>{sub && <div class="faint mono" style="font-size:.66rem;margin-top:4px">{sub}</div>}</div>
-          ))}
-        </div>
-
-        <div class="panel">
-          <div class="panel-head"><h3>Poslate prijave po nedeljama</h3></div>
-          <div class="wchart">
-            {weeks.map((w) => (
-              <div class="wcol" title={`${w.n} prijava`}>
-                <div class="wn mono">{w.n || ''}</div>
-                <div class="wbar" style={`height:${(w.n / wmax) * 100}%`}></div>
-                <div class="wl mono">{w.w.slice(8, 10)}.{w.w.slice(5, 7)}.</div>
+        {tab === 'pregled' && (
+          <>
+            <div class="tiles six-m st-tiles">
+              {[
+                ['Pronađeno', tot.total, null, 'var(--stage-new)'],
+                ['Poslato', tot.applied, tot.total ? `${pct(tot.applied, tot.total)}% pronađenih` : null, 'var(--stage-contacted)'],
+                ['Odgovorili', tot.responded, tot.applied ? `${pct(tot.responded, tot.applied)}% od poslatih` : null, '#f5a524'],
+                ['Intervju', tot.interviews, tot.applied ? `${pct(tot.interviews, tot.applied)}% od poslatih` : null, '#4f8cff'],
+                ['Odbijeno', rejectedAfter, tot.applied ? `${pct(rejectedAfter, tot.applied)}% od poslatih` : null, 'var(--bad)'],
+                ['Ponuda', tot.offers, null, 'var(--go)'],
+              ].map(([l, n, sub, col]) => (
+                <div class="tile st-tile" style={`--tc:${col}`}><div class="num">{n}</div><div class="lbl">{l}</div>{sub && <div class="st-sub">{sub}</div>}</div>
+              ))}
+            </div>
+            <div class="st-grid">
+              <div class="panel">
+                <div class="panel-head"><h3>Levak: od pronađenog do ponude</h3></div>
+                <div class="st-funnel">
+                  {funnel.map(([l, n, col]) => (
+                    <div class="st-frow"><span class="l">{l}</span><span class="bar"><i style={`width:${tot.total ? Math.max((n / tot.total) * 100, n ? 1.5 : 0) : 0}%;background:${col}`}></i></span><b>{n}</b></div>
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
+              <div class="panel">
+                <div class="panel-head"><h3>Oglasi po fazama</h3></div>
+                <Donut parts={statusN.map((x) => ({ label: STATUS_LABEL[x.st], n: x.n, color: STATUS_COLOR[x.st] }))} />
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h3>Odbijenice</h3></div>
+              <div class="st-kpis">
+                <div><b>{rejList.length}</b><span>ukupno</span></div>
+                <div><b>{rejGeneric}</b><span>generičkih</span></div>
+                <div><b>{rejList.length - rejGeneric}</b><span>konkretnih</span></div>
+                <div><b>{rejOpen}</b><span>bez tvog odgovora</span></div>
+              </div>
+            </div>
+          </>
+        )}
 
+        {tab === 'grafikoni' && (
+          <>
+            <div class="legend st-legend"><i style="background:#4f8cff"></i>intervju ili ponuda <i style="background:var(--bad)"></i>odbijeno <i style="background:#f5a524"></i>čeka odgovor</div>
+            <div class="panel">
+              <div class="panel-head"><h3>Prijave po mesecima, {year}.</h3></div>
+              <Stacked cols={months.map((m) => ({ label: MN[m.m], iv: m.iv, rej: m.rej, wait: m.wait, note: m.found ? `${m.found} pronađeno` : '' }))} />
+            </div>
+            <div class="panel">
+              <div class="panel-head"><h3>Prijave po nedeljama (poslednjih 12)</h3></div>
+              <Stacked cols={weeks.map((w) => ({ label: `${w.w.slice(8, 10)}.${w.w.slice(5, 7)}.`, iv: w.iv, rej: w.rej, wait: w.wait, note: '' }))} />
+            </div>
+            <div class="st-grid">
+              <div class="panel">
+                <div class="panel-head"><h3>Poslato po izvoru</h3></div>
+                <HBars rows={bySource.map((r) => ({ label: r.key, a: r.applied, b: r.responded }))} />
+              </div>
+              <div class="panel">
+                <div class="panel-head"><h3>Poslato po grupi uloga</h3></div>
+                <HBars rows={byGroup.map((r) => ({ label: r.key, a: r.applied, b: r.responded }))} />
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === 'tabele' && (
+          <>
         {rejList.length > 0 && (
           <div class="panel flush table-wrap" style="margin-bottom:16px">
             <div class="panel-head" style="padding:16px 16px 0"><h3>Odbijenice: {rejList.length} · generičkih {rejGeneric} · bez odgovora {rejOpen}</h3></div>
@@ -221,6 +338,8 @@ statsRoutes.get('/stats', async (c) => {
           <Breakdown title="Po grupi uloga" rows={aggregate(jobs, group)} />
           <Breakdown title="Po tipu ugovora" rows={aggregate(jobs, contract)} />
         </div>
+          </>
+        )}
       </div>
     </Layout>,
   );

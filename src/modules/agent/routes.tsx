@@ -11,100 +11,60 @@ import { safeBack } from '../../lib/safe';
 type Vars = { user: SessionUser | null };
 export const agentRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
+const RUN_LINKS = [
+  ['Jutarnji agent', 'https://claude.ai/scheduled-task/trig_01LHhVjUsDnt7YjLv3T2QYQ9', 'Mejl, provera oglasa, nova pretraga, paketi i zahtevi (CV, brief). Radnim danima u 7:43 na tvom MacBooku, 15–40 min.'],
+  ['Brza Gmail provera', 'https://claude.ai/scheduled-task/trig_018XMfyQUMJarDDQMask9FoQ', 'Samo mejl: statusi, intervjui, kontakti, prepiska. Radi u cloudu, par minuta.'],
+] as const;
+
 agentRoutes.get('/agent', async (c) => {
   const user = c.get('user') as SessionUser;
-  const { results } = await c.env.DB.prepare('SELECT * FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 60').all<RunRow>();
-  const runs = results ?? [];
-  const [gmailCfg, agentCfg] = await Promise.all([getFire(c.env.DB, 'gmail'), getFire(c.env.DB, 'agent')]);
-  const f = c.req.query('fired');
-  const fired = f
-    ? f === 'ok'
-      ? { ok: true, text: c.req.query('w') === 'gmail' ? '✓ Brza Gmail provera je pokrenuta. Rezime stiže kao notifikacija.' : '✓ Agent je pokrenut na tvom MacBooku.', url: c.req.query('s') ?? null }
-      : f === 'setup'
-        ? { ok: true, text: '✓ Sačuvano. Dugme sada radi jednim klikom.', url: null }
-        : { ok: false, text: c.req.query('msg') ?? 'Nije uspelo.', url: null }
-    : null;
+  const last = await c.env.DB.prepare('SELECT * FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 1').first<RunRow>();
   return c.html(
     <Layout title="Agent" active="agent" user={user}>
-      <Topbar crumb={<b>Jutarnji agent · istorija rada</b>} />
+      <Topbar crumb={<><a href="/settings">Podešavanja</a> / <b>Agent</b></>} />
       <div class="content">
         <div class="page-head">
           <div>
             <h1>Agent</h1>
-            <div class="sub">Radi radnim danima u 7:43 na tvom računaru. Ako računar nije upaljen, u 9:17 stiže podsetnik.</div>
+            <div class="sub">Radi radnim danima u 7:43 na tvom računaru.{last && <> Poslednji rad: {fmtDateTime(last.started_at)} · <a href="/agent/log">dnevnik →</a></>}</div>
           </div>
         </div>
-        <div class="panel" id="run">
-          <div class="panel-head"><h3>Pokreni sada</h3></div>
-          {fired && <div class={`run-flash ${fired.ok ? 'ok' : 'err'}`}>{fired.text}{fired.url && <> · <a href={fired.url} target="_blank" rel="noopener noreferrer">prati sesiju ↗</a></>}</div>}
-          <div class="run-now">
-            {([['gmail', 'Brza Gmail provera', 'Čita mejl i ažurira statuse, intervjue i kontakte. Radi u cloudu, oko minut.'], ['agent', 'Ceo agent', 'Mejl, provera oglasa, nova pretraga i paketi. Radi na tvom MacBooku, 15–40 min.']] as const).map(([w, title, desc]) => {
-              const cfg = w === 'gmail' ? gmailCfg : agentCfg;
-              return (
-                <div class="run-card">
-                  <div class="mat-title">{title}</div>
-                  <div class="faint" style="font-size:.86rem">{desc}</div>
-                  {cfg ? (
-                    <form method="post" action={`/agent/fire/${w}`} class="run-form">
-                      <input type="hidden" name="back" value="/agent#run" />
-                      {w === 'agent' && <input name="text" placeholder="Opciono: fokus ovog pokretanja" />}
-                      <button type="submit" class="btn btn-solid btn-sm" data-busy="Pokrećem…">{w === 'gmail' ? 'Proveri mejl' : 'Pokreni agenta'}</button>
-                    </form>
-                  ) : (
-                    <div class="faint" style="font-size:.82rem;margin-top:10px">Nije povezano. Vidi korake ispod.</div>
-                  )}
-                </div>
-              );
-            })}
+        <div class="panel">
+          <div class="panel-head"><h3>Pokreni van rasporeda</h3></div>
+          <div class="set-grid">
+            {RUN_LINKS.map(([t, href, d]) => (
+              <a href={href} target="_blank" rel="noopener noreferrer" class="set-card"><b>{t} ↗</b><span>{d}</span><span>Otvori pa klikni „Run now“.</span></a>
+            ))}
           </div>
-          <details class="run-setup" open={!gmailCfg || !agentCfg}>
-            <summary class="panel-sum">{gmailCfg && agentCfg ? 'Podešavanje dugmića' : 'Poveži dugmiće (jednom, 2 minuta)'}</summary>
-            <ol class="steps-ol" style="margin-top:10px">
-              <li>Otvori <a href="https://claude.ai/code/routines" target="_blank" rel="noopener noreferrer">claude.ai/code/routines</a> i izaberi zadatak „{TASKS.gmail.name}“.</li>
-              <li><b>Add another trigger → API</b>, sačuvaj, pa <b>Generate token</b>. Kopiraj URL i token (token se prikazuje samo jednom).</li>
-              <li>Nalepi ih ispod. Isto ponovi za „{TASKS.agent.name}“.</li>
-            </ol>
-            {(['gmail', 'agent'] as const).map((w) => {
-              const cfg = w === 'gmail' ? gmailCfg : agentCfg;
-              return (
-                <form method="post" action={`/agent/fire/${w}/setup`} class="fire-setup">
-                  <div class="k">{w === 'gmail' ? TASKS.gmail.name : TASKS.agent.name} {cfg && <span class="tag-default">povezano</span>}</div>
-                  <input name="url" placeholder="https://api.anthropic.com/v1/claude_code/routines/…/fire" value={cfg?.url ?? ''} />
-                  <input name="token" type="password" placeholder={cfg ? 'token je sačuvan (nalepi novi da ga zameniš)' : 'sk-ant-oat01-…'} autocomplete="off" />
-                  <button class="btn btn-line btn-sm" type="submit">Sačuvaj</button>
-                  {cfg && <button class="btn btn-line btn-sm" type="submit" formaction={`/agent/fire/${w}/remove`}>Ukloni</button>}
-                </form>
-              );
-            })}
-            <div class="faint" style="font-size:.78rem;margin-top:8px">Token može samo da pokrene taj jedan zadatak; ne daje pristup nalogu. Čuva se u tvojoj bazi.</div>
-          </details>
         </div>
-
-        <div class="panel" id="pushBox">
-          <div class="panel-head"><h3>Notifikacije na telefonu</h3></div>
-          <div class="faint" style="font-size:.86rem;margin-bottom:10px">Javljam kad agent upiše intervju, odbijenicu, ponudu ili nove oglase, 1 h pre intervjua i jutarnji pregled u 8h. Na iPhone-u prvo dodaj Jobseeker na početni ekran (Safari → Share → Add to Home Screen), pa uključi ovde iz te aplikacije.</div>
-          <div class="inline-actions">
-            <button type="button" class="btn btn-solid btn-sm" id="pushBtn">Uključi notifikacije na ovom uređaju</button>
-            <button type="button" class="btn btn-line btn-sm" id="pushTest" hidden>Pošalji probnu</button>
-          </div>
-          <div class="faint" id="pushMsg" style="font-size:.82rem;margin-top:8px"></div>
-        </div>
-
         <div class="panel">
           <div class="panel-head"><h3>Šta agent radi sam</h3></div>
           <div class="prose" style="padding:0">
             <ul>
-              <li>Čita Gmail i ažurira statuse prijava (potvrda, intervju, odbijenica, ponuda).</li>
-              <li>Ponovo proverava otvorene oglase i briše one koji su zatvoreni.</li>
-              <li>Traži nove remote oglase, proverava ih na sajtu poslodavca i upisuje samo žive.</li>
-              <li>Za oglase sa ocenom 7+ pravi paket: cover letter i CV bulletе.</li>
-              <li>Pravi Gmail draftove za follow-up posle 10 dana bez odgovora.</li>
+              <li>Čita Gmail i ažurira statuse prijava, intervjue, kontakte i prepisku.</li>
+              <li>Ponovo proverava otvorene oglase i briše zatvorene.</li>
+              <li>Traži nove oglase po stubovima i upisuje samo žive.</li>
+              <li>Pravi pakete i prilagođen CV za oglase sa ocenom 7+, i CV na tvoj zahtev.</li>
+              <li>Pravi Gmail draftove za follow-up i odgovore na odbijenice.</li>
             </ul>
             <p><strong>Nikad ne šalje mejlove, ne klikće Apply i ne popunjava formulare.</strong></p>
           </div>
         </div>
+      </div>
+    </Layout>,
+  );
+});
+
+agentRoutes.get('/agent/log', async (c) => {
+  const user = c.get('user') as SessionUser;
+  const { results } = await c.env.DB.prepare('SELECT * FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 60').all<RunRow>();
+  const runs = results ?? [];
+  return c.html(
+    <Layout title="Dnevnik agenta" active="agent" user={user}>
+      <Topbar crumb={<><a href="/settings">Podešavanja</a> / <b>Dnevnik agenta</b></>} />
+      <div class="content">
+        <div class="page-head"><div><h1>Dnevnik agenta</h1><div class="sub">Svako pokretanje: šta je našao, promenio i pripremio.</div></div></div>
         <div class="panel">
-          <div class="panel-head"><h3>Pokretanja</h3></div>
           {runs.length === 0 && <div class="faint" style="font-size:.88rem">Agent još nije radio.</div>}
           {runs.map((r) => (
             <div class="run">

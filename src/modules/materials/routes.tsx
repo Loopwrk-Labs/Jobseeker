@@ -36,6 +36,23 @@ export interface StoryRow {
   raw: string | null;
   status: 'draft' | 'final';
 }
+// Answer library categories, matched from tags first, then from the question.
+const ANS_CATS = [
+  ['pay', 'Plata i uslovi', /plat|salary|compens|rate|pay|fee|budget|expect/i],
+  ['logi', 'Dostupnost i logistika', /dostup|availab|start|notice|reloc|visa|authori|time ?zone|hours|location|remote|travel|lokacij/i],
+  ['ops', 'Operations i delivery', /deliver|implement|operat|process|onboard|program|project|stakeholder|scope|tool|jira|quickbase|automat|\bai\b|workflow|sop|kpi|okr/i],
+  ['exp', 'Iskustvo i rezultati', /experien|iskust|result|rezultat|achiev|example|time (when|you)|impact|metric|challeng|conflict|lead|team|tim/i],
+  ['why', 'Motivacija i firma', /why|zašto|motiv|interest|company|firm|role|culture|values|yourself|about you|o sebi/i],
+  ['other', 'Ostalo', /.^/],
+] as const;
+type AnsCat = (typeof ANS_CATS)[number][0];
+function ansCat(a: { question: string; tags: string | null }): AnsCat {
+  const tags = (a.tags ?? '').toLowerCase();
+  for (const [k, label, re] of ANS_CATS) if (tags && (re.test(tags) || tags.includes(label.toLowerCase()))) return k;
+  for (const [k, , re] of ANS_CATS) if (re.test(a.question)) return k;
+  return 'other';
+}
+
 export interface AnswerRow {
   id: number;
   question: string;
@@ -318,44 +335,59 @@ materialsRoutes.get('/materials', async (c) => {
       .all<AnswerRow>();
     const rows = results ?? [];
     const editing = edit ? rows.find((x) => x.id === edit) ?? (await c.env.DB.prepare('SELECT * FROM answers WHERE id = ?').bind(edit).first<AnswerRow>()) : null;
+    const showForm = !!editing || c.req.query('new') === '1';
+    const groups = ANS_CATS.map(([k, label]) => ({ k, label, items: rows.filter((r) => ansCat(r) === k) })).filter((g) => g.items.length);
     body = (
       <>
-        {!search0 && <div class="panel">
-          <div class="panel-head">
-            <h3>{editing ? 'Izmeni odgovor' : 'Novi odgovor'}</h3>
-            {!editing && <AskClaude prompt={PROMPTS.answersImport()} label="Uvezi iz paketa za prijavu" />}
+        <div class="ans-bar">
+          <div class="ans-chips">
+            {groups.map((g) => <a href={`#cat-${g.k}`} class="chip-s">{g.label} <b>{g.items.length}</b></a>)}
           </div>
-          <form method="post" action={editing ? `/materials/answers/${editing.id}` : '/materials/answers'}>
-            <div class="field"><label>Pitanje *</label><input name="question" required placeholder="npr. Tell us about a time you managed a complex calendar" value={editing?.question ?? ''} /></div>
-            <div class="field"><label>Odgovor *</label><textarea name="answer" required rows={editing ? 10 : 5}>{editing?.answer ?? ''}</textarea></div>
-            <div class="form-grid">
-              <div class="field"><label>Tagovi (zarezom)</label><input name="tags" placeholder="motivacija, remote, plata" value={editing?.tags ?? ''} /></div>
-              <div class="field"><label>Firma (opciono)</label><input name="company" value={editing?.company ?? ''} /></div>
-            </div>
-            <div class="form-actions">
-              {editing && <a href="/materials?tab=answers" class="btn btn-line btn-sm">Otkaži</a>}
-              <button type="submit" class="btn btn-solid btn-sm">Sačuvaj</button>
-            </div>
-          </form>
-        </div>}
-        {rows.length === 0 && <div class="panel"><div class="faint">{search ? 'Ništa ne odgovara pretrazi.' : 'Biblioteka je prazna. Odgovori koje pišemo za forme se čuvaju ovde.'}</div></div>}
-        <div class="stack">
-          {rows.map((a) => (
-            <details class="panel answer" open={!!search0}>
-              <summary>
-                <span class="q">{a.question}</span>
-                <span class="faint mono" style="font-size:.7rem">{[a.company, ...tagList(a.tags)].filter(Boolean).join(' · ')}</span>
-              </summary>
-              <div class="prewrap" style="margin-top:10px">{a.answer}</div>
-              <div class="mat-actions" style="margin-top:12px">
-                <button type="button" class="btn btn-solid btn-sm" data-copy-text={a.answer}>Kopiraj odgovor</button>
-                {a.job_id && <a href={`/jobs/${a.job_id}`} class="btn btn-line btn-sm">Oglas</a>}
-                <a href={`/materials?tab=answers&edit=${a.id}`} class="btn btn-line btn-sm">Izmeni</a>
-                <form method="post" action={`/materials/answers/${a.id}/delete`} onsubmit="return confirm('Obrisati odgovor?')"><button class="btn btn-line btn-sm" type="submit">Obriši</button></form>
-              </div>
-            </details>
-          ))}
+          {!showForm && <a href="/materials?tab=answers&new=1" class="btn btn-go btn-sm">+ Novi odgovor</a>}
         </div>
+        {showForm && (
+          <div class="panel ans-form">
+            <div class="panel-head">
+              <h3>{editing ? 'Izmeni odgovor' : 'Novi odgovor'}</h3>
+              {!editing && <AskClaude prompt={PROMPTS.answersImport()} label="Uvezi iz paketa za prijavu" />}
+            </div>
+            <form method="post" action={editing ? `/materials/answers/${editing.id}` : '/materials/answers'}>
+              <div class="field"><label>Pitanje *</label><input name="question" required placeholder="npr. Tell us about a time you managed a complex calendar" value={editing?.question ?? ''} /></div>
+              <div class="field"><label>Odgovor *</label><textarea name="answer" required rows={editing ? 10 : 6}>{editing?.answer ?? ''}</textarea></div>
+              <div class="form-grid">
+                <div class="field"><label>Tagovi (zarezom; kategoriju možeš i ovde da zadaš, npr. „plata“)</label><input name="tags" placeholder="motivacija, remote, plata" value={editing?.tags ?? ''} /></div>
+                <div class="field"><label>Firma (opciono)</label><input name="company" value={editing?.company ?? ''} /></div>
+              </div>
+              <div class="form-actions">
+                <a href="/materials?tab=answers" class="btn btn-line btn-sm">Otkaži</a>
+                <button type="submit" class="btn btn-go btn-sm">Sačuvaj</button>
+              </div>
+            </form>
+          </div>
+        )}
+        {rows.length === 0 && <div class="panel"><div class="faint">{search ? 'Ništa ne odgovara pretrazi.' : 'Biblioteka je prazna. Odgovori koje pišemo za forme se čuvaju ovde.'}</div></div>}
+        {groups.map((g) => (
+          <section class="ans-cat" id={`cat-${g.k}`}>
+            <div class="ans-cat-h"><span class={`ans-dot c-${g.k}`}></span>{g.label}<span class="faint">{g.items.length}</span></div>
+            <div class="ans-grid">
+              {g.items.map((a) => (
+                <details class={`ans-card c-${g.k}`} open={!!search0}>
+                  <summary>
+                    <span class="q">{a.question}</span>
+                    <span class="meta">{[a.company, ...tagList(a.tags)].filter(Boolean).join(' · ')}</span>
+                  </summary>
+                  <div class="prewrap ans-text">{a.answer}</div>
+                  <div class="mat-actions">
+                    <button type="button" class="btn btn-go btn-sm" data-copy-text={a.answer}>Kopiraj</button>
+                    {a.job_id && <a href={`/jobs/${a.job_id}`} class="btn btn-line btn-sm">Oglas</a>}
+                    <a href={`/materials?tab=answers&edit=${a.id}`} class="btn btn-line btn-sm">Izmeni</a>
+                    <form method="post" action={`/materials/answers/${a.id}/delete`} onsubmit="return confirm('Obrisati odgovor?')"><button class="btn btn-line btn-sm" type="submit">Obriši</button></form>
+                  </div>
+                </details>
+              ))}
+            </div>
+          </section>
+        ))}
       </>
     );
   }

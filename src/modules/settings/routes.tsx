@@ -10,7 +10,8 @@ const GROUPS: { h: string; items: [string, string, string][] }[] = [
     h: 'Pretraga i agent',
     items: [
       ['/profile', 'Profil i kriterijumi', 'Tvoj profil, šta tražiš i kako agent radi.'],
-      ['/agent', 'Agent', 'Pokretanje, raspored i izveštaji sa svakog rada.'],
+      ['/agent', 'Agent', 'Šta radi, raspored i pokretanje van rasporeda.'],
+      ['/agent/log', 'Dnevnik agenta', 'Svako pokretanje: šta je našao, promenio i pripremio.'],
       ['/platforms', 'Platforme', 'Gde agent traži, nalozi i pristup.'],
       ['/excluded', 'Izbačeni oglasi', 'Oglasi koje agent više ne vraća.'],
     ],

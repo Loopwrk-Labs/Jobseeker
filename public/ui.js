@@ -182,3 +182,24 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+// Sortable tables (th[data-k]) and clickable rows (tr[data-href]).
+document.addEventListener('click', function (e) {
+  var th = e.target.closest && e.target.closest('table[data-sortable] th[data-k]');
+  if (th) {
+    var table = th.closest('table'), tb = table.tBodies[0], k = +th.dataset.k, num = th.hasAttribute('data-num');
+    var dir = th.dataset.dir === 'asc' ? 'desc' : 'asc';
+    table.querySelectorAll('th[data-k]').forEach(function (x) { delete x.dataset.dir; });
+    th.dataset.dir = dir;
+    var rows = Array.prototype.slice.call(tb.rows);
+    rows.sort(function (a, b) {
+      var x = a.cells[k].dataset.v || a.cells[k].textContent, y = b.cells[k].dataset.v || b.cells[k].textContent;
+      var r = num ? (parseFloat(x) || 0) - (parseFloat(y) || 0) : x.localeCompare(y, 'sr');
+      return dir === 'asc' ? r : -r;
+    });
+    rows.forEach(function (r) { tb.appendChild(r); });
+    return;
+  }
+  var tr = e.target.closest && e.target.closest('tr[data-href]');
+  if (tr && !e.target.closest('a,button,input,select,form')) window.location.href = tr.dataset.href;
+});

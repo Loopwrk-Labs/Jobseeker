@@ -287,42 +287,46 @@ jobRoutes.get('/jobs', async (c) => {
           </div>
         ) : (
           <div class="panel flush table-wrap">
-            <table class="wide compact">
+            <table class="wide compact jt" data-sortable>
               <thead>
                 <tr>
-                  <th>Pozicija</th>
-                  <th>Nivo</th>
-                  <th>Fit</th>
-                  <th>Status</th>
-                  <th>Plata (oglas)</th>
-                  <th>Lokacija</th>
-                  <th>Zašto / rizici</th>
+                  <th data-k="0">Firma</th>
+                  <th data-k="1">Pozicija</th>
+                  <th data-k="2">Stub</th>
+                  <th data-k="3">Status</th>
+                  <th data-k="4" data-num>Fit</th>
+                  <th data-k="5">Lokacija · ugovor</th>
                   <th>Sledeći korak</th>
-                  <th>Link</th>
-                  <th>Pronađeno</th>
+                  <th data-k="7">Datum</th>
                 </tr>
               </thead>
               <tbody>
-                {jobs.map((j) => (
-                  <tr>
-                    <td>
-                      <a href={`/jobs/${j.id}`} class="job-title">{j.title}</a>
-                      <div class="job-co">{j.company}</div>
-                    </td>
-                    <td><LevelTag level={j.level} /></td>
-                    <td><FitBadge fit={j.fit} /></td>
-                    <td>
-                      <StatusPill status={j.status} />
-                      {dueTag(j) && <div style="margin-top:4px">{dueTag(j)}</div>}
-                    </td>
-                    <td style="white-space:nowrap">{salaryText(j) ? <SalaryTag job={j} /> : <span class="faint">—</span>}</td>
-                    <td class="wrap" style="min-width:160px">{j.location ?? '—'}</td>
-                    <td class="wrap">{j.risks ? <RisksText text={j.risks} /> : '—'}</td>
-                    <td class="wrap" style="min-width:180px">{lastStep(j.next_step) ?? '—'}</td>
-                    <td>{safeUrl(j.url) ? <a class="host" href={safeUrl(j.url)!} target="_blank" rel="noopener noreferrer">{hostOf(j.url)} ↗</a> : '—'}</td>
-                    <td class="mono" style="font-size:.74rem">{fmtDate(j.found_at)}</td>
-                  </tr>
-                ))}
+                {jobs.map((j) => {
+                  const risky = j.trust === 'scam' ? 'bad' : j.trust === 'caution' || j.risks ? 'warn' : null;
+                  const riskTitle = j.trust === 'scam' ? 'Verovatno prevara' : (j.risks ?? '').replace(/\s+/g, ' ').slice(0, 160);
+                  const date = j.applied_at && j.status !== 'review' && j.status !== 'ready' ? j.applied_at : j.found_at;
+                  return (
+                    <tr data-href={`/jobs/${j.id}`}>
+                      <td data-v={j.company} class="jt-co">{j.company}</td>
+                      <td data-v={j.title}>
+                        <a href={`/jobs/${j.id}`} class="job-title">{j.title}</a>
+                        {safeUrl(j.url) && <a class="jt-ext" href={safeUrl(j.url)!} target="_blank" rel="noopener noreferrer" title={hostOf(j.url) ?? ''}>↗</a>}
+                      </td>
+                      <td data-v={j.level}><LevelTag level={j.level} /></td>
+                      <td data-v={String(STATUSES.indexOf(j.status))}>
+                        <StatusPill status={j.status} />
+                        {dueTag(j) && <span style="margin-left:6px">{dueTag(j)}</span>}
+                      </td>
+                      <td data-v={String(j.fit ?? -1)} style="white-space:nowrap">
+                        <FitBadge fit={j.fit} />
+                        {risky && <span class={`jt-risk ${risky}`} title={riskTitle}></span>}
+                      </td>
+                      <td data-v={j.location ?? ''} class="jt-loc">{[j.location, j.contract_type].filter(Boolean).join(' · ') || '—'}</td>
+                      <td class="jt-step" title={lastStep(j.next_step) ?? ''}>{lastStep(j.next_step) ?? '—'}</td>
+                      <td data-v={date ?? ''} class="mono" style="font-size:.74rem;white-space:nowrap">{fmtDate(date)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

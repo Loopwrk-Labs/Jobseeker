@@ -204,5 +204,19 @@ export const Topbar: FC<{ crumb?: any; right?: any; q?: string }> = ({ crumb, ri
     )}
     <div class="spacer"></div>
     {right}
+    <details class="notif-pop" id="pushBox">
+      <summary aria-label="Notifikacije" title="Notifikacije na ovom uređaju">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"></path></svg>
+      </summary>
+      <div class="notif-card">
+        <b>Notifikacije na ovom uređaju</b>
+        <div class="faint">Intervju, odbijenica, ponuda, novi oglasi, 1 h pre intervjua i jutarnji pregled u 8h. Na iPhone-u prvo dodaj Jobseeker na početni ekran (Safari → Share → Add to Home Screen).</div>
+        <div class="inline-actions">
+          <button type="button" class="btn btn-go btn-sm" id="pushBtn">Uključi na ovom uređaju</button>
+          <button type="button" class="btn btn-line btn-sm" id="pushTest" hidden>Pošalji probnu</button>
+        </div>
+        <div class="faint" id="pushMsg"></div>
+      </div>
+    </details>
   </div>
 );
