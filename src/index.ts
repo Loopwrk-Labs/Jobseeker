@@ -23,10 +23,12 @@ import { emailRoutes } from './modules/emails/routes';
 import { searchRoutes } from './modules/profile/search';
 import { mailSyncRoutes } from './modules/emails/sync';
 import { notFoundPage } from './views/notfound';
+import { i18n } from './lib/i18n';
 
 const app = new Hono<{ Bindings: Env; Variables: { user: SessionUser | null } }>();
 
 app.use('*', loadUser);
+app.use('*', i18n);
 
 // One central auth gate (same reasoning as Loopforce: sub-app `.use('*')`
 // middleware leaks into the global chain once mounted). There is no public
@@ -39,6 +41,15 @@ app.use('*', async (c, next) => {
   if (PUBLIC_PATHS.has(c.req.path) || /^\/cv\/[A-Za-z0-9_-]{16,}$/.test(c.req.path)) return next();
   if (!c.get('user')) return c.redirect('/login');
   return next();
+});
+
+// SR/EN toggle (cookie read by the i18n middleware).
+app.get('/lang/:l', (c) => {
+  const l = c.req.param('l') === 'en' ? 'en' : 'sr';
+  const back = c.req.header('referer');
+  const to = back && new URL(back).host === new URL(c.req.url).host ? new URL(back).pathname + new URL(back).search : '/';
+  c.header('set-cookie', `js_lang=${l}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`);
+  return c.redirect(to);
 });
 
 app.route('/', authRoutes);

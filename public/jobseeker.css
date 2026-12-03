@@ -883,3 +883,8 @@ a.next-step{display:block;color:inherit;text-decoration:none}
 @media (max-width:900px){.pl-grid{grid-template-columns:1fr}}
 .sug-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;margin-bottom:12px;border-radius:var(--radius-m);border:1px solid color-mix(in srgb,var(--go) 45%,transparent);background:color-mix(in srgb,var(--go) 9%,transparent);font-size:.88rem}
 .dcard .dc-right form{display:inline}
+
+/* SR/EN */
+.lang-tg{display:inline-flex;border:1px solid var(--hairline);border-radius:100px;overflow:hidden;margin-left:10px;font-family:'IBM Plex Mono',monospace;font-size:.68rem}
+.lang-tg a{padding:.45em .75em;color:var(--ink-faint)}
+html[lang=sr] .lang-tg a[data-l=sr],html[lang=en] .lang-tg a[data-l=en]{background:var(--glass-strong);color:var(--ink)}
