@@ -5,6 +5,7 @@ import { renderMarkdown } from '../../lib/markdown';
 import { notFoundPage } from '../../views/notfound';
 import { sendPush } from '../push/service';
 import { cvFor, newToken } from './service';
+import { cvPdf } from '../../lib/cvpdf';
 import { fire } from '../agent/fire';
 
 type Vars = { user: SessionUser | null };
@@ -26,6 +27,8 @@ strong{font-weight:600}
 .bar{position:sticky;top:0;display:flex;gap:8px;justify-content:center;align-items:center;padding:10px;background:#1d1d22;color:#fff;font:13px/1.3 -apple-system,Segoe UI,sans-serif}
 .bar button,.bar a{background:#fff;color:#1d1d22;border:0;border-radius:4px;padding:7px 12px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
 .bar .note{opacity:.75;font-weight:400}
+.bar a.primary{background:#54b948;color:#0c2309}
+.bar .ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35)}
 @page{size:A4;margin:14mm}
 @media print{html{background:#fff}.bar{display:none}.sheet{margin:0;padding:0;box-shadow:none;max-width:none;min-height:0}h3{break-after:avoid}li,p{break-inside:avoid}}
 @media (max-width:820px){.sheet{margin:0;padding:22px 18px;min-height:0;box-shadow:none}}
@@ -49,6 +52,24 @@ function CvPage({ title, md, bar }: { title: string; md: string; bar?: any }) {
   );
 }
 
+/** Real PDF download (no print dialog). */
+cvRoutes.get('/jobs/:id/cv.pdf', async (c) => {
+  const id = Number(c.req.param('id'));
+  const job = await c.env.DB.prepare('SELECT * FROM jobs WHERE id = ?').bind(id).first<JobRow>();
+  if (!job) return notFoundPage(c, 'Ovaj posao ne postoji.', '/jobs', 'Na poslove');
+  const src = await cvFor(c.env.DB, job);
+  if (!src) return notFoundPage(c, 'Nema CV teksta. Dodaj CV verziju u Materijalima.', `/jobs/${id}?tab=prijava`, 'Nazad na prijavu');
+  const company = job.company.replace(/\(.*?\)/g, '').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_').slice(0, 40) || 'CV';
+  const bytes = await cvPdf(src.markdown, `Aleksandar Lukovic – CV – ${job.company}`);
+  return new Response(bytes, {
+    headers: {
+      'content-type': 'application/pdf',
+      'content-disposition': `attachment; filename="Aleksandar_Lukovic_CV_${company}.pdf"`,
+      'cache-control': 'no-store',
+    },
+  });
+});
+
 /** Print-ready CV for one job (Alex only): "Save as PDF" from the browser's print dialog. */
 cvRoutes.get('/jobs/:id/cv', async (c) => {
   const id = Number(c.req.param('id'));
@@ -66,7 +87,8 @@ cvRoutes.get('/jobs/:id/cv', async (c) => {
           bar={
             <div class="bar">
               <span class="note">{label} · {job.company}</span>
-              <button type="button" onclick="window.print()">Sačuvaj kao PDF</button>
+              <a href={`/jobs/${id}/cv.pdf`} class="primary">Preuzmi PDF</a>
+              <button type="button" onclick="window.print()" class="ghost">Štampaj</button>
               <a href={`/jobs/${id}?tab=prijava`}>Nazad</a>
             </div>
           }

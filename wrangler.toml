@@ -1,5 +1,6 @@
 name = "jobseeker"
 main = "src/index.ts"
+
 compatibility_date = "2024-11-01"
 compatibility_flags = ["nodejs_compat"]
 
@@ -36,3 +37,9 @@ directory = "./public"
 binding = "ASSETS"
 
 # No secrets needed: sessions are random 256-bit tokens stored in D1.
+
+# CV PDF fonts are bundled as binary data.
+[[rules]]
+type = "Data"
+globs = ["**/*.ttf"]
+fallthrough = true
