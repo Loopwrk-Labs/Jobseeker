@@ -37,9 +37,3 @@ directory = "./public"
 binding = "ASSETS"
 
 # No secrets needed: sessions are random 256-bit tokens stored in D1.
-
-# CV PDF fonts are bundled as binary data.
-[[rules]]
-type = "Data"
-globs = ["**/*.ttf"]
-fallthrough = true

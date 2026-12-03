@@ -1,9 +1,18 @@
 // Real, text-based A4 PDF of a Markdown CV, generated in the Worker.
 // No print dialog, same result in every browser, and ATS-readable text.
-import { PDFDocument, PDFName, PDFString, PDFArray, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import fontkit from '@pdf-lib/fontkit';
-import interRegular from '../assets/fonts/Inter_400Regular.ttf';
-import interBold from '../assets/fonts/Inter_600SemiBold.ttf';
+import { PDFDocument, PDFName, PDFString, PDFArray, StandardFonts, rgb, type PDFPage } from 'pdf-lib';
+
+// Standard Helvetica needs no font parsing (fast enough for the Free plan's CPU limit).
+// It covers WinAnsi only, so letters outside it are mapped to their closest form.
+const WINANSI_EXTRA = 'ŠšŽžŒœŸƒ–—‘’‚“”„•…‰‹›€™·';
+function ansi(s: string): string {
+  return s
+    .replace(/[čć]/g, 'c').replace(/[ČĆ]/g, 'C').replace(/đ/g, 'dj').replace(/Đ/g, 'Dj')
+    .replace(/[\u2010\u2011\u2012]/g, '-').replace(/\u00a0/g, ' ')
+    .split('')
+    .map((ch) => (ch.charCodeAt(0) < 256 || WINANSI_EXTRA.includes(ch) ? ch : ch.normalize('NFKD').replace(/[^\x00-\xff]/g, '') || '?'))
+    .join('');
+}
 
 const MM = 72 / 25.4;
 const PAGE_W = 210 * MM;
@@ -36,11 +45,11 @@ function inline(src: string, baseBold = false): Run[] {
   return runs.map((r) => ({ ...r, text: r.text.replace(/\*([^*]+)\*/g, '$1').replace(/`/g, '') }));
 }
 
-export async function cvPdf(markdown: string, title: string): Promise<Uint8Array> {
+export async function cvPdf(markdownIn: string, title: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  doc.registerFontkit(fontkit);
-  const reg = await doc.embedFont(interRegular, { subset: false });
-  const bold = await doc.embedFont(interBold, { subset: false });
+  const reg = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const markdown = ansi(markdownIn);
   doc.setTitle(title);
   doc.setAuthor('Aleksandar Lukovic');
   doc.setCreator('Jobseeker');
@@ -108,14 +117,25 @@ export async function cvPdf(markdown: string, title: string): Promise<Uint8Array
       need(lh);
       y -= lh;
       if (i === 0 && opts.firstPrefix) page.drawText(opts.firstPrefix.text, { x: opts.firstPrefix.x, y, size, font: reg, color: opts.color ?? INK });
+      // Draw runs of same-style words as one string with real spaces (better ATS text extraction).
       let x = x0;
+      let seg = '';
+      let segRun: Run | null = null;
+      const out = () => {
+        if (!segRun || !seg) return;
+        const f = fontOf(segRun);
+        const ww = f.widthOfTextAtSize(seg, size);
+        page.drawText(seg, { x, y, size, font: f, color: segRun.url ? rgb(0.1, 0.3, 0.6) : opts.color ?? INK });
+        if (segRun.url) link(x, y, f.widthOfTextAtSize(seg.trimEnd(), size), size, segRun.url);
+        x += ww;
+        seg = '';
+      };
       ln.forEach((wd, j) => {
-        const f = fontOf(wd.run);
-        const ww = f.widthOfTextAtSize(wd.t, size);
-        page.drawText(wd.t, { x, y, size, font: f, color: wd.run.url ? rgb(0.1, 0.3, 0.6) : opts.color ?? INK });
-        if (wd.run.url) link(x, y, ww, size, wd.run.url);
-        x += ww + (wd.space && j < ln.length - 1 ? reg.widthOfTextAtSize(' ', size) : 0);
+        if (segRun && wd.run !== segRun) out();
+        segRun = wd.run;
+        seg += wd.t + (wd.space && j < ln.length - 1 ? ' ' : '');
       });
+      out();
     });
     y -= opts.after ?? 0;
   };
