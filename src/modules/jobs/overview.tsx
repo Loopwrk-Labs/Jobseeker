@@ -13,6 +13,8 @@ import { TrustBadge } from '../trust/view';
 import { TRUST_LABEL, type Signal } from '../trust/signals';
 import { ContactChip, type ContactRow } from '../contacts/routes';
 import type { InterviewRow } from '../calendar/service';
+import { parseSteps } from '../../lib/mailfmt';
+import { MailCard, type EmailRow } from '../emails/routes';
 
 type CvSrc = { markdown: string; origin: string; versionName: string | null } | null;
 
@@ -39,6 +41,23 @@ function Card({ icon, title, right, wide, id, children }: { icon: string; title:
 const Row = ({ k, children, tone }: { k: string; children?: any; tone?: string | null }) => (
   <div class="dc-row"><span class="k">{k}</span><span class={`v${tone ? ` t-${tone}` : ''}`}>{children}</span></div>
 );
+
+/* ---------- "Sledeći korak": timestamped bullets, newest highlighted ---------- */
+
+export function NextSteps({ raw: text, due }: { raw: string | null; due: boolean }) {
+  const steps = parseSteps(text);
+  if (!steps.length) return <div class="v">Pošalji follow-up poslodavcu.</div>;
+  return (
+    <ul class="ns-list">
+      {steps.map((s, i) => (
+        <li class={i === steps.length - 1 ? 'now' : ''}>
+          <span class="ns-ts">{s.date ?? '—'}{s.time && <span class="ns-time">{s.time}</span>}</span>
+          <span class="ns-t">{s.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /* ---------- "Napravi prilagođen CV" ---------- */
 
@@ -115,6 +134,7 @@ export interface DetailProps {
   link: string | null;
   host: string | null;
   sourceLabel: string;
+  mails: EmailRow[];
 }
 
 const money = (n: number, cur: string) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(n)} ${cur}`;
@@ -193,6 +213,8 @@ export function DetailCards(p: DetailProps) {
         {p.events.slice(0, 3).map((e) => <Row k={fmtDateTime(e.created_at).split(' ')[0]}><span class="dc-ev">{e.body}</span></Row>)}
         <div class="dc-links"><a href={`/jobs/${id}?tab=istorija`}>{p.events.length > 3 ? `Cela istorija (${p.events.length}) →` : 'Istorija i beleške →'}</a></div>
       </Card>
+
+      <MailCard job={job} mails={p.mails} />
 
       <Card icon="note" title="Moje beleške" wide right={<a href={`/jobs/${id}?edit=1`} class="dc-act">izmeni</a>}>
         {job.notes ? <div class="prose" style="padding:0">{raw(renderMarkdown(job.notes, { breaks: true }))}</div> : <div class="faint dc-empty">Još nema beležaka. Agent ovo polje nikad ne menja.</div>}

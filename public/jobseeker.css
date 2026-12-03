@@ -699,3 +699,62 @@ a.next-step{display:block;color:inherit;text-decoration:none}
 .cv-tailor .cvreq-wait{display:flex;margin-top:10px}
 @keyframes cvpulse{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.cvreq-wait i{animation:none}}
+
+/* ===== Sledeći korak: bulleti sa vremenom (03.12.) ===== */
+.next-step .ns-list{list-style:none;margin:6px 0 0;padding:0 0 0 14px;display:flex;flex-direction:column;gap:7px}
+.ns-list li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:baseline;font-size:.88rem;color:var(--ink-dim);position:relative}
+.ns-ts{font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:var(--ink-faint);white-space:nowrap}
+.ns-time{margin-left:6px;opacity:.85}
+.ns-t{line-height:1.5}
+.ns-list li.now .ns-t{color:var(--ink);font-weight:500}
+.ns-list li.now .ns-ts{color:var(--go-text)}
+.ns-list li.now::before{content:"";position:absolute;left:-14px;top:.5em;width:7px;height:7px;border-radius:50%;background:var(--go)}
+.next-step.due .ns-list li.now::before{background:var(--stage-proposal)}
+
+/* ===== Prepiska ===== */
+.ml-list{display:flex;flex-direction:column}
+.ml-row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 4px;border-top:1px solid var(--hairline)}
+.ml-row:first-child{border-top:none}
+.ml-row:hover{background:var(--glass)}
+.ml-dir{font-size:.85rem;color:var(--ink-faint);padding-top:2px}
+.ml-row.out .ml-dir{color:var(--go-text)}
+.ml-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ml-top{display:flex;gap:10px;align-items:baseline;min-width:0}
+.ml-top b{font-size:.88rem;white-space:nowrap}
+.ml-subj{font-size:.84rem;color:var(--ink-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ml-snip{font-size:.8rem;color:var(--ink-faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ml-date{font-family:'IBM Plex Mono',monospace;font-size:.7rem;color:var(--ink-faint);white-space:nowrap;padding-top:3px}
+
+.mr{max-width:880px}
+.mr .page-head{align-items:flex-end}
+.mr-sort{display:flex;gap:4px;font-size:.78rem}
+.mr-sort a{padding:.4em .8em;border-radius:100px;color:var(--ink-faint);border:1px solid var(--hairline)}
+.mr-sort a.on{color:var(--ink);background:var(--glass-strong)}
+.mr-mail{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-m);padding:22px 28px 20px;margin-bottom:16px;scroll-margin-top:80px}
+.mr-mail.out{border-left:3px solid var(--go)}
+.mr-mail:target{box-shadow:0 0 0 2px color-mix(in srgb,var(--go) 45%,transparent)}
+.mr-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.mr-from{display:flex;gap:12px;align-items:center}
+.mr-from b{font-size:1rem}
+.mr-av{width:36px;height:36px;border-radius:50%;background:var(--glass-strong);display:inline-flex;align-items:center;justify-content:center;font-weight:600;color:var(--ink-dim);flex:none}
+.mr-mail.out .mr-av{background:color-mix(in srgb,var(--go) 18%,transparent);color:var(--go-text)}
+.mr-addr{margin-left:8px;font-size:.8rem;color:var(--ink-faint)}
+.mr-to{font-size:.78rem;color:var(--ink-faint);margin-top:2px}
+.mr-meta{display:flex;gap:14px;font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:var(--ink-faint)}
+.mr-meta a{color:var(--go-text)}
+.mr-subj{font-size:1.15rem;margin:16px 0 4px;line-height:1.35}
+.mr-body{font-size:1.04rem;line-height:1.7;color:var(--ink);max-width:68ch}
+.mr-body p{margin:.85em 0}
+.mr-body h4{font-size:1rem;margin:1.3em 0 .4em;font-weight:600}
+.mr-body ul,.mr-body ol{margin:.6em 0 .9em;padding-left:1.4em}
+.mr-body li{margin:.3em 0}
+.mr-body a{color:var(--go-text);text-decoration:underline;text-underline-offset:2px;word-break:break-word}
+.mr-body.small{font-size:.92rem;color:var(--ink-dim)}
+.mr-att{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.mr-sig{margin-top:14px;padding-top:10px;border-top:1px dashed var(--hairline);font-size:.8rem;color:var(--ink-faint);line-height:1.5}
+.mr-sig p{margin:.2em 0}
+.mr-sig a{color:var(--ink-dim)}
+.mr-quote{margin-top:14px;border-top:1px solid var(--hairline);padding-top:10px}
+.mr-quote summary{cursor:pointer;font-size:.8rem;color:var(--ink-faint)}
+.mr-quote .mr-body{border-left:2px solid var(--hairline-strong);padding-left:14px;margin-top:8px}
+@media (max-width:700px){.mr-mail{padding:18px}.mr-body{font-size:1rem}.ns-list li{grid-template-columns:70px minmax(0,1fr)}}

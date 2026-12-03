@@ -19,6 +19,7 @@ import { fathomRoutes } from './modules/fathom/routes';
 import { rejectionRoutes } from './modules/rejections/routes';
 import { platformRoutes } from './modules/platforms/routes';
 import { cvRoutes } from './modules/cv/routes';
+import { emailRoutes } from './modules/emails/routes';
 import { notFoundPage } from './views/notfound';
 
 const app = new Hono<{ Bindings: Env; Variables: { user: SessionUser | null } }>();
@@ -55,6 +56,7 @@ app.route('/', fathomRoutes);
 app.route('/', rejectionRoutes);
 app.route('/', platformRoutes);
 app.route('/', cvRoutes);
+app.route('/', emailRoutes);
 
 app.notFound((c) => notFoundPage(c));
 

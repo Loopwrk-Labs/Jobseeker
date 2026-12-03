@@ -25,7 +25,9 @@ import { RejectionPanel, getRejection } from '../rejections/routes';
 import { TrustBadge, TrustPanel } from '../trust/view';
 import { scamSignals } from '../trust/signals';
 import { StageDots, TodoChip, NextIvChip, StagePanel, STAGE_KEYS } from './stage';
-import { ReadyHero, ReviewHero, DetailCards, CvRequest } from './overview';
+import { ReadyHero, ReviewHero, DetailCards, CvRequest, NextSteps } from './overview';
+import { jobEmails } from '../emails/routes';
+import { lastStep } from '../../lib/mailfmt';
 import {
   listJobs,
   getJob,
@@ -316,7 +318,7 @@ jobRoutes.get('/jobs', async (c) => {
                     <td style="white-space:nowrap">{salaryText(j) ? <SalaryTag job={j} /> : <span class="faint">—</span>}</td>
                     <td class="wrap" style="min-width:160px">{j.location ?? '—'}</td>
                     <td class="wrap">{j.risks ? <RisksText text={j.risks} /> : '—'}</td>
-                    <td class="wrap" style="min-width:180px">{j.next_step ?? '—'}</td>
+                    <td class="wrap" style="min-width:180px">{lastStep(j.next_step) ?? '—'}</td>
                     <td>{safeUrl(j.url) ? <a class="host" href={safeUrl(j.url)!} target="_blank" rel="noopener noreferrer">{hostOf(j.url)} ↗</a> : '—'}</td>
                     <td class="mono" style="font-size:.74rem">{fmtDate(j.found_at)}</td>
                   </tr>
@@ -543,7 +545,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
   if (!job) return notFoundPage(c, 'Ovaj posao ne postoji ili je uklonjen.', '/jobs', 'Na poslove');
   const q = c.req.query('tab');
   const tab: Tab = (TABS.find(([k]) => k === q)?.[0] ?? 'pregled') as Tab;
-  const [events, pkg, fx, ivs, people, cvs, market, rej] = await Promise.all([
+  const [events, pkg, fx, ivs, people, cvs, market, rej, mails] = await Promise.all([
     listEvents(c.env.DB, id),
     getPackage(c.env.DB, id),
     tab === 'plata' ? getRates(c.env.DB) : Promise.resolve(null),
@@ -552,6 +554,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
     tab === 'prijava' ? listCvs(c.env.DB) : Promise.resolve([]),
     tab === 'plata' || tab === 'pregled' ? c.env.DB.prepare('SELECT * FROM salary_research WHERE job_id = ?').bind(id).first<MarketRow>() : Promise.resolve(null),
     getRejection(c.env.DB, id),
+    tab === 'pregled' ? jobEmails(c.env.DB, id, 100) : Promise.resolve([]),
   ]);
   const cvSrc = await cvFor(c.env.DB, job);
   const ats = atsScan(job.description, cvSrc ? `${cvSrc.markdown}\n${pkg?.cv_bullets ?? ''}` : null, job.ats_keywords);
@@ -620,7 +623,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
             {(job.next_step || due) && (
               <div class={`next-step ${due ? 'due' : ''}`}>
                 <div class="k">{due ? 'Follow-up je na redu' : 'Sledeći korak'}</div>
-                <div class="v">{job.next_step ?? 'Pošalji follow-up poslodavcu.'}</div>
+                <NextSteps raw={job.next_step} due={!!due} />
               </div>
             )}
 
@@ -643,7 +646,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                 {(job.status === 'rejected' || rej) && <RejectionPanel job={job} r={rej} rounds={pastRounds} />}
                 {trustTop && <TrustPanel job={job} signals={signals} />}
                 <div class="ov-h">Detalji oglasa</div>
-                <DetailCards job={job} facts={facts} notes={notes} pay={pay} salary={salary} signals={signals} people={people} ivs={ivs} events={events} market={market} link={link} host={job.url ? hostOf(job.url) : null} sourceLabel={SOURCE_LABEL[job.source]} />
+                <DetailCards job={job} facts={facts} notes={notes} pay={pay} salary={salary} signals={signals} people={people} ivs={ivs} events={events} market={market} link={link} host={job.url ? hostOf(job.url) : null} sourceLabel={SOURCE_LABEL[job.source]} mails={mails} />
                 <div class="ov-foot">
                   {!trustTop && <TrustPanel job={job} signals={signals} />}
                   <details class="panel danger-zone" id="ukloni">
