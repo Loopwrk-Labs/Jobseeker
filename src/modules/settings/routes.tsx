@@ -14,6 +14,7 @@ const GROUPS: { h: string; items: [string, string, string][] }[] = [
       ['/agent', 'Agent', 'Šta radi, raspored i pokretanje van rasporeda.'],
       ['/agent/log', 'Dnevnik agenta', 'Svako pokretanje: šta je našao, promenio i pripremio.'],
       ['/platforms', 'Platforme', 'Gde agent traži, nalozi i pristup.'],
+      ['/settings/gmail', 'Gmail veza', 'Dugme „Učitaj mejlove“ na oglasu, bez agenta.'],
       ['/excluded', 'Izbačeni oglasi', 'Oglasi koje agent više ne vraća.'],
     ],
   },

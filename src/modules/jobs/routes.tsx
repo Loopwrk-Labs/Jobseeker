@@ -27,6 +27,7 @@ import { scamSignals } from '../trust/signals';
 import { StageDots, TodoChip, NextIvChip, StagePanel, STAGE_KEYS } from './stage';
 import { ReadyHero, ReviewHero, DetailCards, CvRequest, NextSteps } from './overview';
 import { jobEmails } from '../emails/routes';
+import { StatusSuggestion } from '../emails/sync';
 import { lastStep } from '../../lib/mailfmt';
 import {
   listJobs,
@@ -51,7 +52,7 @@ const OK_MSG: Record<string, string> = {
   cv: 'CV za ovaj oglas je sačuvan.',
   cvreq: 'Agent pravi prilagođen CV. Obično traje nekoliko minuta; osveži stranicu.',
   cvreqq: 'Zahtev je sačuvan, ali agent nije mogao odmah da se pokrene. CV će napraviti pri sledećem pokretanju.',
-  cvreqm: 'Zahtev je sačuvan. Agent proverava zahteve svakog sata od 8 do 22h (u 13 minuta posle punog sata) i javlja notifikacijom kad je CV spreman.',
+  cvreqm: 'Zahtev je sačuvan. Jutarnji agent pravi CV radnim danima u 7:43; za odmah pokreni ga sa Run now (Podešavanja → Agent).',
   ats: 'Tekst oglasa je sačuvan; ATS poklapanje je preračunato.',
   cvlink: 'Napravljen je novi link za CV.',
   stage: 'Faza procesa je sačuvana.',
@@ -586,6 +587,9 @@ jobRoutes.get('/jobs/:id', async (c) => {
       <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b>{job.company}</b></>} />
       <div class="content job-page">
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
+        {ok === 'mail' && <Flash>{c.req.query('n') === '0' ? 'Nema novih mejlova za ovaj oglas.' : `Učitano ${c.req.query('n')} novih mejlova u Prepisku.`}</Flash>}
+        {ok === 'mailerr' && <Flash kind="err">Gmail veza nije odgovorila. Proveri podešavanje u Podešavanja → Gmail veza.</Flash>}
+        <StatusSuggestion jobId={id} sug={c.req.query('sug')} />
 
         <div class="job-head">
           <div class="job-head-main">

@@ -52,10 +52,13 @@ export function MailCard({ job, mails }: { job: JobRow; mails: EmailRow[] }) {
       <div class="dc-head">
         {raw('<span class="dc-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>')}
         <h3>Prepiska</h3>
-        {mails.length > 0 && <div class="dc-right"><span class="dc-pill">{mails.length} {mails.length === 1 ? 'mejl' : 'mejlova'}</span></div>}
+        <div class="dc-right">
+          {mails.length > 0 && <span class="dc-pill">{mails.length} {mails.length === 1 ? 'mejl' : 'mejlova'}</span>}
+          <form method="post" action={`/jobs/${job.id}/mail-sync`}><button type="submit" class="btn btn-line btn-sm" data-busy="Učitavam…">Učitaj mejlove</button></form>
+        </div>
       </div>
       {mails.length === 0 ? (
-        <div class="faint dc-empty">Još nema mejlova za ovaj oglas. Agent ih povezuje pri svakoj proveri Gmaila.</div>
+        <div class="faint dc-empty">Još nema mejlova za ovaj oglas. Klikni „Učitaj mejlove“ da ih povučeš iz Gmaila.</div>
       ) : (
         <div class="ml-list">
           {mails.slice(0, 4).map((e) => (
