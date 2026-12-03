@@ -37,3 +37,9 @@ directory = "./public"
 binding = "ASSETS"
 
 # No secrets needed: sessions are random 256-bit tokens stored in D1.
+
+# Seed texts (criteria pillars) are bundled as text.
+[[rules]]
+type = "Text"
+globs = ["**/seed/*.md"]
+fallthrough = true

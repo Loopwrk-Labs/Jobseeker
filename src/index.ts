@@ -20,6 +20,7 @@ import { rejectionRoutes } from './modules/rejections/routes';
 import { platformRoutes } from './modules/platforms/routes';
 import { cvRoutes } from './modules/cv/routes';
 import { emailRoutes } from './modules/emails/routes';
+import { searchRoutes } from './modules/profile/search';
 import { notFoundPage } from './views/notfound';
 
 const app = new Hono<{ Bindings: Env; Variables: { user: SessionUser | null } }>();
@@ -57,6 +58,7 @@ app.route('/', rejectionRoutes);
 app.route('/', platformRoutes);
 app.route('/', cvRoutes);
 app.route('/', emailRoutes);
+app.route('/', searchRoutes);
 
 app.notFound((c) => notFoundPage(c));
 
