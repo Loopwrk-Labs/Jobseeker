@@ -25,7 +25,7 @@ import { RejectionPanel, getRejection } from '../rejections/routes';
 import { TrustBadge, TrustPanel } from '../trust/view';
 import { scamSignals } from '../trust/signals';
 import { StageDots, TodoChip, NextIvChip, StagePanel, STAGE_KEYS } from './stage';
-import { ReadyHero, ReviewHero, DetailCards } from './overview';
+import { ReadyHero, ReviewHero, DetailCards, CvRequest } from './overview';
 import {
   listJobs,
   getJob,
@@ -47,6 +47,9 @@ export const jobRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 const OK_MSG: Record<string, string> = {
   cv: 'CV za ovaj oglas je sačuvan.',
+  cvreq: 'Agent pravi prilagođen CV. Obično traje nekoliko minuta; osveži stranicu.',
+  cvreqq: 'Zahtev je sačuvan, ali agent nije mogao odmah da se pokrene. CV će napraviti pri sledećem pokretanju.',
+  cvreqm: 'Zahtev je sačuvan. Agent pravi CV pri sledećem jutarnjem pokretanju (radnim danima u 7:43) ili kad ga pokreneš.',
   ats: 'Tekst oglasa je sačuvan; ATS poklapanje je preračunato.',
   cvlink: 'Napravljen je novi link za CV.',
   stage: 'Faza procesa je sačuvana.',
@@ -717,9 +720,10 @@ jobRoutes.get('/jobs/:id', async (c) => {
                           </span>
                           <a class="btn btn-solid btn-sm" href={`/jobs/${id}/cv`} target="_blank">CV kao PDF ↗</a>
                         </div>
-                        {cvSrc.origin !== 'tailored' && <div class="faint" style="font-size:.82rem;margin-top:6px">Agent pravi prilagođen CV uz paket za oglase sa ocenom 7+. Možeš i sam: izmeni tekst ispod i sačuvaj.</div>}
+                        <CvRequest job={job} />
+                        {cvSrc.origin !== 'tailored' && <div class="faint" style="font-size:.82rem;margin-top:6px">Agent sam pravi prilagođen CV uz paket za oglase sa ocenom 7+. Za ostale klikni dugme iznad, ili izmeni tekst ispod i sačuvaj.</div>}
                         <details style="margin-top:10px">
-                          <summary class="panel-sum">{cvSrc.origin === 'tailored' ? 'Izmeni prilagođen CV' : '+ Napravi prilagođen CV od ove verzije'}</summary>
+                          <summary class="panel-sum">{cvSrc.origin === 'tailored' ? 'Izmeni prilagođen CV' : 'Ili ga napravi ručno od ove verzije'}</summary>
                           <form method="post" action={`/jobs/${id}/cv-tailored`} style="margin-top:12px">
                             <div class="field"><label>CV (Markdown)</label><textarea name="cv_tailored" rows={18} class="mono-ta">{cvSrc.markdown}</textarea></div>
                             <div class="form-actions">

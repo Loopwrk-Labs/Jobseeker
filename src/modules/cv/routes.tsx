@@ -5,6 +5,7 @@ import { renderMarkdown } from '../../lib/markdown';
 import { notFoundPage } from '../../views/notfound';
 import { sendPush } from '../push/service';
 import { cvFor, newToken } from './service';
+import { fire } from '../agent/fire';
 
 type Vars = { user: SessionUser | null };
 export const cvRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -86,6 +87,25 @@ cvRoutes.post('/jobs/:id/cv-tailored', async (c) => {
     c.env.DB.prepare(`INSERT INTO job_events (job_id, actor, body) VALUES (?, 'Alex', ?)`).bind(id, clear ? 'Prilagođen CV uklonjen.' : 'Prilagođen CV izmenjen.'),
   ]);
   return c.redirect(`/jobs/${id}?tab=prijava&ok=cv#cv`);
+});
+
+// Alex asks for a tailored CV on this job. The request is stored first, so the
+// morning agent picks it up even if the instant run cannot be started.
+cvRoutes.post('/jobs/:id/cv-request', async (c) => {
+  const user = c.get('user') as SessionUser;
+  const id = Number(c.req.param('id'));
+  const job = await c.env.DB.prepare('SELECT id, company, title FROM jobs WHERE id = ?').bind(id).first<{ id: number; company: string; title: string }>();
+  if (!job) return c.notFound();
+  await c.env.DB.prepare("UPDATE jobs SET cv_requested_at = datetime('now'), updated_at = datetime('now') WHERE id = ?").bind(id).run();
+  await c.env.DB.prepare('INSERT INTO job_events (job_id, actor, body) VALUES (?, ?, ?)').bind(id, user.name, 'Zatražen prilagođen CV.').run();
+  const text = [
+    `Vanredno pokretanje iz Jobseekera: SAMO prilagođen CV za oglas #${id} (${job.company}, ${job.title}). Ništa drugo ne radi: bez provere mejla, pretrage, paketa i draftova.`,
+    'Uradi tačno po Postupku, odeljak „Prilagođen CV na zahtev“ (app_settings key procedure; pročitaj i profile). Ako jobs.description nedostaje, prvo pročitaj oglas sa url (samo čitanje, bez prijavljivanja na sajt) i upiši description i ats_keywords.',
+    'Na kraju upiši job_event „Prilagođen CV napravljen na zahtev.“ i pošalji Alexu jednu rečenicu da je CV spreman.',
+  ].join('\n\n');
+  const r = await fire(c.env.DB, 'gmail', text);
+  const back = c.req.header('referer')?.includes('tab=prijava') ? `/jobs/${id}?tab=prijava` : `/jobs/${id}`;
+  return c.redirect(`${back}${back.includes('?') ? '&' : '?'}ok=${r.ok ? 'cvreq' : r.error === 'not_configured' ? 'cvreqm' : 'cvreqq'}`);
 });
 
 cvRoutes.post('/jobs/:id/description', async (c) => {

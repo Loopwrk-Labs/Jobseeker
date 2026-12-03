@@ -92,6 +92,7 @@ export interface JobRow {
   ats_keywords: string | null;
   cv_tailored: string | null;
   cv_tailored_at: string | null;
+  cv_requested_at: string | null;
 }
 
 export interface EventRow {

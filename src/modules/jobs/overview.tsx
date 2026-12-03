@@ -40,6 +40,20 @@ const Row = ({ k, children, tone }: { k: string; children?: any; tone?: string |
   <div class="dc-row"><span class="k">{k}</span><span class={`v${tone ? ` t-${tone}` : ''}`}>{children}</span></div>
 );
 
+/* ---------- "Napravi prilagođen CV" ---------- */
+
+export const cvPending = (job: JobRow) => !!job.cv_requested_at && (!job.cv_tailored_at || job.cv_tailored_at < job.cv_requested_at);
+
+export function CvRequest({ job, compact }: { job: JobRow; compact?: boolean }) {
+  if (cvPending(job))
+    return <span class="cvreq-wait"><i></i>Agent pravi prilagođen CV (zatraženo {fmtDateTime(job.cv_requested_at!)})</span>;
+  return (
+    <form method="post" action={`/jobs/${job.id}/cv-request`} class="cvreq" onsubmit={job.cv_tailored ? "return confirm('Agent će napraviti novi prilagođen CV umesto postojećeg. Nastaviti?')" : undefined}>
+      <button type="submit" class={compact ? 'linkbtn' : 'btn btn-go btn-sm'} data-busy="Šaljem…">{job.cv_tailored ? 'Napravi ponovo' : compact ? 'napravi prilagođen CV' : 'Napravi prilagođen CV'}</button>
+    </form>
+  );
+}
+
 /* ---------- Top block: what to do now ---------- */
 
 export function ReadyHero({ job, pkg, cvSrc, ats, link }: { job: JobRow; pkg: PackageRow | null; cvSrc: CvSrc; ats: AtsResult | null; link: string | null }) {
@@ -47,7 +61,7 @@ export function ReadyHero({ job, pkg, cvSrc, ats, link }: { job: JobRow; pkg: Pa
   const items: { tone: 'good' | 'warn' | 'bad' | 'none'; t: string; d?: any }[] = [];
   items.push(
     cvSrc
-      ? { tone: cvSrc.origin === 'tailored' ? 'good' : 'warn', t: cvSrc.origin === 'tailored' ? 'CV prilagođen ovom oglasu' : `CV: ${cvSrc.versionName ?? "osnovna verzija"}`, d: <><a href={`/jobs/${id}/cv`} target="_blank">PDF ↗</a> · <a href={`/jobs/${id}?tab=prijava#cvlink`}>link sa praćenjem</a>{cvSrc.origin !== 'tailored' && <> · <a href={`/jobs/${id}?tab=prijava#cv`}>prilagodi</a></>}</> }
+      ? { tone: cvSrc.origin === 'tailored' ? 'good' : 'warn', t: cvSrc.origin === 'tailored' ? 'CV prilagođen ovom oglasu' : `CV: ${cvSrc.versionName ?? "osnovna verzija"}`, d: <><a href={`/jobs/${id}/cv`} target="_blank">PDF ↗</a> · <a href={`/jobs/${id}?tab=prijava#cvlink`}>link sa praćenjem</a>{cvSrc.origin !== 'tailored' && <> · {cvPending(job) ? <span>agent ga pravi…</span> : <CvRequest job={job} compact />}</>}</> }
       : { tone: 'bad', t: 'Nema CV-a', d: <a href="/materials">dodaj CV verziju</a> },
   );
   if (ats) items.push({ tone: atsTone(ats.score), t: `ATS poklapanje ${ats.score}%`, d: <>{ats.missing.length ? `Fali u CV-u: ${ats.missing.slice(0, 4).join(', ')}${ats.missing.length > 4 ? '…' : ''} (dodaj samo ako stvarno imaš)` : 'Sve ključne reči su u CV-u'} · <a href={`/jobs/${id}?tab=prijava#ats`}>detalji</a></> });
@@ -77,6 +91,7 @@ export function ReviewHero({ job, link }: { job: JobRow; link: string | null }) 
       <div class="hero-sub">Agent je našao oglas {fmtDate(job.found_at)}{job.fit != null ? ` i ocenio ga sa ${job.fit}/10` : ''}. Pogledaj detalje ispod pa odluči.</div>
       <div class="hero-actions">
         <form method="post" action={`/jobs/${job.id}/status`}><button type="submit" name="status" value="ready" class="btn btn-go">Da, pripremi prijavu</button></form>
+        {!job.cv_tailored && (cvPending(job) ? <span class="cvreq-wait big"><i></i>Agent pravi prilagođen CV</span> : <form method="post" action={`/jobs/${job.id}/cv-request`}><button type="submit" class="btn btn-line" data-busy="Šaljem…">Napravi prilagođen CV</button></form>)}
         {link && <a href={link} target="_blank" rel="noopener noreferrer" class="btn btn-line">Otvori oglas ↗</a>}
         <a href="#ukloni" class="btn btn-line" onclick="document.getElementById('ukloni').open=true">Ne, izbaci</a>
       </div>
