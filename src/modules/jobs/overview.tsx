@@ -80,7 +80,7 @@ export function ReadyHero({ job, pkg, cvSrc, ats, link }: { job: JobRow; pkg: Pa
   const items: { tone: 'good' | 'warn' | 'bad' | 'none'; t: string; d?: any }[] = [];
   items.push(
     cvSrc
-      ? { tone: cvSrc.origin === 'tailored' ? 'good' : 'warn', t: cvSrc.origin === 'tailored' ? 'CV prilagođen ovom oglasu' : `CV: ${cvSrc.versionName ?? "osnovna verzija"}`, d: <><a href={`/jobs/${id}/cv.pdf`}>preuzmi PDF</a> · <a href={`/jobs/${id}/cv`} target="_blank">pregled ↗</a> · <a href={`/jobs/${id}?tab=prijava#cvlink`}>link sa praćenjem</a>{cvSrc.origin !== 'tailored' && <> · {cvPending(job) ? <span>agent ga pravi…</span> : <CvRequest job={job} compact />}</>}</> }
+      ? { tone: cvSrc.origin === 'tailored' ? 'good' : 'warn', t: cvSrc.origin === 'tailored' ? 'CV prilagođen ovom oglasu' : `CV: ${cvSrc.versionName ?? "osnovna verzija"}`, d: <><a href={`/jobs/${id}/cv.pdf`}>preuzmi PDF</a> · <a href={`/jobs/${id}/cv`} data-panel="cv">pregled</a> · <a href={`/jobs/${id}?tab=prijava#cvlink`}>link sa praćenjem</a>{cvSrc.origin !== 'tailored' && <> · {cvPending(job) ? <span>agent ga pravi…</span> : <CvRequest job={job} compact />}</>}</> }
       : { tone: 'bad', t: 'Nema CV-a', d: <a href="/materials">dodaj CV verziju</a> },
   );
   if (ats) items.push({ tone: atsTone(ats.score), t: `ATS poklapanje ${ats.score}%`, d: <>{ats.missing.length ? `Fali u CV-u: ${ats.missing.slice(0, 4).join(', ')}${ats.missing.length > 4 ? '…' : ''} (dodaj samo ako stvarno imaš)` : 'Sve ključne reči su u CV-u'} · <a href={`/jobs/${id}?tab=prijava#ats`}>detalji</a></> });
@@ -174,7 +174,7 @@ export function DetailCards(p: DetailProps) {
             <div class="dc-sub">Legitimnost</div>
             <div class="dc-legit"><TrustBadge trust={job.trust} /></div>
             {legit ? <div class="dc-clip">{legit}</div> : <div class="faint dc-empty">{TRUST_LABEL[t]}. Agent proverava pri sledećem radu.</div>}
-            <div class="dc-links">{job.trust_checked_at && <span class="faint">Provereno {fmtDate(job.trust_checked_at.slice(0, 10))} · </span>}<a href="#legitimnost">detaljno i ručna ocena</a></div>
+            <div class="dc-links">{job.trust_checked_at && <span class="faint">Provereno {fmtDate(job.trust_checked_at.slice(0, 10))} · </span>}<a href="#legitimnost" data-panel="#legitimnost" data-panel-title="Legitimnost">detaljno i ručna ocena</a></div>
           </div>
         </div>
       </Card>
@@ -197,7 +197,7 @@ export function DetailCards(p: DetailProps) {
       <Card icon="people" title="Ljudi">
         {nextIv && <Row k="Sledeći intervju">{fmtWhen(nextIv.starts_at)}{nextIv.with_whom ? ` · ${nextIv.with_whom}` : ''}</Row>}
         {p.people.length ? <div class="contact-list">{p.people.slice(0, 4).map((c) => <ContactChip r={c} />)}</div> : <div class="faint dc-empty">Još nema kontakata.</div>}
-        <div class="dc-links"><a href={`/jobs/${id}?tab=intervjui`}>{p.people.length > 4 ? `Svi (${p.people.length}) i intervjui →` : 'Intervjui i kontakti →'}</a></div>
+        <div class="dc-links"><a href={`/jobs/${id}?tab=intervjui`} data-panel=".layout .stack" data-panel-title="Intervjui i kontakti">{p.people.length > 4 ? `Svi (${p.people.length}) i intervjui →` : 'Intervjui i kontakti →'}</a></div>
       </Card>
 
       <Card icon="hist" title="Istorija">
@@ -211,7 +211,7 @@ export function DetailCards(p: DetailProps) {
           </form>
         </div>
         {p.events.slice(0, 3).map((e) => <Row k={fmtDateTime(e.created_at).split(' ')[0]}><span class="dc-ev">{e.body}</span></Row>)}
-        <div class="dc-links"><a href={`/jobs/${id}?tab=istorija`}>{p.events.length > 3 ? `Cela istorija (${p.events.length}) →` : 'Istorija i beleške →'}</a></div>
+        <div class="dc-links"><a href={`/jobs/${id}?tab=istorija`} data-panel=".layout .stack" data-panel-title="Istorija i beleške">{p.events.length > 3 ? `Cela istorija (${p.events.length}) →` : 'Istorija i beleške →'}</a></div>
       </Card>
 
       <MailCard job={job} mails={p.mails} />

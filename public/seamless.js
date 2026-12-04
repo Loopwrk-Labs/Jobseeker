@@ -155,3 +155,75 @@
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', function () { if (drag) { clearTimeout(drag.timer); if (drag.ghost) drag.ghost.remove(); drag.card.classList.remove('drag-src'); document.documentElement.classList.remove('dragging'); drag = null; } });
 })();
+
+// ---------------- Side panel: details open in a slide-over, not a new page ----------------
+(function () {
+  'use strict';
+  var panel = null;
+  function close() {
+    if (!panel) return;
+    panel.classList.remove('in');
+    var p = panel; panel = null;
+    setTimeout(function () { p.remove(); }, 220);
+    document.documentElement.classList.remove('panel-open');
+  }
+  function open(a) {
+    close();
+    var sel = a.getAttribute('data-panel');
+    var url = new URL(a.href, location.href);
+    var hash = url.hash;
+    var el = document.createElement('div');
+    el.className = 'sp-wrap';
+    el.innerHTML = '<div class="sp-backdrop"></div><aside class="sp' + (a.hasAttribute('data-panel-wide') || sel === 'cv' ? ' wide' : '') + '" role="dialog" aria-modal="true">' +
+      '<header class="sp-head"><b></b><span class="sp-actions"></span><button type="button" class="sp-x" aria-label="Zatvori">✕</button></header><div class="sp-body"><div class="sp-load">Učitavam…</div></div></aside>';
+    el.querySelector('.sp-head b').textContent = a.getAttribute('data-panel-title') || (sel === 'cv' ? 'CV za ovaj oglas' : a.textContent.trim());
+    document.body.appendChild(el);
+    panel = el;
+    document.documentElement.classList.add('panel-open');
+    requestAnimationFrame(function () { el.classList.add('in'); });
+    el.querySelector('.sp-backdrop').onclick = close;
+    el.querySelector('.sp-x').onclick = close;
+    var body = el.querySelector('.sp-body');
+    if (sel === 'cv') {
+      el.querySelector('.sp-actions').innerHTML = '<a class="btn btn-go btn-sm" href="' + url.pathname + '.pdf">Preuzmi PDF</a>';
+    } else {
+      el.querySelector('.sp-actions').innerHTML = '<a class="btn btn-line btn-sm" href="' + url.pathname + url.search + hash + '">Otvori celo</a>';
+    }
+    // Same-page targets (e.g. #legitimnost) are cloned, others fetched.
+    if (sel.charAt(0) === '#' && url.pathname === location.pathname && document.querySelector(sel)) {
+      body.innerHTML = '';
+      var clone = document.querySelector(sel).cloneNode(true);
+      clone.removeAttribute('id');
+      body.appendChild(clone);
+      return;
+    }
+    fetch(url.pathname + url.search, { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+      if (panel !== el) return;
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      body.innerHTML = '';
+      if (sel === 'cv') {
+        var host = document.createElement('div');
+        host.className = 'sp-cv';
+        var root = host.attachShadow({ mode: 'open' });
+        var st = doc.querySelector('style');
+        var sheet = doc.querySelector('.sheet') || doc.body;
+        root.innerHTML = (st ? '<style>' + st.textContent + ' .bar{display:none!important} :host{color:#1a1a1a;background:transparent} .sheet{color:#1a1a1a;margin:0 auto;min-height:0}</style>' : '') + sheet.outerHTML;
+        body.appendChild(host);
+        return;
+      }
+      var part = doc.querySelector(sel) || doc.getElementById('main');
+      part.querySelectorAll('script').forEach(function (s) { s.remove(); });
+      body.appendChild(document.importNode(part, true));
+      if (hash) { var t = body.querySelector(hash); if (t) setTimeout(function () { t.scrollIntoView({ block: 'start' }); t.classList.add('sp-hit'); }, 60); }
+    }).catch(function () { body.innerHTML = '<div class="sp-load">Nije učitano. <a href="' + a.href + '">Otvori stranicu</a></div>'; });
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-panel]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    open(a);
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  document.addEventListener('submit', function (e) { if (panel && panel.contains(e.target)) setTimeout(close, 50); }, true);
+  document.addEventListener('js:swapped', function () { /* keep panel; content behind refreshed */ });
+})();

@@ -42,8 +42,8 @@ export function StageDots({ job }: { job: JobRow }) {
     const at = Math.min(Math.max(job.process_at ?? 0, 0), steps.length - 1);
     const cls = job.status === 'rejected' ? 'rej' : todoState(job) !== 'none' ? 'wait' : 'cur';
     return (
-      <div class="stage-dots" title={`Proces: ${steps.join(' → ')}`}>
-        {steps.map((l, i) => <span class={`sd ${i < at ? 'done' : i === at ? cls : ''}`} title={l}></span>)}
+      <div class="stage-dots" data-tip={`Proces: ${steps.join(' → ')}`}>
+        {steps.map((l, i) => <span class={`sd ${i < at ? 'done' : i === at ? cls : ''}`} data-tip={l}></span>)}
         <span class="sd-label">{steps[at]}</span>
       </div>
     );
@@ -54,9 +54,9 @@ export function StageDots({ job }: { job: JobRow }) {
   const waiting = todoState(job) !== 'none';
   const curCls = job.status === 'rejected' ? 'rej' : waiting ? 'wait' : 'cur';
   return (
-    <div class="stage-dots" title={`Faza: ${STAGES[idx][1]}`}>
+    <div class="stage-dots" data-tip={`Faza: ${STAGES[idx][1]}`}>
       {STAGES.map(([k, l], i) => (
-        <span class={`sd ${i < idx ? 'done' : i === idx ? curCls : ''}`} title={l}></span>
+        <span class={`sd ${i < idx ? 'done' : i === idx ? curCls : ''}`} data-tip={l}></span>
       ))}
       <span class="sd-label">{STAGES[idx][1]}</span>
     </div>
@@ -90,7 +90,7 @@ export function StagePanel({ job }: { job: JobRow }) {
       <div class="panel-head"><h3>Gde sam u procesu</h3></div>
       <form method="post" action={`/jobs/${job.id}/stage`} class="stage-pick">
         {STAGES.map(([k, l, d], i) => (
-          <button type="submit" name="stage" value={k} class={`sp ${i < idx ? 'done' : i === idx ? (job.status === 'rejected' ? 'rej' : st !== 'none' ? 'wait' : 'cur') : ''}`} title={d}>
+          <button type="submit" name="stage" value={k} class={`sp ${i < idx ? 'done' : i === idx ? (job.status === 'rejected' ? 'rej' : st !== 'none' ? 'wait' : 'cur') : ''}`} data-tip={d}>
             <span class="sp-sq"></span>
             <span class="sp-l">{l}</span>
           </button>

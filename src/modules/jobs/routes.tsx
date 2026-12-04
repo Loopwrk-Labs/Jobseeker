@@ -164,8 +164,8 @@ function CardIcons({ job, mail, pkg }: { job: JobRow; mail?: { n: number; waitin
   if (job.contract_type) items.push(['ctr', job.contract_type.split(/[,(]/)[0].trim().slice(0, 14), job.contract_type]);
   return (
     <div class="ci">
-      {items.map(([k, t, title]) => <span class={`ci-i ${k}`} title={title}>{t}</span>)}
-      <span class="ci-meta" title={`U ovoj koloni oko ${days} dana`}>{host && <>{host} · </>}{days}d</span>
+      {items.map(([k, t, title]) => <span class={`ci-i ${k}`} data-tip={title}>{t}</span>)}
+      <span class="ci-meta" data-tip={`Poslednja promena pre ${days} dana`}>{host && <>{host} · </>}{days}d</span>
     </div>
   );
 }
@@ -350,7 +350,7 @@ jobRoutes.get('/jobs', async (c) => {
                       </td>
                       <td data-v={String(j.fit ?? -1)} style="white-space:nowrap">
                         <FitBadge fit={j.fit} />
-                        {risky && <span class={`jt-risk ${risky}`} title={riskTitle}></span>}
+                        {risky && <span class={`jt-risk ${risky}`} data-tip={riskTitle}></span>}
                       </td>
                       <td data-v={j.location ?? ''} class="jt-loc">{[j.location, j.contract_type].filter(Boolean).join(' · ') || '—'}</td>
                       <td class="jt-step" title={lastStep(j.next_step) ?? ''}>{lastStep(j.next_step) ?? '—'}</td>
@@ -759,7 +759,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                           <span class={`chip-s ${cvSrc.origin === 'tailored' ? 'cv-tailored' : ''}`}>
                             {cvSrc.origin === 'tailored' ? `Prilagođen za ovaj oglas${job.cv_tailored_at ? ` · ${fmtDate(job.cv_tailored_at)}` : ''}` : `Osnovna verzija: ${cvSrc.versionName}`}
                           </span>
-                          <span style="display:flex;gap:6px"><a class="btn btn-go btn-sm" href={`/jobs/${id}/cv.pdf`}>Preuzmi PDF</a><a class="btn btn-line btn-sm" href={`/jobs/${id}/cv`} target="_blank">Pregled ↗</a></span>
+                          <span style="display:flex;gap:6px"><a class="btn btn-go btn-sm" href={`/jobs/${id}/cv.pdf`}>Preuzmi PDF</a><a class="btn btn-line btn-sm" href={`/jobs/${id}/cv`} data-panel="cv">Pregled</a></span>
                         </div>
                         <CvRequest job={job} />
                         {cvSrc.origin !== 'tailored' && <div class="faint" style="font-size:.82rem;margin-top:6px">Agent sam pravi prilagođen CV uz paket za oglase sa ocenom 7+. Za ostale klikni dugme iznad, ili izmeni tekst ispod i sačuvaj.</div>}

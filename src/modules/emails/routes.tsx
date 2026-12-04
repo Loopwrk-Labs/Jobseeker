@@ -62,7 +62,7 @@ export function MailCard({ job, mails }: { job: JobRow; mails: EmailRow[] }) {
       ) : (
         <div class="ml-list">
           {mails.slice(0, 4).map((e) => (
-            <a href={`/jobs/${job.id}/prepiska#m${e.id}`} class={`ml-row ${e.direction}`}>
+            <a href={`/jobs/${job.id}/prepiska#m${e.id}`} class={`ml-row ${e.direction}`} data-panel=".mr" data-panel-title="Prepiska" data-panel-wide>
               <span class="ml-dir" aria-hidden="true">{e.direction === 'out' ? '↗' : '↘'}</span>
               <span class="ml-main">
                 <span class="ml-top"><b>{who(e)}</b><span class="ml-subj">{e.subject}</span></span>
@@ -73,7 +73,7 @@ export function MailCard({ job, mails }: { job: JobRow; mails: EmailRow[] }) {
           ))}
         </div>
       )}
-      {mails.length > 0 && <div class="dc-links"><a href={`/jobs/${job.id}/prepiska`}>Čitaj celu prepisku →</a></div>}
+      {mails.length > 0 && <div class="dc-links"><a href={`/jobs/${job.id}/prepiska`} data-panel=".mr" data-panel-title="Prepiska" data-panel-wide>Čitaj celu prepisku →</a></div>}
     </section>
   );
 }
