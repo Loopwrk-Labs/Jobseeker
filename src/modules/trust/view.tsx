@@ -16,7 +16,7 @@ export function TrustBadge({ trust, compact = false }: { trust: JobRow['trust'];
   const t = trust ?? 'none';
   if (compact && t === 'none') return null;
   return (
-    <span class={`trust trust-${t}${compact ? ' compact' : ''}`} title={TRUST_LABEL[t]}>
+    <span class={`trust trust-${t}${compact ? ' compact' : ''}`} data-tip={TRUST_LABEL[t]}>
       {raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[t]}</svg>`)}
       {(!compact || t !== 'ok') && <span>{TRUST_LABEL[t]}</span>}
     </span>

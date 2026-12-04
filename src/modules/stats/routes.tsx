@@ -123,7 +123,7 @@ function Stacked({ cols }: { cols: { label: string; iv: number; rej: number; wai
       {cols.map((c) => {
         const n = c.iv + c.rej + c.wait;
         return (
-          <div class="sc" title={`${c.label}: ${n} prijava (intervju ${c.iv}, odbijeno ${c.rej}, čeka ${c.wait})${c.note ? ` · ${c.note}` : ''}`}>
+          <div class="sc" data-tip={`${c.label}: ${n} prijava (intervju ${c.iv}, odbijeno ${c.rej}, čeka ${c.wait})${c.note ? ` · ${c.note}` : ''}`}>
             <div class="n mono">{n || ''}</div>
             <div class="bars" style={`height:${Math.round((n / max) * 170)}px`}>
               {c.wait > 0 && <i style={`flex:${c.wait};background:#f5a524`}></i>}

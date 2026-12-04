@@ -341,7 +341,7 @@ jobRoutes.get('/jobs', async (c) => {
                       <td data-v={j.company} class="jt-co">{j.company}</td>
                       <td data-v={j.title}>
                         <a href={`/jobs/${j.id}`} class="job-title">{j.title}</a>
-                        {safeUrl(j.url) && <a class="jt-ext" href={safeUrl(j.url)!} target="_blank" rel="noopener noreferrer" title={hostOf(j.url) ?? ''}>↗</a>}
+                        {safeUrl(j.url) && <a class="jt-ext" href={safeUrl(j.url)!} target="_blank" rel="noopener noreferrer" data-tip={hostOf(j.url) ?? ''}>↗</a>}
                       </td>
                       <td data-v={j.level}><LevelTag level={j.level} /></td>
                       <td data-v={String(STATUSES.indexOf(j.status))}>
@@ -809,7 +809,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                     </div>
                     {!hasPkg && <div class="faint" style="font-size:.88rem;margin-bottom:12px">Agent pravi paket za oglase sa ocenom 7+. Možeš i sam da ga napišeš.</div>}
                     <form method="post" action={`/jobs/${id}/package`}>
-                      {([['cover_letter', 'cl', 'Cover letter', 14], ['cv_bullets', 'cv', 'CV bulleti za ovaj oglas', 8], ['answers', 'ans', 'Odgovori na pitanja iz prijave', 10]] as const).map(([name, elId, label, rows]) => {
+                      {([['cover_letter', 'pkg-cl', 'Cover letter', 14], ['cv_bullets', 'pkg-cv', 'CV bulleti za ovaj oglas', 8], ['answers', 'pkg-ans', 'Odgovori na pitanja iz prijave', 10]] as const).map(([name, elId, label, rows]) => {
                         const val = (pkg as any)?.[name] as string | null | undefined;
                         return (
                           <div class="field pkg-field">

@@ -86,7 +86,7 @@ function BriefBlock({ r, back, started }: { r: InterviewRow; back: string; start
 
 function Stars({ n }: { n: number | null }) {
   if (n == null) return <span class="faint">—</span>;
-  return <span class="stars" title={`${n} / 5`}>{'★★★★★'.slice(0, Math.round(n))}<span class="off">{'★★★★★'.slice(Math.round(n))}</span> <span class="mono">{n}</span></span>;
+  return <span class="stars" data-tip={`${n} / 5`}>{'★★★★★'.slice(0, Math.round(n))}<span class="off">{'★★★★★'.slice(Math.round(n))}</span> <span class="mono">{n}</span></span>;
 }
 
 const WOULD: Record<string, string> = { yes: 'Da', maybe: 'Možda', no: 'Ne' };

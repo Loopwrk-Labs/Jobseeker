@@ -121,7 +121,7 @@ dashboardRoutes.post('/danas/done', async (c) => {
       .bind(DONE_KEY, JSON.stringify(cur))
       .run();
   }
-  return c.redirect('/');
+  return c.redirect(`/?done=${kind === 'follow' ? 'follow' : 'ok'}`);
 });
 
 dashboardRoutes.get('/', async (c) => {
@@ -154,6 +154,7 @@ dashboardRoutes.get('/', async (c) => {
 
   const f = c.req.query('fired');
   const firedMsg = f === 'ok' ? (c.req.query('w') === 'gmail' ? 'Brza Gmail provera je pokrenuta. Rezime stiže kao notifikacija.' : 'Agent je pokrenut na tvom MacBooku.') : null;
+  const doneMsg = c.req.query('done') === 'follow' ? 'Podsetnik pomeren za 10 dana.' : c.req.query('done') ? 'Označeno kao završeno.' : null;
   const firedErr = f === 'err' ? c.req.query('msg') ?? 'Pokretanje nije uspelo.' : null;
 
   const today = new Date().toISOString().slice(0, 10);
@@ -216,6 +217,7 @@ dashboardRoutes.get('/', async (c) => {
       <Topbar />
       <div class="content dn">
         {firedMsg && <Flash>{firedMsg}</Flash>}
+        {doneMsg && <Flash>{doneMsg}</Flash>}
         {firedErr && <Flash kind="err">{firedErr}</Flash>}
         <div class="page-head">
           <div>

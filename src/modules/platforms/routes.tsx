@@ -24,7 +24,7 @@ const FILTERS = [
 type Filter = (typeof FILTERS)[number][0] | 'readable' | 'login';
 
 function Dot({ tone, children, title }: { tone: Tone; children: any; title?: string }) {
-  return <span class={`pf-st pf-${tone}`} title={title}><span class="d"></span>{children}</span>;
+  return <span class={`pf-st pf-${tone}`} data-tip={title}><span class="d"></span>{children}</span>;
 }
 
 async function loadAll(db: D1Database): Promise<Row[]> {
@@ -167,14 +167,14 @@ platformRoutes.get('/platforms', async (c) => {
                               </>
                             ) : <span class="faint">nikad</span>}
                           </td>
-                          <td class="mono pf-perf" title={p.last_job ? `Poslednji oglas: ${fmtDate(p.last_job)}` : undefined}>
+                          <td class="mono pf-perf" data-tip={p.last_job ? `Poslednji oglas: ${fmtDate(p.last_job)}` : undefined}>
                             {p.found ? <a href={`/jobs?platform=${p.id}`}>{p.found} / {p.applied} / {p.iv}</a> : <span class="faint">—</span>}
                           </td>
                           <td>
                             {p.account === 'excluded' ? <span class="faint">isključeno</span> : (
                               <form method="post" action={`/platforms/${p.id}/toggle`}>
                                 <button type="submit" class={`pf-toggle${p.in_search ? ' on' : ''}`} aria-pressed={p.in_search ? 'true' : 'false'}
-                                  title={p.in_search ? 'Isključi iz pretrage' : 'Uključi u pretragu'}>
+                                  data-tip={p.in_search ? 'Isključi iz pretrage' : 'Uključi u pretragu'}>
                                   <span class="k"></span>{p.in_search ? 'Da' : 'Ne'}
                                 </button>
                               </form>

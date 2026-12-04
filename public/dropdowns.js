@@ -45,3 +45,12 @@
   init();
   document.addEventListener('js:swapped', init);
 })();
+
+// Any open popover (filter dropdowns, the notification bell) closes on a click outside it or on Esc.
+(function () {
+  function closeAll(except) {
+    document.querySelectorAll('details.dd[open], details.notif-pop[open]').forEach(function (d) { if (d !== except) d.open = false; });
+  }
+  document.addEventListener('click', function (e) { closeAll(e.target.closest && e.target.closest('details.dd, details.notif-pop')); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
+})();
