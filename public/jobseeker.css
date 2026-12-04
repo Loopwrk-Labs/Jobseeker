@@ -958,3 +958,50 @@ html.panel-open{overflow:hidden}
 .jt-risk[data-tip]:hover::after,.ci-meta[data-tip]:hover::after{left:auto;right:-6px;transform:none}
 /* Ugnježdeni tooltipovi: prikaži samo najdublji */
 [data-tip]:has([data-tip]:hover)::after{display:none}
+
+/* Kalkulator: jedan red za unos, veliki odgovor, kartice oblika, sklopljeni detalji */
+.calc-ask{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:18px}
+.calc-ask select,.calc-ask input{width:auto;min-width:0;padding:8px 10px}
+.calc-ask .calc-amt{width:130px;font:600 1.05rem 'IBM Plex Mono',monospace}
+.calc-ask .calc-hrs{width:64px}
+.calc-ask-w{font-size:.92rem;color:var(--ink-dim)}
+.calc-ask-sub{display:inline-flex;align-items:center;gap:6px;font-size:.84rem;color:var(--ink-faint)}
+.calc-answer{padding:18px 20px;border-radius:var(--radius-m);background:color-mix(in srgb,var(--green,#54b948) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--green,#54b948) 35%,transparent);margin-bottom:18px}
+.calc-answer .ca-k{font-family:'IBM Plex Mono',monospace;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}
+.calc-answer .ca-v{font:800 2.3rem/1.15 'IBM Plex Sans',system-ui,sans-serif;margin:4px 0 2px;letter-spacing:-.01em}
+.calc-answer .ca-v span{font-size:1rem;font-weight:500;color:var(--ink-faint)}
+.calc-answer .ca-s{font-family:'IBM Plex Mono',monospace;font-size:.84rem;color:var(--ink-dim)}
+.calc-answer .ca-cmp{margin-top:10px;padding-top:10px;border-top:1px solid var(--hairline);font-size:.9rem}
+.calc-answer .ca-warn{margin-top:8px;color:var(--red,#ff2800);font-size:.86rem}
+.calc-cards-h{font-size:.84rem;font-weight:600;margin-bottom:8px}
+.calc-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+.calc-card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--hairline);border-radius:var(--radius-s);background:var(--surface);cursor:default}
+button.calc-card{cursor:pointer}
+button.calc-card:hover{border-color:var(--hairline-strong)}
+.calc-card .cc-l{font-size:.8rem;color:var(--ink-dim)}
+.calc-card .cc-v{font:700 1.15rem 'IBM Plex Mono',monospace}
+.calc-card .cc-s{font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:var(--ink-faint)}
+.calc-card .cc-t{align-self:flex-start;margin-top:4px;font-family:'IBM Plex Mono',monospace;font-size:.62rem;padding:1px 7px;border-radius:20px;border:1px solid var(--hairline-strong);color:var(--ink-dim)}
+.calc-card .cc-t.neg{color:var(--red,#ff2800);border-color:color-mix(in srgb,var(--red,#ff2800) 40%,transparent)}
+.calc-card.best{border-color:color-mix(in srgb,var(--green,#54b948) 60%,transparent)}
+.calc-card.best .cc-t{color:var(--green,#54b948);border-color:color-mix(in srgb,var(--green,#54b948) 50%,transparent)}
+.calc-card.on{outline:2px solid var(--ink);outline-offset:-1px;background:var(--surface-2)}
+.calc-card.void .cc-v{text-decoration:line-through;opacity:.6}
+.calc-sec{border-top:1px solid var(--hairline);padding:10px 0}
+.calc-sec>summary{cursor:pointer;font-weight:600;font-size:.9rem;list-style:none;display:flex;align-items:center;gap:6px}
+.calc-sec>summary::before{content:'▸';color:var(--ink-faint);transition:transform .15s}
+.calc-sec[open]>summary::before{transform:rotate(90deg)}
+.calc-sec[open]>summary{margin-bottom:10px}
+.calc-sec>summary .faint{font-weight:400;font-size:.8rem}
+.calc-i{display:inline-grid;place-items:center;width:15px;height:15px;margin-left:5px;border-radius:50%;border:1px solid var(--hairline-strong);font:600 .6rem/1 'IBM Plex Mono',monospace;color:var(--ink-faint);cursor:help;vertical-align:1px}
+.offer-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.offer-row input,.offer-row select{width:auto;padding:7px 9px}
+.offer-row input[data-f=name]{flex:1;min-width:150px}
+.offer-row select[data-f=job]{max-width:190px}
+.offer-row .calc-amt{width:110px}
+.offer-n{font:700 .8rem 'IBM Plex Mono',monospace;color:var(--ink-faint);width:14px}
+.offer-x{all:unset;cursor:pointer;color:var(--ink-faint);font-size:1.1rem;padding:0 6px}
+.offers-actions{display:flex;align-items:center;gap:12px;margin:4px 0 14px;flex-wrap:wrap}
+@media (max-width:640px){.calc-answer .ca-v{font-size:1.8rem}.calc-cards{grid-template-columns:1fr 1fr}.calc-ask .calc-amt{width:110px}}
+.calc-out .calc-i[data-tip]:hover::after{left:calc(100% + 8px);bottom:auto;top:-8px;transform:none}
+.calc-compact .calc-cards{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}

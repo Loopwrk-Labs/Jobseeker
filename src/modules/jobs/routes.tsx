@@ -5,7 +5,7 @@ import { STATUSES, STATUS_LABEL, STATUS_COLOR, LEVEL_LABEL, SOURCE_LABEL, isStat
 import { Layout, Topbar } from '../../views/layout';
 import { StatusPill, LevelTag, FitBadge, Flash, safeUrl, hostOf, fmtDate, fmtDateTime, todayISO, SalaryTag, RisksText, salaryText } from '../../views/helpers';
 import { getRates } from '../fx/service';
-import { CalcPanel, CALC_FOOTNOTE, type CalcOffer } from '../calculator/view';
+import { CalcPanel, type CalcOffer } from '../calculator/view';
 import { parseRisks, parseHours, type Fact } from './facts';
 import { importFromUrl } from './import';
 import { jobInterviews, extrasFor } from '../calendar/service';
@@ -128,18 +128,28 @@ function readSalary(body: Record<string, unknown>) {
 }
 
 /** Contractor-style postings default the calculator to the paušal view. */
-function defaultCalcMode(j: JobRow): 'emp' | 'pausal' | 'frilenser' {
+export function defaultCalcMode(j: JobRow): 'emp' | 'pausal' | 'frilenser' {
   const t = `${j.contract_type ?? ''} ${j.risks ?? ''}`.toLowerCase();
   if (/upwork|freelanc|contra\b|braintrust/.test(t)) return 'frilenser';
   return /contractor|contract|b2b|hourly|ugovor o delu|paušal/.test(t) && !/ugovor o radu|permanent/.test(t) ? 'pausal' : 'emp';
 }
 
-function offerOf(j: JobRow): CalcOffer | null {
+export function offerOf(j: JobRow): CalcOffer | null {
   const label = salaryText(j);
   if (!label) return null;
   const min = (j.salary_min ?? j.salary_max)!;
   const max = (j.salary_max ?? j.salary_min)!;
   return { min, max, currency: j.salary_currency ?? 'EUR', period: j.salary_period ?? 'month', kind: j.salary_kind ?? 'gross', label };
+}
+
+/** Link to the big calculator, prefilled with this job's salary (upper bound). */
+export function calcLink(j: JobRow): string {
+  const o = offerOf(j);
+  if (!o) return '/calculator';
+  const mode = defaultCalcMode(j);
+  const kind = o.kind === 'net' ? 'net' : mode === 'emp' ? 'gross1' : 'invoice';
+  const q = new URLSearchParams({ a: String(o.max), c: o.currency, p: o.period, k: kind, m: mode, l: `${j.company} · ${o.label}` });
+  return `/calculator?${q}`;
 }
 
 function dueTag(j: JobRow) {
@@ -865,11 +875,10 @@ jobRoutes.get('/jobs/:id', async (c) => {
                   <div class="panel">
                     <div class="panel-head">
                       <h3>Kalkulator plate</h3>
-                      <a href="/calculator" class="faint mono" style="font-size:.7rem">veliki kalkulator →</a>
+                      <a href={calcLink(job)} class="faint mono" style="font-size:.7rem">{offerOf(job) ? 'otvori u velikom kalkulatoru →' : 'veliki kalkulator →'}</a>
                     </div>
                     {!offerOf(job) && <div class="faint" style="font-size:.86rem;margin-bottom:10px">Oglas nema navedenu platu. Upiši je u „Izmeni“ ako je saznaš, pa ćeš ovde dobiti poređenje sa svojom ponudom.</div>}
                     <CalcPanel fx={fx} offer={offerOf(job)} mode={defaultCalcMode(job)} compact />
-                    <div class="faint calc-foot">{CALC_FOOTNOTE}</div>
                   </div>
                 )}
 

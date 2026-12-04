@@ -214,6 +214,38 @@
   function niceRound(v) { return v >= 1000 ? Math.round(v / 50) * 50 : v >= 100 ? Math.round(v) : Math.round(v * 2) / 2; }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (ch) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]; }); }
 
+  // Kratko objašnjenje za svaki red tabele (umesto dugog pasusa ispod kalkulatora).
+  var TIPS = [
+    ["Neto", "Ono što dobiješ na račun posle poreza i doprinosa."],
+    ["Ostaje ti", "Ono što ti ostaje posle svih poreza, doprinosa, provizija i troškova firme."],
+    ["Bruto 1", "Bruto plata iz ugovora: neto + porez + doprinosi zaposlenog."],
+    ["Bruto 2", "Ukupan trošak firme: bruto plata + doprinosi poslodavca 15,15%."],
+    ["Porez 10%", "10% na bruto umanjen za neoporezivi iznos 34.221 RSD (od 1.1.2027: 37.369 RSD)."],
+    ["Doprinosi zaposlenog", "PIO 14% + zdravstvo 5,15% + nezaposlenost 0,75%, na osnovicu od 51.297 do 732.820 RSD."],
+    ["Doprinosi poslodavca", "PIO 10% + zdravstvo 5,15%. Plaća ih firma, iznad bruto plate."],
+    ["Prihod", "Iznos fakture, pre svih troškova."],
+    ["Provizije", "Platforma + isplata i konverzija. Procene; tačne upiši u „Troškovi i isplata“."],
+    ["Paušal", "Fiksni porez i doprinosi po rešenju Poreske uprave. Limit prometa: 6 mil. RSD godišnje."],
+    ["Knjigovođa", "Procena; svoju cenu upiši u „Troškovi i isplata“."],
+    ["Ostali troškovi", "Banka, softver, APR. Procena."],
+    ["Lična zarada", "Lična zarada preduzetnika se oporezuje kao plata."],
+    ["Plata direktora", "Plata direktora se oporezuje kao plata."],
+    ["Porez na dobit 10%", "Preduzetnik na knjigama: 10% na dobit posle lične zarade i troškova; ostatak podižeš bez dodatnog poreza."],
+    ["Porez na dobit 15%", "DOO: porez na dobit pravnih lica."],
+    ["Porez na dividendu", "15% kad dobit isplatiš sebi kao dividendu."],
+    ["Porez (model", "Frilenser: model A (normirani 110.647 RSD kvartalno, porez 20%) ili B (66.733 RSD + 34%, porez 10%). Bira se povoljniji."],
+    ["PIO", "Penzijsko, 24% na oporezivu osnovicu."],
+    ["Zdravstveno", "10,3%, najmanje 7.003 RSD kvartalno; 0 ako si osiguran po drugom osnovu."]
+  ];
+  function tipFor(label) { for (var i = 0; i < TIPS.length; i++) if (label.indexOf(TIPS[i][0]) === 0) return TIPS[i][1]; return ""; }
+  function labelCell(label) {
+    var t = tipFor(label);
+    return "<td>" + esc(label) + (t ? ' <span class="calc-i" data-tip="' + esc(t) + '">i</span>' : "") + "</td>";
+  }
+
+  var MODE_LABEL = { emp: "Plata (zaposlen)", pausal: "Paušal", knjige: "Preduzetnik (knjige)", doo: "DOO", frilenser: "Frilenser, bez firme" };
+  var MODES = ["emp", "pausal", "frilenser", "knjige", "doo"];
+
   function init() {
     var form = document.getElementById("calc");
     if (!form) return;
@@ -221,6 +253,7 @@
     var fx = {}; var offer = null;
     try { fx = JSON.parse(form.getAttribute("data-fx") || "{}"); } catch (e) { fx = {}; }
     try { offer = form.getAttribute("data-offer") ? JSON.parse(form.getAttribute("data-offer")) : null; } catch (e) { offer = null; }
+    var offerKind = form.getAttribute("data-offer-kind") || "gross1";
     var nbs = Object.assign({}, FALLBACK_RATES, (fx && fx.rates) || {});
     var st = load();
     var manualAmount = false;
@@ -247,43 +280,67 @@
     }
 
     // Fiksna ATM naknada ide u provizije: preračunata kao dodatni % na iznos.
-    function runForm(form, monthlyRsd, o) {
+    function runForm(f, monthlyRsd, o) {
       var oo = Object.assign({}, o);
       if (o.atmFee && monthlyRsd > 0) oo.feePct = o.feePct + o.atmFee / monthlyRsd * 100;
-      return FORMS[form](monthlyRsd, oo);
+      return FORMS[f](monthlyRsd, oo);
     }
 
-    function rowsFor(mode, monthlyRsd, kind) {
+    // Sve se svodi na isto: koliko firmu košta mesečno (RSD). Za fakturu je to sam iznos fakture.
+    function costOf(monthlyRsd, kind) {
+      if (kind === "invoice" || kind === "gross2") return monthlyRsd;
+      return (kind === "net" ? fromNet(monthlyRsd) : fromGross1(monthlyRsd)).gross2;
+    }
+    function fromCost(cost, kind) {
+      if (kind === "invoice" || kind === "gross2") return cost;
+      var r = fromGross2(cost);
+      return kind === "net" ? r.net : r.gross1;
+    }
+
+    function calcMode(mode, cost, o) {
       if (mode === "emp") {
-        var r = kind === "net" ? fromNet(monthlyRsd) : kind === "gross2" ? fromGross2(monthlyRsd) : fromGross1(monthlyRsd);
-        return { res: r, rows: [
+        var r = fromGross2(cost);
+        return { form: "emp", net: r.net, emp: r, rows: [
           ["Neto (na ruke)", r.net, true],
-          ["Bruto 1", r.gross1],
-          ["Bruto 2 (trošak poslodavca)", r.gross2],
+          ["Bruto 1 (bruto plata)", r.gross1],
+          ["Bruto 2 (trošak firme)", r.gross2],
           ["Porez 10%", r.tax],
           ["Doprinosi zaposlenog 19,9%", r.empContrib],
           ["Doprinosi poslodavca 15,15%", r.erContrib]
         ] };
       }
-      var c = runForm(mode, monthlyRsd, opts());
-      return { res: c, rows: [["Ostaje ti (neto)", c.net, true]].concat(c.rows) };
+      var c = runForm(mode, cost, o);
+      c.rows = [["Ostaje ti (neto)", c.net, true]].concat(c.rows);
+      return c;
+    }
+    function allModes(cost, o) {
+      var out = {};
+      MODES.forEach(function (m) { out[m] = calcMode(m, cost, o); });
+      return out;
+    }
+    function bestOf(res, onlyContract) {
+      var best = null;
+      MODES.forEach(function (m) {
+        if (onlyContract && m === "emp") return;
+        var r = res[m];
+        if (m === "pausal" && r.overLimit) return;
+        if (!best || r.net > res[best].net) best = m;
+      });
+      return best;
     }
 
-    function compareHtml(monthlyRsd, other, ro, mode) {
-      var o = opts();
-      var res = CONTR.map(function (f) { return runForm(f, monthlyRsd, o); });
-      var valid = res.filter(function (r) { return !(r.form === "pausal" && r.annualTurnover > P.pausalLimit); });
-      var best = valid.reduce(function (a, b) { return !a || b.net > a.net ? b : a; }, null);
-      var rows = res.map(function (r) {
-        var over = r.form === "pausal" && r.annualTurnover > P.pausalLimit;
-        var cost = r.gross > 0 ? Math.round((1 - r.net / r.gross) * 100) : 0;
-        var cls = (r.form === mode ? "cmp-on " : "") + (best && r.form === best.form ? "cmp-best" : "") + (over ? " calc-void" : "");
-        var tag = over ? "preko limita" : best && r.form === best.form ? "najviše ostaje" : r.form === "frilenser" ? "model " + r.model : "";
-        return '<tr class="' + cls + '"><td><button type="button" class="cmp-pick" data-form="' + r.form + '">' + FORM_LABEL[r.form] + "</button>" + (tag ? ' <span class="cmp-tag">' + tag + "</span>" : "") + "</td>" +
-          '<td class="mono">' + fmt(r.net, "RSD") + '</td><td class="mono">' + fmt(r.net / ro, other) + '</td><td class="mono faint">' + cost + "%</td></tr>";
-      });
-      return '<div class="cmp"><div class="cmp-h">Poređenje za isti iznos: koliko ti ostaje mesečno</div><div class="table-wrap"><table class="compact calc-out"><thead><tr><th>Oblik</th><th>Ostaje RSD</th><th>Ostaje ' + other + "</th><th>Odlazi</th></tr></thead><tbody>" + rows.join("") + "</tbody></table></div></div>";
+    function cardsHtml(res, sel, best, other, ro, pickable) {
+      return MODES.map(function (m) {
+        var r = res[m];
+        var over = m === "pausal" && r.overLimit;
+        var tag = over ? "preko limita" : m === best ? "najviše ostaje" : m === "frilenser" ? "model " + r.model : m === "doo" ? "dividenda godišnje" : "";
+        var cls = "calc-card" + (m === sel ? " on" : "") + (m === best ? " best" : "") + (over ? " void" : "");
+        var inner = '<span class="cc-l">' + MODE_LABEL[m] + '</span><b class="cc-v">' + fmt(r.net / ro, other) + '</b><span class="cc-s">' + fmt(r.net, "RSD") + "</span>" + (tag ? '<span class="cc-t">' + tag + "</span>" : "");
+        return pickable ? '<button type="button" class="' + cls + '" data-mode="' + m + '">' + inner + "</button>" : '<div class="' + cls + '">' + inner + "</div>";
+      }).join("");
     }
+
+    var lastKind = $("kind").value;
 
     function render() {
       KEYS.forEach(function (k) { if ($(k)) st[k] = num($(k)); });
@@ -291,113 +348,185 @@
       st.channel = $("channel").value;
       save(st);
 
-      var mode = form.querySelector('input[name="mode"]:checked').value;
       var cur = $("currency").value;
       var period = $("period").value;
       var kind = $("kind").value;
       var hours = num($("hours")) || 40;
-      var contr = mode !== "emp";
+      var o = opts();
 
       $("hoursWrap").hidden = period !== "hour" && !(offer && offer.period === "hour");
-      $("kindWrap").hidden = contr;
-      $("contrOpts").hidden = !contr;
-      CONTR.forEach(function (f) { var el = $("opt-" + f); if (el) el.hidden = mode !== f; });
       var ch = CHANNELS[st.channel] || CHANNELS.bank;
       $("atmWrap").hidden = !ch.atm;
       $("channelNote").textContent = ch.note;
-      $("vatExtraWrap").hidden = !((mode === "knjige" && $("vatKnjige").checked) || (mode === "doo" && $("vatDoo").checked));
+      $("vatExtraWrap").hidden = !($("vatKnjige").checked || $("vatDoo").checked);
 
-      var notes = [];
-      var offerMonthly = 0, offerKind = "gross1", offerMin = 0;
+      // Oglas → cilj sa procentom iznad oglasa, preveden u vrstu iznosa koja je izabrana.
+      var offerCost = 0, offerMinCost = 0;
       if (offer) {
         var basis = offer.max || offer.min;
-        offerKind = offer.kind === "net" ? "net" : "gross1";
-        offerMonthly = toMonthly(basis, offer.period, hours) * rate(offer.currency);
-        offerMin = offer.min && offer.min !== basis ? toMonthly(offer.min, offer.period, hours) * rate(offer.currency) : 0;
+        offerCost = costOf(toMonthly(basis, offer.period, hours) * rate(offer.currency), offerKind);
+        if (offer.min && offer.min !== basis) offerMinCost = costOf(toMonthly(offer.min, offer.period, hours) * rate(offer.currency), offerKind);
         if (!manualAmount) {
-          var target = offerMonthly * (1 + (num($("markup")) || 0) / 100);
-          if (mode === "emp" && kind !== offerKind) {
-            var rr = offerKind === "net" ? fromNet(target) : fromGross1(target);
-            target = kind === "net" ? rr.net : kind === "gross2" ? rr.gross2 : rr.gross1;
-          }
+          var target = fromCost(offerCost * (1 + (num($("markup")) || 0) / 100), kind);
           $("amount").value = niceRound(fromMonthly(target / rate(cur), period, hours));
         }
       }
 
       var amount = num($("amount"));
       var monthly = toMonthly(amount, period, hours) * rate(cur);
-      var mine = rowsFor(mode, monthly, kind);
+      var cost = costOf(monthly, kind);
       var other = offer ? (offer.currency === "RSD" ? "EUR" : offer.currency) : (cur === "RSD" ? "EUR" : cur);
       var ro = rate(other);
-      var html = [];
-      var skip = function (r, t) { return !r[2] && !r[1] && (!t || !t[1]); };
+      var res = allModes(cost, o);
 
+      // Izabrani oblik: kad se iznos prebaci na fakturu, plata nema smisla i obrnuto.
+      var sel = $("mode").value;
+      if (kind !== lastKind) {
+        if (kind === "invoice" && sel === "emp") sel = bestOf(res, true);
+        if (kind !== "invoice" && lastKind === "invoice" && sel !== "emp") sel = "emp";
+        lastKind = kind;
+      }
+      if (!res[sel]) sel = "emp";
+      $("mode").value = sel;
+      var best = bestOf(res, false);
+      var mine = res[sel];
+
+      // 1) Veliki odgovor
+      var ans = '<div class="ca-k">' + (offer ? "Tvoja ponuda, na ruke" : "Na ruke") + " · " + MODE_LABEL[sel] + "</div>" +
+        '<div class="ca-v">' + fmt(mine.net / ro, other) + ' <span>mesečno</span></div>' +
+        '<div class="ca-s">' + fmt(mine.net, "RSD") + " · " + fmt(mine.net * 12 / ro, other) + " godišnje</div>";
+      if (offer && offerCost > 0) {
+        var theirNet = calcMode(sel, offerCost, o).net;
+        var d = mine.net - theirNet;
+        ans += '<div class="ca-cmp">Oglas: <b>' + fmt(theirNet / ro, other) + "</b> na ruke · tvoja ponuda " + (d >= 0 ? "+" : "") + fmt(d / ro, other) + " (" + (d >= 0 ? "+" : "") + (theirNet > 0 ? Math.round((mine.net / theirNet - 1) * 100) : 0) + "%)</div>";
+      }
+      if (sel === "pausal" && mine.overLimit) ans += '<div class="ca-warn">Iznad limita za paušal (' + fmt(P.pausalLimit, "RSD") + " godišnje). Paušal radi do ≈ " + fmt(P.pausalLimit / 12 / ro, other) + " mesečno.</div>";
+      $("calcAnswer").innerHTML = ans;
+
+      // 2) Kartice: isti trošak firme u svih pet oblika
+      $("cardsHead").innerHTML = "Isti trošak firme (" + fmt(cost / ro, other) + " mesečno) u svakom obliku: koliko ti ostaje <span class=\"faint\">· klik bira oblik</span>";
+      $("calcCards").innerHTML = cardsHtml(res, sel, best, other, ro, true);
+
+      // 3) Kako je izračunato
+      var html = [], notes = [];
+      var skip = function (r, t) { return !r[2] && !r[1] && (!t || !t[1]); };
       if (offer) {
-        var theirs = rowsFor(mode, offerMonthly, offerKind);
-        $("calcHead").innerHTML = "<tr><th>Mesečno</th><th>Oglas RSD</th><th>Oglas " + other + "</th><th>Tvoja ponuda RSD</th><th>Tvoja ponuda " + other + "</th><th>Razlika</th></tr>";
+        var theirs = calcMode(sel, offerCost, o);
+        $("calcHead").innerHTML = "<tr><th>Mesečno</th><th>Oglas " + other + "</th><th>Tvoja ponuda " + other + "</th><th>Tvoja ponuda RSD</th><th>Razlika</th></tr>";
         mine.rows.forEach(function (r, i) {
           var t = theirs.rows[i];
           if (skip(r, t)) return;
           var diff = r[1] - t[1];
-          html.push("<tr" + (r[2] ? ' class="calc-strong"' : "") + "><td>" + r[0] + "</td>" +
-            '<td class="mono salary-offer">' + fmt(t[1], "RSD") + '</td><td class="mono salary-offer">' + fmt(t[1] / ro, other) + "</td>" +
-            '<td class="mono">' + fmt(r[1], "RSD") + '</td><td class="mono">' + fmt(r[1] / ro, other) + "</td>" +
-            '<td class="mono faint">' + (diff >= 0 ? "+" : "") + fmt(diff, "RSD") + "</td></tr>");
+          html.push("<tr" + (r[2] ? ' class="calc-strong"' : "") + ">" + labelCell(r[0]) +
+            '<td class="mono salary-offer">' + fmt(t[1] / ro, other) + '</td><td class="mono">' + fmt(r[1] / ro, other) + '</td><td class="mono">' + fmt(r[1], "RSD") + "</td>" +
+            '<td class="mono faint">' + (diff >= 0 ? "+" : "") + fmt(diff / ro, other) + "</td></tr>");
         });
-        var theirNet = theirs.res.net, myNet = mine.res.net;
-        if (theirNet > 0) notes.push("Tvoja ponuda daje " + (myNet >= theirNet ? "+" : "") + fmt(myNet - theirNet, "RSD") + " neto mesečno (" + (myNet >= theirNet ? "+" : "") + Math.round((myNet / theirNet - 1) * 100) + "%) u odnosu na gornju granicu iz oglasa.");
-        if (offerMin) {
-          var low = rowsFor(mode, offerMin, offerKind).res.net;
-          notes.push("Oglas je raspon; računato na gornju granicu. Donja granica daje " + fmt(low, "RSD") + " neto mesečno.");
-        }
-        if (offer.period === "hour" || period === "hour") notes.push("Satnica je preračunata na " + hours + " h nedeljno × 52 / 12.");
+        if (offerMinCost) notes.push("Oglas je raspon; računato na gornju granicu. Donja granica daje " + fmt(calcMode(sel, offerMinCost, o).net / ro, other) + " na ruke mesečno.");
       } else {
-        $("calcHead").innerHTML = "<tr><th>Mesečno</th><th>RSD</th><th>" + other + "</th><th>Godišnje RSD</th></tr>";
+        $("calcHead").innerHTML = "<tr><th>Mesečno</th><th>" + other + "</th><th>RSD</th><th>Godišnje " + other + "</th></tr>";
         mine.rows.forEach(function (r) {
           if (skip(r)) return;
-          html.push("<tr" + (r[2] ? ' class="calc-strong"' : "") + "><td>" + r[0] + '</td><td class="mono">' + fmt(r[1], "RSD") + '</td><td class="mono">' + fmt(r[1] / ro, other) + '</td><td class="mono faint">' + fmt(r[1] * 12, "RSD") + "</td></tr>");
+          html.push("<tr" + (r[2] ? ' class="calc-strong"' : "") + ">" + labelCell(r[0]) + '<td class="mono">' + fmt(r[1] / ro, other) + '</td><td class="mono">' + fmt(r[1], "RSD") + '</td><td class="mono faint">' + fmt(r[1] * 12 / ro, other) + "</td></tr>");
         });
-        if (period !== "month") notes.push("Mesečni iznos: " + fmt(monthly / rate(cur), cur) + (cur !== "RSD" ? " = " + fmt(monthly, "RSD") : "") + (period === "hour" ? " (" + hours + " h nedeljno × 52 / 12)" : " (godišnje / 12)") + ".");
       }
-
-      var res = mine.res;
-      if (mode === "emp") {
-        if (res.minBaseApplied) notes.push("Bruto je ispod najniže osnovice (" + fmt(P.minBase, "RSD") + "), pa se doprinosi računaju na najnižu osnovicu. Za skraćeno radno vreme ovo nije tačno.");
-        if (res.maxBaseApplied) notes.push("Bruto je iznad najviše osnovice (" + fmt(P.maxBase, "RSD") + "), pa doprinosi dalje ne rastu.");
-      } else {
-        if (mode === "pausal") {
-          notes.push("Godišnji promet: " + fmt(res.annualTurnover, "RSD") + " (" + Math.round(res.limitUsage * 100) + "% limita od " + fmt(P.pausalLimit, "RSD") + ").");
-          if (res.overLimit) notes.unshift("!Ovaj iznos je iznad limita za paušal (" + fmt(P.pausalLimit, "RSD") + " godišnje), pa red „Ostaje ti“ ne važi: preko limita prelaziš na knjige ili DOO. Paušal radi do ≈ " + fmt(P.pausalLimit / 12 / ro, other) + " mesečno.");
-        }
-        if (mode === "knjige") notes.push("Lična zarada je trošak firme; ostatak dobiti se oporezuje 10% i posle toga ga podižeš bez dodatnog poreza.");
-        if (mode === "doo") notes.push("Dividenda se isplaćuje iz utvrđene dobiti, po odluci skupštine (najčešće posle godišnjeg obračuna), pa ovaj iznos nije svakog meseca na računu.");
-        if (mode === "frilenser") notes.push("Prijava i plaćanje kvartalno preko portala Frilenseri; računato po povoljnijem modelu (" + res.model + "). Isplata preko Payoneera, PayPala ili Wise-a ne menja poresku obavezu: prihod rezidenta Srbije se prijavljuje i kad novac ostane na računu u inostranstvu ili se podiže na bankomatu.");
-        if ((mode === "knjige" || mode === "doo") && (mode === "knjige" ? $("vatKnjige").checked : $("vatDoo").checked)) notes.push("PDV: za usluge stranoj firmi mesto prometa je u inostranstvu, pa na fakturu ne ide PDV i taj promet se ne računa u limit od 8 miliona. Ulazak u PDV ti ovde donosi uglavnom skuplju knjigovodstvenu uslugu.");
-        if (res.profit != null && res.profit < 0) notes.unshift("!Troškovi firme i plata su veći od prihoda: firma posluje sa gubitkom od " + fmt(-res.profit, "RSD") + " mesečno.");
+      if (period !== "month") notes.push("Mesečni iznos: " + fmt(monthly / rate(cur), cur) + (period === "hour" ? " (" + hours + " h nedeljno × 52 / 12)" : " (godišnje / 12)") + ".");
+      if (kind !== "invoice" && kind !== "gross2") notes.push("Ugovorni oblici su računati na isti ukupni trošak firme (bruto 2), da poređenje bude pošteno.");
+      if (sel === "emp") {
+        if (mine.emp.minBaseApplied) notes.push("Bruto je ispod najniže osnovice (" + fmt(P.minBase, "RSD") + "), pa se doprinosi računaju na najnižu osnovicu.");
+        if (mine.emp.maxBaseApplied) notes.push("Bruto je iznad najviše osnovice (" + fmt(P.maxBase, "RSD") + "), pa doprinosi dalje ne rastu.");
       }
-      var at = mode === "emp" || mode === "knjige" || mode === "frilenser" ? annualTax(res.net) : 0;
-      if (at > 0) notes.push("Godišnji porez na dohodak (plaćaš sam, do 15. maja): procena ≈ " + fmt(at, "RSD") + " godišnje, tj. ≈ " + fmt(at / 12, "RSD") + " mesečno manje od neta u tabeli. Bez olakšice za mlađe od 40 i za izdržavane članove; prag je za 2025.");
-
+      if (sel === "pausal") notes.push("Godišnji promet: " + fmt(mine.annualTurnover, "RSD") + " (" + Math.round(mine.limitUsage * 100) + "% limita od " + fmt(P.pausalLimit, "RSD") + ").");
+      if (sel === "doo") notes.push("Dividenda se isplaćuje iz utvrđene dobiti, najčešće posle godišnjeg obračuna, pa ovaj iznos nije svakog meseca na računu.");
+      if (sel === "frilenser") notes.push("Prijava i plaćanje kvartalno preko portala Frilenseri. Isplata preko Payoneera, PayPala ili Wise-a ne menja poresku obavezu.");
+      if ((sel === "knjige" && $("vatKnjige").checked) || (sel === "doo" && $("vatDoo").checked)) notes.push("PDV: za usluge stranoj firmi mesto prometa je u inostranstvu, pa na fakturu ne ide PDV. Ulazak u PDV donosi uglavnom skuplju knjigovodstvenu uslugu.");
+      if (mine.profit != null && mine.profit < 0) notes.unshift("!Troškovi firme i plata su veći od prihoda: gubitak od " + fmt(-mine.profit, "RSD") + " mesečno.");
+      var at = sel === "emp" || sel === "knjige" || sel === "frilenser" ? annualTax(mine.net) : 0;
+      if (at > 0) notes.push("Godišnji porez na dohodak (plaćaš sam, do 15. maja): ≈ " + fmt(at / 12 / ro, other) + " mesečno manje od iznosa iznad. Bez olakšica; prag je za 2025.");
       $("calcOut").innerHTML = html.join("");
-      var strong = $("calcOut").querySelector(".calc-strong");
-      if (strong) strong.classList.toggle("calc-void", mode === "pausal" && !!res.overLimit);
-      $("calcCompare").innerHTML = contr ? compareHtml(monthly, other, ro, mode) : "";
       $("calcNotes").innerHTML = notes.map(function (n) { return n.charAt(0) === "!" ? '<li class="calc-warn">' + esc(n.slice(1)) + "</li>" : "<li>" + esc(n) + "</li>"; }).join("");
+
+      renderOffers();
+    }
+
+    // ---- Uporedi ponude (samo na velikom kalkulatoru) ----
+    var box = $("offers");
+    var OKEY = "jobseeker.calc.offers.v1";
+    var offers = [];
+    var jobs = [];
+    if (box) {
+      try { jobs = JSON.parse(box.getAttribute("data-jobs") || "[]"); } catch (e) { jobs = []; }
+      try { offers = JSON.parse(localStorage.getItem(OKEY) || "[]"); } catch (e) { offers = []; }
+      if (!Array.isArray(offers) || !offers.length) offers = [{ name: "", amount: "", currency: "EUR", period: "month", kind: "gross1" }, { name: "", amount: "", currency: "EUR", period: "month", kind: "invoice" }];
+      offers = offers.slice(0, 3);
+    }
+    function saveOffers() { try { localStorage.setItem(OKEY, JSON.stringify(offers)); } catch (e) { /* ignore */ } }
+    function sel_(name, val, list) { return '<select data-f="' + name + '">' + list.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === val ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select>"; }
+    function drawOfferRows() {
+      $("offerRows").innerHTML = offers.map(function (of, i) {
+        var jobOpts = '<option value="">iz oglasa…</option>' + jobs.map(function (j, k) { return '<option value="' + k + '">' + esc(j.label) + "</option>"; }).join("");
+        return '<div class="offer-row" data-i="' + i + '"><span class="offer-n">' + String.fromCharCode(65 + i) + "</span>" +
+          '<input data-f="name" placeholder="Firma ili naziv" value="' + esc(of.name || "") + '">' +
+          (jobs.length ? '<select data-f="job" aria-label="Iz oglasa">' + jobOpts + "</select>" : "") +
+          '<input data-f="amount" class="calc-amt" inputmode="decimal" placeholder="iznos" value="' + esc(of.amount || "") + '">' +
+          sel_("currency", of.currency, [["EUR", "EUR"], ["USD", "USD"], ["GBP", "GBP"], ["RSD", "RSD"]]) +
+          sel_("period", of.period, [["month", "mesečno"], ["year", "godišnje"], ["hour", "po satu"]]) +
+          sel_("kind", of.kind, [["gross1", "bruto plata"], ["net", "neto"], ["gross2", "trošak firme"], ["invoice", "faktura"]]) +
+          (offers.length > 1 ? '<button type="button" class="offer-x" data-del="' + i + '" aria-label="Ukloni">×</button>' : "") + "</div>";
+      }).join("");
+      $("offerAdd").hidden = offers.length >= 3;
+    }
+    function renderOffers() {
+      if (!box) return;
+      var o = opts(), hours = num($("hours")) || 40, other = "EUR", ro = rate("EUR");
+      var res = offers.map(function (of) {
+        var a = parseNum(of.amount);
+        if (!a) return null;
+        var cost = costOf(toMonthly(a, of.period, hours) * rate(of.currency), of.kind);
+        var all = allModes(cost, o);
+        var m = of.kind === "invoice" ? bestOf(all, true) : "emp";
+        return { net: all[m].net, mode: m };
+      });
+      var top = res.reduce(function (b, r) { return r && (!b || r.net > b.net) ? r : b; }, null);
+      $("offerCards").innerHTML = res.map(function (r, i) {
+        var nm = offers[i].name || "Ponuda " + String.fromCharCode(65 + i);
+        if (!r) return '<div class="calc-card void"><span class="cc-l">' + esc(nm) + '</span><b class="cc-v">—</b><span class="cc-s">upiši iznos</span></div>';
+        var isTop = top && r === top && res.filter(Boolean).length > 1;
+        var diff = res.filter(Boolean).length < 2 ? "" : top && !isTop ? '<span class="cc-t neg">' + fmt((r.net - top.net) / ro, other) + "</span>" : isTop ? '<span class="cc-t">najviše ostaje</span>' : "";
+        return '<div class="calc-card' + (isTop ? " best" : "") + '"><span class="cc-l">' + esc(nm) + '</span><b class="cc-v">' + fmt(r.net / ro, other) + '</b><span class="cc-s">' + fmt(r.net, "RSD") + " · " + MODE_LABEL[r.mode] + "</span>" + diff + "</div>";
+      }).join("");
+    }
+    if (box) {
+      drawOfferRows();
+      box.addEventListener("input", function (e) {
+        var row = e.target.closest(".offer-row"); if (!row) return;
+        var i = +row.getAttribute("data-i"), f = e.target.getAttribute("data-f");
+        if (f === "job") {
+          var j = jobs[+e.target.value]; if (!j) return;
+          offers[i] = { name: j.label, amount: String(j.amount), currency: j.currency, period: j.period, kind: j.kind };
+          drawOfferRows();
+        } else if (f) offers[i][f] = e.target.value;
+        saveOffers(); renderOffers();
+      });
+      box.addEventListener("click", function (e) {
+        var del = e.target.closest("[data-del]");
+        if (del) { offers.splice(+del.getAttribute("data-del"), 1); saveOffers(); drawOfferRows(); renderOffers(); }
+        if (e.target.id === "offerAdd" && offers.length < 3) { offers.push({ name: "", amount: "", currency: "EUR", period: "month", kind: "gross1" }); saveOffers(); drawOfferRows(); renderOffers(); }
+      });
     }
 
     $("amount").addEventListener("input", function () { manualAmount = true; });
     if ($("markup")) $("markup").addEventListener("input", function () { manualAmount = false; });
-    $("channel").addEventListener("change", function () { var ch = CHANNELS[$("channel").value]; if (ch) $("channelPct").value = ch.pct; });
+    $("channel").addEventListener("change", function () { var c = CHANNELS[$("channel").value]; if (c) $("channelPct").value = c.pct; });
     form.addEventListener("input", render);
     form.addEventListener("change", function (e) {
-      if (e.target && (e.target.id === "currency" || e.target.id === "period" || e.target.id === "kind" || e.target.name === "mode")) manualAmount = false;
+      if (e.target && (e.target.id === "currency" || e.target.id === "period" || e.target.id === "kind")) manualAmount = false;
       render();
     });
-    document.addEventListener("click", function (e) {
-      var b = e.target.closest && e.target.closest(".cmp-pick");
+    $("calcCards").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-mode]");
       if (!b) return;
-      var r = form.querySelector('input[name="mode"][value="' + b.getAttribute("data-form") + '"]');
-      if (r) { r.checked = true; render(); }
+      $("mode").value = b.getAttribute("data-mode");
+      render();
     });
     $("resetRates").addEventListener("click", function () { setRates(); manualAmount = false; render(); });
     render();
