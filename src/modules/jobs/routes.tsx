@@ -149,6 +149,27 @@ function dueTag(j: JobRow) {
   return <span class="due over">follow-up {j.follow_up_on === t ? 'danas' : 'kasni'}</span>;
 }
 
+// Small at-a-glance icons on Kanban cards.
+function CardIcons({ job, mail, pkg }: { job: JobRow; mail?: { n: number; waiting: boolean }; pkg: boolean }) {
+  const days = Math.max(0, Math.floor((Date.now() - new Date((job.updated_at ?? job.found_at ?? '').replace(' ', 'T') + (String(job.updated_at ?? '').includes('Z') ? '' : 'Z')).getTime()) / 86400e3));
+  const host = job.url ? hostOf(job.url)?.replace(/^(www|jobs|careers|apply|boards)\./, '').split('.')[0] : null;
+  const remote = /remote|daljin/i.test(`${job.location ?? ''} ${job.contract_type ?? ''}`);
+  const items: [string, string, string][] = [];
+  if (job.cv_tailored) items.push(['cv', 'CV', 'Prilagođen CV je spreman']);
+  else if (job.cv_requested_at) items.push(['wait', 'CV…', 'Agent pravi prilagođen CV']);
+  if (pkg) items.push(['pkg', 'Paket', 'Cover letter i odgovori su spremni']);
+  if (job.ats_keywords) items.push(['ats', 'ATS', 'Ima ključne reči iz oglasa za ATS']);
+  if (mail) items.push([mail.waiting ? 'mailin' : 'mail', `✉ ${mail.n}`, mail.waiting ? 'Poslednji mejl je od njih: možda čeka tvoj odgovor' : `${mail.n} mejlova u prepisci`]);
+  if (remote) items.push(['rem', 'Remote', job.location ?? 'Remote']);
+  if (job.contract_type) items.push(['ctr', job.contract_type.split(/[,(]/)[0].trim().slice(0, 14), job.contract_type]);
+  return (
+    <div class="ci">
+      {items.map(([k, t, title]) => <span class={`ci-i ${k}`} title={title}>{t}</span>)}
+      <span class="ci-meta" title={`U ovoj koloni oko ${days} dana`}>{host && <>{host} · </>}{days}d</span>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ list / board
 
 jobRoutes.get('/jobs', async (c) => {
@@ -169,9 +190,17 @@ jobRoutes.get('/jobs', async (c) => {
   const platform = platformName ? platformQ : undefined;
   const jobs = await listJobs(c.env.DB, { status: active, level, q: q || undefined, sort, platform });
   const nextIv = new Map<number, string>();
+  const mailInfo = new Map<number, { n: number; waiting: boolean }>();
+  const hasPkg = new Set<number>();
   if (view === 'board') {
     const { results } = await c.env.DB.prepare("SELECT job_id, MIN(starts_at) AS at FROM interviews WHERE starts_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 hour') GROUP BY job_id").all<{ job_id: number; at: string }>();
     for (const r of results ?? []) nextIv.set(r.job_id, r.at);
+    const [m, pk] = await Promise.all([
+      c.env.DB.prepare("SELECT job_id, COUNT(*) AS n, MAX(sent_at) AS last, (SELECT direction FROM emails e2 WHERE e2.job_id = e.job_id ORDER BY sent_at DESC LIMIT 1) AS dir FROM emails e GROUP BY job_id").all<{ job_id: number; n: number; last: string; dir: string }>(),
+      c.env.DB.prepare('SELECT job_id FROM packages').all<{ job_id: number }>(),
+    ]);
+    for (const r of m.results ?? []) mailInfo.set(r.job_id, { n: r.n, waiting: r.dir === 'in' });
+    for (const r of pk.results ?? []) hasPkg.add(r.job_id);
   }
   const ok = c.req.query('ok');
 
@@ -257,7 +286,7 @@ jobRoutes.get('/jobs', async (c) => {
             {active.map((s) => {
               const col = jobs.filter((j) => j.status === s);
               return (
-                <div class="col" style={`--cc:${STATUS_COLOR[s]}`}>
+                <div class="col" data-status={s} style={`--cc:${STATUS_COLOR[s]}`}>
                   <div class="col-head">
                     <span class="dot"></span>
                     <span class="t">{STATUS_LABEL[s]}</span>
@@ -266,7 +295,7 @@ jobRoutes.get('/jobs', async (c) => {
                   <div class="col-body">
                     {col.length === 0 && <div class="col-empty">Prazno</div>}
                     {col.map((j) => (
-                      <a href={`/jobs/${j.id}`} class="card-mini">
+                      <a href={`/jobs/${j.id}`} class="card-mini" data-id={j.id} draggable="false">
                         <div class="name">{j.title}</div>
                         <div class="co">{j.company}</div>
                         <SalaryTag job={j} />
@@ -279,6 +308,7 @@ jobRoutes.get('/jobs', async (c) => {
                           <TrustBadge trust={j.trust} compact />
                         </div>
                         {dueTag(j) && <div style="margin-top:6px">{dueTag(j)}</div>}
+                        <CardIcons job={j} mail={mailInfo.get(j.id)} pkg={hasPkg.has(j.id)} />
                       </a>
                     ))}
                   </div>

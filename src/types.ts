@@ -93,6 +93,8 @@ export interface JobRow {
   cv_tailored: string | null;
   cv_tailored_at: string | null;
   cv_requested_at: string | null;
+  process: string | null; // real hiring steps of this company, one per line
+  process_at: number | null; // index of the current step
 }
 
 export interface EventRow {

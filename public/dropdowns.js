@@ -6,7 +6,9 @@
   // the menu. Touch devices keep tap to open / tap to close.
   var DELAY = 250;
 
-  document.querySelectorAll('details.dd').forEach(function (dd) {
+  function init() {
+  document.querySelectorAll('details.dd:not([data-dd-init])').forEach(function (dd) {
+    dd.setAttribute('data-dd-init', '');
     var timer = null;
 
     function cancel() {
@@ -39,4 +41,7 @@
       });
     });
   });
+  }
+  init();
+  document.addEventListener('js:swapped', init);
 })();

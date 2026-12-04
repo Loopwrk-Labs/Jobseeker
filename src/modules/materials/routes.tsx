@@ -126,13 +126,16 @@ materialsRoutes.get('/materials', async (c) => {
   const search = (c.req.query('q') ?? '').trim();
   const tag = (c.req.query('tag') ?? '').trim();
 
-  let body: any = null;
+  let ansCount = 0;
+  let bodyCv: any = null;
+  let bodyStories: any = null;
+  let bodyAnswers: any = null;
 
-  if (tab === 'cv') {
+  {
     const allCvs = await listCvs(c.env.DB);
     const cvs = search0 ? allCvs.filter((x) => has(x.name, x.focus, x.content)) : allCvs;
-    const editing = allCvs.find((x) => x.id === edit);
-    body = (
+    const editing = tab === 'cv' ? allCvs.find((x) => x.id === edit) : undefined;
+    bodyCv = (
       <>
         {!search0 && <div class="panel">
           <div class="panel-head">
@@ -205,14 +208,14 @@ materialsRoutes.get('/materials', async (c) => {
     );
   }
 
-  if (tab === 'stories') {
+  {
     const { results } = await c.env.DB.prepare('SELECT * FROM stories ORDER BY updated_at DESC, id DESC').all<StoryRow>();
     const all = results ?? [];
     const tags = [...new Set(all.flatMap((x) => tagList(x.tags)))].sort();
     const rows = (tag ? all.filter((x) => tagList(x.tags).includes(tag)) : all).filter((x) => (search0 ? has(x.title, x.tags, x.situation, x.task, x.action, x.result, x.raw) : x.status !== 'draft'));
-    const editing = all.find((x) => x.id === edit);
+    const editing = tab === 'stories' ? all.find((x) => x.id === edit) : undefined;
     const drafts = all.filter((x) => x.status === 'draft');
-    body = (
+    bodyStories = (
       <>
         {!search0 && !editing && (
           <div class="panel voice" id="voice">
@@ -323,7 +326,7 @@ materialsRoutes.get('/materials', async (c) => {
     );
   }
 
-  if (tab === 'answers') {
+  {
     const like = `%${search}%`;
     const { results } = await c.env.DB
       .prepare(
@@ -334,10 +337,11 @@ materialsRoutes.get('/materials', async (c) => {
       .bind(...(search ? [like] : []))
       .all<AnswerRow>();
     const rows = results ?? [];
-    const editing = edit ? rows.find((x) => x.id === edit) ?? (await c.env.DB.prepare('SELECT * FROM answers WHERE id = ?').bind(edit).first<AnswerRow>()) : null;
-    const showForm = !!editing || c.req.query('new') === '1';
+    const editing = tab === 'answers' && edit ? rows.find((x) => x.id === edit) ?? (await c.env.DB.prepare('SELECT * FROM answers WHERE id = ?').bind(edit).first<AnswerRow>()) : null;
+    const showForm = !!editing || (tab === 'answers' && c.req.query('new') === '1');
     const groups = ANS_CATS.map(([k, label]) => ({ k, label, items: rows.filter((r) => ansCat(r) === k) })).filter((g) => g.items.length);
-    body = (
+    ansCount = rows.length;
+    bodyAnswers = (
       <>
         <div class="ans-bar">
           <div class="ans-chips">
@@ -410,19 +414,25 @@ materialsRoutes.get('/materials', async (c) => {
           {search0 && <a href={explicit && explicit !== 'cv' ? `/materials?tab=${explicit}` : '/materials'} class="mat-clear" title="Očisti pretragu">✕</a>}
           <button class="btn btn-solid btn-sm" type="submit">Traži</button>
         </form>
-        <nav class="tabs">
-          {TABS.map(([k, l]) => {
-            const href = `/materials?tab=${k}${search0 ? `&q=${encodeURIComponent(search0)}` : ''}`;
-            return (
-              <a href={k === 'cv' && !search0 ? '/materials' : href} class={tab === k ? 'active' : ''}>
-                {l}
-                {counts && <span class={`tab-n ${counts[k] ? 'hit' : ''}`}>{counts[k]}</span>}
-              </a>
-            );
-          })}
+        <nav class="mat-nav">
+          {TABS.map(([k, l]) => (
+            <a href={`#mat-${k}`} class={`mat-chip m-${k}`}>{l}{counts && <span class={`tab-n ${counts[k] ? 'hit' : ''}`}>{counts[k]}</span>}</a>
+          ))}
         </nav>
         {search0 && <div class="faint" style="font-size:.84rem;margin:-6px 0 12px">Rezultati za „{search0}“. Forme za dodavanje su sakrivene dok pretražuješ.</div>}
-        {body}
+        <section class="mat-sec m-cv" id="mat-cv">
+          <div class="mat-sec-h"><span class="mat-dot"></span><h2>CV verzije</h2><span class="faint">Osnova za svaki prilagođen CV</span></div>
+          {bodyCv}
+        </section>
+        <section class="mat-sec m-stories" id="mat-stories">
+          <div class="mat-sec-h"><span class="mat-dot"></span><h2>STAR priče</h2><span class="faint">Primeri za intervjue i odgovore</span></div>
+          {bodyStories}
+        </section>
+        <section class="mat-sec m-answers" id="mat-answers">
+          <div class="mat-sec-h"><span class="mat-dot"></span><h2>Biblioteka odgovora</h2><span class="faint">{ansCount} odgovora iz formi</span></div>
+          {bodyAnswers}
+        </section>
+        {explicit && raw(`<script>document.getElementById('mat-${explicit}')?.scrollIntoView({block:'start'})</script>`)}
       </div>
     </Layout>,
   );

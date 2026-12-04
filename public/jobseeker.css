@@ -888,3 +888,39 @@ a.next-step{display:block;color:inherit;text-decoration:none}
 .lang-tg{display:inline-flex;border:1px solid var(--hairline);border-radius:100px;overflow:hidden;margin-left:10px;font-family:'IBM Plex Mono',monospace;font-size:.68rem}
 .lang-tg a{padding:.45em .75em;color:var(--ink-faint)}
 html[lang=sr] .lang-tg a[data-l=sr],html[lang=en] .lang-tg a[data-l=en]{background:var(--glass-strong);color:var(--ink)}
+
+/* Toast (bez osvežavanja) */
+.toast{position:fixed;right:20px;bottom:20px;z-index:200;max-width:380px;padding:11px 16px;border-radius:var(--radius-m);background:var(--surface);border:1px solid color-mix(in srgb,var(--go) 55%,transparent);box-shadow:0 12px 30px rgba(0,0,0,.35);font-size:.86rem;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s}
+.toast.err{border-color:color-mix(in srgb,var(--bad) 60%,transparent)}
+.toast.in{opacity:1;transform:none}
+html.js-busy{cursor:progress}
+html.js-busy #main{opacity:.85;transition:opacity .15s}
+
+/* Kanban drag & drop + ikonice */
+.board .card-mini{touch-action:pan-y;user-select:none}
+.drag-ghost{position:fixed;left:0;top:0;z-index:300;pointer-events:none;opacity:.95;box-shadow:0 16px 40px rgba(0,0,0,.45)}
+.drag-src{opacity:.35}
+html.dragging,html.dragging *{cursor:grabbing!important}
+.board .col.drop{outline:2px dashed color-mix(in srgb,var(--cc) 70%,transparent);outline-offset:-4px;background:color-mix(in srgb,var(--cc) 7%,transparent)}
+.ci{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;align-items:center}
+.ci-i{font-family:'IBM Plex Mono',monospace;font-size:.6rem;padding:.2em .5em;border-radius:4px;background:var(--glass-strong);color:var(--ink-dim);white-space:nowrap}
+.ci-i.cv,.ci-i.pkg{background:color-mix(in srgb,var(--go) 18%,transparent);color:var(--go-text)}
+.ci-i.wait{background:color-mix(in srgb,#f5a524 18%,transparent);color:#f5a524}
+.ci-i.mailin{background:color-mix(in srgb,#4f8cff 20%,transparent);color:#7aa8ff}
+.ci-i.ats{background:color-mix(in srgb,#a77bff 18%,transparent);color:#b99bff}
+.ci-meta{margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:.6rem;color:var(--ink-faint)}
+a.pf-kpi{cursor:pointer;transition:border-color .15s}
+a.pf-kpi:hover,a.pf-kpi.on{border-color:var(--go)}
+
+/* Moji materijali: jedna stranica */
+.mat-nav{position:sticky;top:0;z-index:5;display:flex;gap:8px;padding:10px 0;margin-bottom:6px;background:var(--void)}
+.mat-chip{display:inline-flex;align-items:center;gap:8px;padding:.5em 1em;border-radius:100px;border:1px solid var(--hairline);font-size:.84rem;color:var(--ink-dim)}
+.mat-chip::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mc)}
+.mat-chip:hover{color:var(--ink);border-color:var(--mc)}
+.m-cv{--mc:#4f8cff}.m-stories{--mc:#f5a524}.m-answers{--mc:var(--go)}
+.mat-sec{margin:22px 0 34px;scroll-margin-top:64px}
+.mat-sec-h{display:flex;align-items:baseline;gap:10px;padding-bottom:10px;margin-bottom:14px;border-bottom:2px solid color-mix(in srgb,var(--mc) 55%,transparent)}
+.mat-sec-h h2{font-size:1.2rem}
+.mat-sec-h .faint{font-size:.8rem}
+.mat-dot{width:10px;height:10px;border-radius:50%;background:var(--mc);align-self:center}
+.mat-sec .panel{border-radius:var(--radius-m)}

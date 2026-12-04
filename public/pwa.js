@@ -3,6 +3,7 @@
   if (!('serviceWorker' in navigator)) return;
   navigator.serviceWorker.register('/sw.js').catch(function () {});
 
+  function wire() {
   var box = document.getElementById('pushBox');
   if (!box) return;
   var btn = document.getElementById('pushBtn');
@@ -69,6 +70,9 @@
   });
 
   state();
+  }
+  wire();
+  document.addEventListener('js:swapped', wire);
 })();
 // Busy state for one-click buttons (avoid double runs).
 document.addEventListener('submit', function (e) {

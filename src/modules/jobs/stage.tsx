@@ -36,6 +36,18 @@ const shortDate = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
 
 /** Row of squares: done = green, current = blue (amber if something is waiting on Alex, red if rejected). */
 export function StageDots({ job }: { job: JobRow }) {
+  // The company's own process, when the agent has learned it.
+  const steps = (job.process ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+  if (steps.length >= 2) {
+    const at = Math.min(Math.max(job.process_at ?? 0, 0), steps.length - 1);
+    const cls = job.status === 'rejected' ? 'rej' : todoState(job) !== 'none' ? 'wait' : 'cur';
+    return (
+      <div class="stage-dots" title={`Proces: ${steps.join(' → ')}`}>
+        {steps.map((l, i) => <span class={`sd ${i < at ? 'done' : i === at ? cls : ''}`} title={l}></span>)}
+        <span class="sd-label">{steps[at]}</span>
+      </div>
+    );
+  }
   const cur = currentStage(job);
   if (!cur) return null;
   const idx = STAGE_KEYS.indexOf(cur);

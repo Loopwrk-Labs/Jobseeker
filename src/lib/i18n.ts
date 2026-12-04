@@ -67,13 +67,42 @@ async function store(db: D1Database, map: Record<string, string>) {
   await db.batch(rows.map(([sr, en]) => db.prepare('INSERT OR REPLACE INTO i18n (sr, en) VALUES (?, ?)').bind(sr, en)));
 }
 
+// Serbian mode: English jargon in the interface → Serbian (job titles and emails untouched).
+const SR_EXACT: Record<string, string> = { Pipeline: 'Tok prijava', Screening: 'Prvi razgovor', Remote: 'Na daljinu', 'Fit (1–10)': 'Ocena (1–10)', Fit: 'Ocena' };
+const SR_WORDS: [RegExp, string][] = [
+  [/\bFollow-up-a\b/g, 'Podsetnika'], [/\bfollow-up-a\b/g, 'podsetnika'], [/\bFollow-upi\b/g, 'Podsetnici'], [/\bfollow-upi\b/g, 'podsetnici'],
+  [/\bfollow-upe\b/g, 'podsetnike'], [/\bFollow-up\b/g, 'Podsetnik'], [/\bfollow-up\b/g, 'podsetnik'],
+  [/\bdraftova\b/g, 'nacrta'], [/\bdraftovi\b/g, 'nacrti'], [/\bdrafta\b/g, 'nacrta'], [/\bDraft\b/g, 'Nacrt'], [/\bdraft\b/g, 'nacrt'],
+  [/\bBrief\b/g, 'Priprema'], [/\bbrief\b/g, 'pripremu'], [/\bFit (\d)/g, 'Ocena $1'],
+];
+function srFix(html: string): string {
+  const kept: string[] = [];
+  html = html.replace(SKIP, (m) => `\u0000${kept.push(m) - 1}\u0000`);
+  const fix = (raw: string) => {
+    const t = norm(decode(raw));
+    if (SR_EXACT[t]) return raw.replace(raw.trim(), encode(SR_EXACT[t]));
+    let out = raw;
+    for (const [re, to] of SR_WORDS) out = out.replace(re, to);
+    return out;
+  };
+  html = html.replace(TEXT, (_m, t: string) => `>${fix(t)}<`);
+  html = html.replace(ATTR, (_m, a: string, v: string) => `${a}="${fix(v)}"`);
+  return html.replace(/\u0000(\d+)\u0000/g, (_m, i) => kept[Number(i)]);
+}
+
 export const langOf = (cookie: string | undefined) => (/(?:^|;\s*)js_lang=en\b/.test(cookie ?? '') ? 'en' : 'sr');
 
 export async function i18n(c: Context<{ Bindings: Env }>, next: Next) {
   await next();
-  if (langOf(c.req.header('cookie')) !== 'en') return;
   const ct = c.res.headers.get('content-type') ?? '';
   if (!ct.includes('text/html')) return;
+  if (langOf(c.req.header('cookie')) !== 'en') {
+    const fixed = srFix(await c.res.text());
+    const h = new Headers(c.res.headers);
+    h.delete('content-length');
+    c.res = new Response(fixed, { status: c.res.status, headers: h });
+    return;
+  }
   let html = await c.res.text();
 
   // Protect skipped regions with placeholders.
@@ -87,15 +116,15 @@ export async function i18n(c: Context<{ Bindings: Env }>, next: Next) {
   const dict: Record<string, string> = { ...(keys.length ? await lookup(c.env.DB, keys) : {}), ...PINNED };
   const missing = keys.filter((k) => !dict[k]);
   if (missing.length) {
-    // Translate a first batch now (bounded wait), the rest in the background.
-    const first = missing.slice(0, 60);
-    const rest = missing.slice(60);
-    const got = await Promise.race([aiTranslate(c.env, first), new Promise<Record<string, string>>((r) => setTimeout(() => r({}), 6000))]);
+    // Translate everything missing now (parallel batches), so the page is fully English on first view.
+    const chunks: string[][] = [];
+    for (let i = 0; i < missing.length; i += 40) chunks.push(missing.slice(i, i + 40));
+    const work = Promise.all(chunks.map((ch) => aiTranslate(c.env, ch))).then((rs) => Object.assign({}, ...rs) as Record<string, string>);
+    const got = await Promise.race([work, new Promise<Record<string, string>>((r) => setTimeout(() => r({}), 20000))]);
     Object.assign(dict, got);
     const bg = (async () => {
-      await store(c.env.DB, got);
-      const late = first.filter((k) => !got[k]).concat(rest);
-      if (late.length) await store(c.env.DB, await aiTranslate(c.env, late));
+      const all = Object.keys(got).length ? got : await work;
+      await store(c.env.DB, all);
     })();
     try { c.executionCtx.waitUntil(bg); } catch { await bg; }
   }

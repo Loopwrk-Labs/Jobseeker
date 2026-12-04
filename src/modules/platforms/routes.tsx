@@ -21,7 +21,7 @@ const FILTERS = [
   ['off', 'Van pretrage'],
   ['all', 'Sve'],
 ] as const;
-type Filter = (typeof FILTERS)[number][0];
+type Filter = (typeof FILTERS)[number][0] | 'readable' | 'login';
 
 function Dot({ tone, children, title }: { tone: Tone; children: any; title?: string }) {
   return <span class={`pf-st pf-${tone}`} title={title}><span class="d"></span>{children}</span>;
@@ -49,7 +49,7 @@ async function loadAll(db: D1Database): Promise<Row[]> {
 platformRoutes.get('/platforms', async (c) => {
   const user = c.get('user') as SessionUser;
   const all = await loadAll(c.env.DB);
-  const f = pick<Filter>(c.req.query('f'), FILTERS.map((x) => x[0]), 'search');
+  const f = pick<Filter>(c.req.query('f'), [...FILTERS.map((x) => x[0]), 'readable', 'login'], 'search');
   const now = Date.now();
   const att = new Map(all.map((p) => [p.id, attention(p, now)]));
   const shown = all.filter((p) =>
@@ -57,6 +57,8 @@ platformRoutes.get('/platforms', async (c) => {
     : f === 'search' ? p.in_search === 1
     : f === 'off' ? p.in_search === 0
     : f === 'account' ? p.account === 'active' || p.account === 'verify'
+    : f === 'readable' ? p.in_search === 1 && agentCanRead(p) === 'yes'
+    : f === 'login' ? p.login === 'yes'
     : (att.get(p.id) ?? []).length > 0,
   );
   const counts: Record<Filter, number> = {
@@ -65,7 +67,12 @@ platformRoutes.get('/platforms', async (c) => {
     account: all.filter((p) => p.account === 'active' || p.account === 'verify').length,
     off: all.filter((p) => !p.in_search).length,
     all: all.length,
+    readable: 0,
+    login: 0,
   };
+  // A tile with exactly one platform opens it directly.
+  const tileHref = (key: Filter, list: typeof all) => (list.length === 1 ? `/platforms/${list[0].id}` : `/platforms?f=${key}`);
+  const attList = all.filter((p) => (att.get(p.id) ?? []).length > 0);
   const readable = all.filter((p) => p.in_search && agentCanRead(p) === 'yes').length;
   const loggedIn = all.filter((p) => p.login === 'yes').length;
   const lastCheck = all.reduce<string | null>((m, p) => (p.last_checked_at && (!m || p.last_checked_at > m) ? p.last_checked_at : m), null);
@@ -90,11 +97,11 @@ platformRoutes.get('/platforms', async (c) => {
         </div>
 
         <div class="pf-kpis">
-          <div class="pf-kpi"><b>{counts.search}</b><span>u pretrazi</span></div>
-          <div class="pf-kpi"><b>{readable}</b><span>agent sigurno čita</span></div>
-          <div class="pf-kpi"><b>{loggedIn}</b><span>ulogovan u Claude browseru</span></div>
-          <div class={`pf-kpi${counts.attention ? ' warn' : ''}`}><b>{counts.attention}</b><span>traži pažnju</span></div>
-          <div class="pf-kpi"><b class="mono">{lastCheck ? fmtDateTime(lastCheck) : '—'}</b><span>poslednja provera agenta</span></div>
+          <a href={tileHref('search', all.filter((p) => p.in_search))} class={`pf-kpi${f === 'search' ? ' on' : ''}`}><b>{counts.search}</b><span>u pretrazi</span></a>
+          <a href={tileHref('readable', all.filter((p) => p.in_search && agentCanRead(p) === 'yes'))} class={`pf-kpi${f === 'readable' ? ' on' : ''}`}><b>{readable}</b><span>agent sigurno čita</span></a>
+          <a href={tileHref('login', all.filter((p) => p.login === 'yes'))} class={`pf-kpi${f === 'login' ? ' on' : ''}`}><b>{loggedIn}</b><span>ulogovan u Claude browseru</span></a>
+          <a href={tileHref('attention', attList)} class={`pf-kpi${counts.attention ? ' warn' : ''}${f === 'attention' ? ' on' : ''}`}><b>{counts.attention}</b><span>traži pažnju</span></a>
+          <a href="/platforms?f=all" class="pf-kpi"><b class="mono">{lastCheck ? fmtDateTime(lastCheck) : '—'}</b><span>poslednja provera agenta</span></a>
         </div>
 
         <nav class="tabs" aria-label="Filter">

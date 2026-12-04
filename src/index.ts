@@ -49,6 +49,18 @@ app.get('/lang/:l', (c) => {
   const back = c.req.header('referer');
   const to = back && new URL(back).host === new URL(c.req.url).host ? new URL(back).pathname + new URL(back).search : '/';
   c.header('set-cookie', `js_lang=${l}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`);
+  if (l === 'en') {
+    // Warm the translation cache for the main pages in the background.
+    const cookie = `${(c.req.header('cookie') ?? '').replace(/(?:^|;\s*)js_lang=[^;]*/g, '')}; js_lang=en`;
+    const origin = new URL(c.req.url).origin;
+    const pages = ['/', '/jobs', '/jobs?view=grid', '/calendar', '/materials', '/settings', '/search', '/platforms', '/stats', '/stats?tab=grafikoni', '/agent', '/agent/log', '/contacts', '/profile'];
+    const warm = (async () => {
+      for (const p of pages) {
+        try { await app.fetch(new Request(origin + p, { headers: { cookie } }), c.env, c.executionCtx); } catch { /* ignore */ }
+      }
+    })();
+    try { c.executionCtx.waitUntil(warm); } catch { /* local */ }
+  }
   return c.redirect(to);
 });
 
