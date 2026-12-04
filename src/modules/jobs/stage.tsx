@@ -42,7 +42,7 @@ export function StageDots({ job }: { job: JobRow }) {
     const at = Math.min(Math.max(job.process_at ?? 0, 0), steps.length - 1);
     const cls = job.status === 'rejected' ? 'rej' : todoState(job) !== 'none' ? 'wait' : 'cur';
     return (
-      <div class="stage-dots" data-tip={`Proces: ${steps.join(' → ')}`}>
+      <div class="stage-dots">
         {steps.map((l, i) => <span class={`sd ${i < at ? 'done' : i === at ? cls : ''}`} data-tip={l}></span>)}
         <span class="sd-label">{steps[at]}</span>
       </div>
@@ -54,7 +54,7 @@ export function StageDots({ job }: { job: JobRow }) {
   const waiting = todoState(job) !== 'none';
   const curCls = job.status === 'rejected' ? 'rej' : waiting ? 'wait' : 'cur';
   return (
-    <div class="stage-dots" data-tip={`Faza: ${STAGES[idx][1]}`}>
+    <div class="stage-dots">
       {STAGES.map(([k, l], i) => (
         <span class={`sd ${i < idx ? 'done' : i === idx ? curCls : ''}`} data-tip={l}></span>
       ))}

@@ -951,3 +951,5 @@ html.panel-open{overflow:hidden}
 [data-tip]:hover::after,[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);z-index:80;width:max-content;max-width:280px;white-space:normal;padding:7px 10px;border-radius:8px;background:var(--surface-3);border:1px solid var(--hairline-strong);color:var(--ink);font:500 .76rem/1.4 'IBM Plex Sans',system-ui,sans-serif;letter-spacing:0;text-transform:none;box-shadow:0 8px 24px rgba(0,0,0,.35);pointer-events:none}
 .stage-dots[data-tip]:hover::after{left:0;transform:none}
 .jt-risk[data-tip]:hover::after,.ci-meta[data-tip]:hover::after{left:auto;right:-6px;transform:none}
+/* Ugnježdeni tooltipovi: prikaži samo najdublji */
+[data-tip]:has([data-tip]:hover)::after{display:none}
