@@ -130,7 +130,7 @@ export interface DetailProps {
   people: ContactRow[];
   ivs: InterviewRow[];
   events: EventRow[];
-  market: { market_min: number | null; market_max: number | null; market_currency: string | null; market_period: string | null; counter_amount: number | null } | null;
+  market: { market_min: number | null; market_max: number | null; market_currency: string | null; market_period: string | null; counter_amount: number | null; target_amount?: number | null; floor_amount?: number | null } | null;
   link: string | null;
   host: string | null;
   sourceLabel: string;
@@ -190,6 +190,7 @@ export function DetailCards(p: DetailProps) {
       <Card icon="pay" title="Plata">
         <Row k="Iz oglasa">{p.salary ? <SalaryTag job={job} /> : p.pay ?? <span class="faint">nije navedena</span>}</Row>
         {p.market?.market_min != null && <Row k="Tržište">{money(p.market.market_min, p.market.market_currency ?? 'EUR')} – {money(p.market.market_max ?? p.market.market_min, p.market.market_currency ?? 'EUR')}</Row>}
+        {p.market?.target_amount != null && <Row k="Tvoja meta">{money(p.market.target_amount, p.market.market_currency ?? 'EUR')}{p.market.floor_amount != null && <span class="faint"> · minimum {money(p.market.floor_amount, p.market.market_currency ?? 'EUR')}</span>}</Row>}
         {p.market?.counter_amount != null && <Row k="Kontraponuda">{money(p.market.counter_amount, p.market.market_currency ?? 'EUR')}</Row>}
         <div class="dc-links"><a href={`/jobs/${id}?tab=plata`}>Kalkulator i tržište →</a></div>
       </Card>

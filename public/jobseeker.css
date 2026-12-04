@@ -1005,3 +1005,19 @@ button.calc-card:hover{border-color:var(--hairline-strong)}
 @media (max-width:640px){.calc-answer .ca-v{font-size:1.8rem}.calc-cards{grid-template-columns:1fr 1fr}.calc-ask .calc-amt{width:110px}}
 .calc-out .calc-i[data-tip]:hover::after{left:calc(100% + 8px);bottom:auto;top:-8px;transform:none}
 .calc-compact .calc-cards{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+/* Procena tržišta na tabu Plata */
+.mk-head .k{font-family:'IBM Plex Mono',monospace;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint);display:flex;align-items:center;gap:8px}
+.mk-band{font:700 1.25rem 'IBM Plex Mono',monospace;margin:4px 0 2px}
+.mk-grp{font-size:.78rem}
+.mk-conf{text-transform:none;letter-spacing:0;font-size:.66rem;padding:1px 7px;border-radius:20px;border:1px solid var(--hairline-strong)}
+.mk-high{color:var(--green,#54b948);border-color:color-mix(in srgb,var(--green,#54b948) 50%,transparent)}
+.mk-low{color:#f59e0b;border-color:color-mix(in srgb,#f59e0b 50%,transparent)}
+.mk-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.mk-step{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--hairline);border-radius:var(--radius-s);background:var(--surface)}
+.mk-step .k{font-family:'IBM Plex Mono',monospace;font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-faint)}
+.mk-step b{font:700 1.15rem 'IBM Plex Mono',monospace}
+.mk-step .faint{font-size:.74rem}
+.mk-step.on{border-color:color-mix(in srgb,var(--green,#54b948) 60%,transparent);background:color-mix(in srgb,var(--green,#54b948) 8%,var(--surface))}
+.mk-why{font-size:.88rem;color:var(--ink-dim);margin-bottom:12px}
+@media (max-width:640px){.mk-steps{grid-template-columns:1fr}}
+.plata-stack{display:flex;flex-direction:column;gap:16px}

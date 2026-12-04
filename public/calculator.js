@@ -257,6 +257,7 @@
     var nbs = Object.assign({}, FALLBACK_RATES, (fx && fx.rates) || {});
     var st = load();
     var manualAmount = false;
+    var OFFER_WORD = offer && offer.estimate ? "Tržište" : "Oglas";
 
     KEYS.forEach(function (k) { if ($(k)) $(k).value = st[k]; });
     CHECKS.forEach(function (k) { if ($(k)) $(k).checked = st[k]; });
@@ -366,6 +367,11 @@
         var basis = offer.max || offer.min;
         offerCost = costOf(toMonthly(basis, offer.period, hours) * rate(offer.currency), offerKind);
         if (offer.min && offer.min !== basis) offerMinCost = costOf(toMonthly(offer.min, offer.period, hours) * rate(offer.currency), offerKind);
+        if (offer.target && !offer._used) {
+          // Procena tržišta: počni od predložene mete umesto od procenta iznad oglasa.
+          offer._used = true; manualAmount = true;
+          $("amount").value = niceRound(fromMonthly(fromCost(costOf(toMonthly(offer.target, offer.period, hours) * rate(offer.currency), offerKind), kind) / rate(cur), period, hours));
+        }
         if (!manualAmount) {
           var target = fromCost(offerCost * (1 + (num($("markup")) || 0) / 100), kind);
           $("amount").value = niceRound(fromMonthly(target / rate(cur), period, hours));
@@ -398,7 +404,7 @@
       if (offer && offerCost > 0) {
         var theirNet = calcMode(sel, offerCost, o).net;
         var d = mine.net - theirNet;
-        ans += '<div class="ca-cmp">Oglas: <b>' + fmt(theirNet / ro, other) + "</b> na ruke · tvoja ponuda " + (d >= 0 ? "+" : "") + fmt(d / ro, other) + " (" + (d >= 0 ? "+" : "") + (theirNet > 0 ? Math.round((mine.net / theirNet - 1) * 100) : 0) + "%)</div>";
+        ans += '<div class="ca-cmp">' + (offer.estimate ? "Gornja granica tržišta" : "Oglas") + ': <b>' + fmt(theirNet / ro, other) + "</b> na ruke · tvoja ponuda " + (d >= 0 ? "+" : "") + fmt(d / ro, other) + " (" + (d >= 0 ? "+" : "") + (theirNet > 0 ? Math.round((mine.net / theirNet - 1) * 100) : 0) + "%)</div>";
       }
       if (sel === "pausal" && mine.overLimit) ans += '<div class="ca-warn">Iznad limita za paušal (' + fmt(P.pausalLimit, "RSD") + " godišnje). Paušal radi do ≈ " + fmt(P.pausalLimit / 12 / ro, other) + " mesečno.</div>";
       $("calcAnswer").innerHTML = ans;
@@ -412,7 +418,7 @@
       var skip = function (r, t) { return !r[2] && !r[1] && (!t || !t[1]); };
       if (offer) {
         var theirs = calcMode(sel, offerCost, o);
-        $("calcHead").innerHTML = "<tr><th>Mesečno</th><th>Oglas " + other + "</th><th>Tvoja ponuda " + other + "</th><th>Tvoja ponuda RSD</th><th>Razlika</th></tr>";
+        $("calcHead").innerHTML = "<tr><th>Mesečno</th><th>" + OFFER_WORD + " " + other + "</th><th>Tvoja ponuda " + other + "</th><th>Tvoja ponuda RSD</th><th>Razlika</th></tr>";
         mine.rows.forEach(function (r, i) {
           var t = theirs.rows[i];
           if (skip(r, t)) return;
@@ -421,7 +427,7 @@
             '<td class="mono salary-offer">' + fmt(t[1] / ro, other) + '</td><td class="mono">' + fmt(r[1] / ro, other) + '</td><td class="mono">' + fmt(r[1], "RSD") + "</td>" +
             '<td class="mono faint">' + (diff >= 0 ? "+" : "") + fmt(diff / ro, other) + "</td></tr>");
         });
-        if (offerMinCost) notes.push("Oglas je raspon; računato na gornju granicu. Donja granica daje " + fmt(calcMode(sel, offerMinCost, o).net / ro, other) + " na ruke mesečno.");
+        if (offerMinCost) notes.push((offer.estimate ? "Tržište" : "Oglas") + " je raspon; računato na gornju granicu. Donja granica daje " + fmt(calcMode(sel, offerMinCost, o).net / ro, other) + " na ruke mesečno.");
       } else {
         $("calcHead").innerHTML = "<tr><th>Mesečno</th><th>" + other + "</th><th>RSD</th><th>Godišnje " + other + "</th></tr>";
         mine.rows.forEach(function (r) {

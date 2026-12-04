@@ -5,8 +5,10 @@ export interface CalcOffer {
   max: number;
   currency: string; // EUR | USD | GBP | RSD
   period: string; // month | year | hour
-  kind: string; // gross | net
+  kind: string; // gross | net | invoice
   label: string; // human text, e.g. "$3.500–4.000 / mes. bruto"
+  estimate?: boolean; // market estimate, not a posted salary
+  target?: number | null; // suggested ask, same currency/period as min/max
 }
 
 /** Prefill for the big calculator (from a job page link: /calculator?a=&c=&p=&k=&m=). */
@@ -67,7 +69,8 @@ function Num({ id, label, tip }: { id: string; label: string; tip?: string }) {
 }
 
 export function CalcPanel({ fx, offer, mode: modeIn = 'emp', compact = false, init }: { fx: FxRates; offer?: CalcOffer | null; mode?: CalcMode; compact?: boolean; init?: CalcInit }) {
-  const mode = modeIn === 'contr' ? 'pausal' : (init?.mode ?? modeIn);
+  let mode = modeIn === 'contr' ? 'pausal' : (init?.mode ?? modeIn);
+  if (offer?.kind === 'invoice' && mode === 'emp') mode = 'pausal';
   const contract = mode !== 'emp';
   const fxAttr = JSON.stringify({ date: fx.date, rates: fx.rates });
   const pickCur = (c?: string) => (c && ['EUR', 'USD', 'GBP', 'RSD'].includes(c) ? c : 'EUR');
@@ -75,7 +78,7 @@ export function CalcPanel({ fx, offer, mode: modeIn = 'emp', compact = false, in
   const p = offer?.period ?? init?.period;
   const period = p && ['month', 'year', 'hour'].includes(p) ? p : 'month';
   const kind = offer
-    ? offer.kind === 'net' ? 'net' : contract ? 'invoice' : 'gross1'
+    ? offer.kind === 'net' ? 'net' : offer.kind === 'invoice' || mode !== 'emp' ? 'invoice' : 'gross1'
     : init?.kind && KIND_OPTS.some(([k]) => k === init.kind) ? init.kind : contract ? 'invoice' : 'gross1';
   const amount = offer ? '' : init?.amount ? String(init.amount) : '3000';
   const rateLine = fx.date ? `srednji kurs NBS na dan ${fmtRateDate(fx.date)}` : 'okvirni kursevi (kurs NBS još nije povučen)';
@@ -87,7 +90,7 @@ export function CalcPanel({ fx, offer, mode: modeIn = 'emp', compact = false, in
 
         {(offer || init?.label) && (
           <div class="calc-offer">
-            <div class="k">{offer ? 'Plata iz oglasa' : 'Iz oglasa'}</div>
+            <div class="k">{offer?.estimate ? 'Procena tržišta (oglas nema platu)' : offer ? 'Plata iz oglasa' : 'Iz oglasa'}</div>
             <div class="salary-offer big">{offer ? offer.label : init!.label}</div>
           </div>
         )}
@@ -110,9 +113,9 @@ export function CalcPanel({ fx, offer, mode: modeIn = 'emp', compact = false, in
           <span id="hoursWrap" class="calc-ask-sub" hidden>
             <input id="hours" class="calc-hrs" inputmode="decimal" value="40" aria-label="Sati nedeljno" /> h nedeljno
           </span>
-          {offer && (
+          {offer && !offer.estimate && (
             <span class="calc-ask-sub">
-              <input id="markup" class="calc-hrs" inputmode="decimal" aria-label="Iznad oglasa, %" /> % iznad oglasa
+              <input id="markup" class="calc-hrs" inputmode="decimal" aria-label="Iznad oglasa, %" /> % iznad {offer.estimate ? 'gornje granice tržišta' : 'oglasa'}
             </span>
           )}
         </div>

@@ -142,6 +142,64 @@ export function offerOf(j: JobRow): CalcOffer | null {
   return { min, max, currency: j.salary_currency ?? 'EUR', period: j.salary_period ?? 'month', kind: j.salary_kind ?? 'gross', label };
 }
 
+const CONF_LABEL: Record<string, string> = { high: 'visoka pouzdanost', medium: 'srednja pouzdanost', low: 'niska pouzdanost' };
+const KIND_WORD: Record<string, string> = { gross: 'bruto', net: 'neto', invoice: 'faktura' };
+
+/** Market estimate on the Plata tab: band, the three numbers to negotiate with, and the line to say. */
+function MarketView({ m, job }: { m: MarketRow; job: JobRow }) {
+  const cur = m.market_currency ?? 'EUR';
+  const per = m.market_period === 'year' ? '/ god.' : m.market_period === 'hour' ? '/ h' : '/ mes.';
+  const kind = m.market_kind ? ` ${KIND_WORD[m.market_kind] ?? ''}` : '';
+  const steps: [string, number | null, string][] = [['Minimum', m.floor_amount, 'ispod ovoga ne ideš'], ['Meta', m.target_amount, 'ovo tražiš'], ['Ambiciozno', m.stretch_amount, 'prvi broj ako pitaju „koliko želiš“']];
+  return (
+    <>
+      <div class="mk-head">
+        <div>
+          <div class="k">{salaryText(job) ? 'Plata iz oglasa' : 'Procena tržišta'}{m.confidence && <span class={`mk-conf mk-${m.confidence}`}>{CONF_LABEL[m.confidence] ?? m.confidence}</span>}</div>
+          <div class="mk-band">
+            {salaryText(job) && <><SalaryTag job={job} /> <span class="faint">· tržište </span></>}
+            {m.market_min != null ? `${fmtMoney(m.market_min, cur)} – ${fmtMoney(m.market_max ?? m.market_min, cur)}` : '—'}<span class="faint"> {per}{kind}</span>
+          </div>
+          {m.role_group && <div class="faint mk-grp">Grupa: {m.role_group} · ažurirano {fmtDate(m.updated_at)}</div>}
+        </div>
+      </div>
+      {steps.some(([, v]) => v != null) && (
+        <div class="mk-steps">
+          {steps.map(([l, v, d]) => v != null && (
+            <div class={`mk-step${l === 'Meta' ? ' on' : ''}`}><span class="k">{l}</span><b>{fmtMoney(v, cur)}</b><span class="faint">{per}{kind} · {d}</span></div>
+          ))}
+        </div>
+      )}
+      {m.rationale && <div class="mk-why">{m.rationale}</div>}
+      {m.expectation_line && (
+        <div class="field pkg-field">
+          <div class="pkg-label"><label>Kad pitaju za očekivanja</label><button type="button" class="btn btn-line btn-sm" data-copy-text={m.expectation_line}>Kopiraj</button></div>
+          <div class="prewrap quote">{m.expectation_line}</div>
+        </div>
+      )}
+      {m.counter_amount != null && <div class="faint" style="font-size:.86rem;margin:8px 0">Predlog kontraponude: <b>{fmtMoney(m.counter_amount, cur)}</b></div>}
+      {m.counter_text && (
+        <div class="field pkg-field">
+          <div class="pkg-label"><label>Tekst za pregovore</label><button type="button" class="btn btn-line btn-sm" data-copy-text={m.counter_text}>Kopiraj</button></div>
+          <div class="prewrap quote">{m.counter_text}</div>
+        </div>
+      )}
+      {m.market_sources && <details class="calc-sec"><summary>Izvori</summary><div class="prose sources" style="padding:0;font-size:.84rem">{raw(renderMarkdown(m.market_sources))}</div></details>}
+    </>
+  );
+}
+
+/** A market estimate used as the posting's salary when the posting has none. */
+function estimateOffer(m: MarketRow | null): CalcOffer | null {
+  if (!m || m.market_min == null) return null;
+  const cur = m.market_currency ?? 'EUR';
+  const per = m.market_period ?? 'month';
+  const max = m.market_max ?? m.market_min;
+  const unit = per === 'year' ? '/ god.' : per === 'hour' ? '/ h' : '/ mes.';
+  return { min: m.market_min, max, currency: cur, period: per, kind: m.market_kind ?? 'gross', estimate: true, target: m.target_amount,
+    label: `${fmtMoney(m.market_min, cur)}–${fmtMoney(max, cur)} ${unit} ${KIND_WORD[m.market_kind ?? 'gross']} (procena)` };
+}
+
 /** Link to the big calculator, prefilled with this job's salary (upper bound). */
 export function calcLink(j: JobRow): string {
   const o = offerOf(j);
@@ -871,41 +929,26 @@ jobRoutes.get('/jobs/:id', async (c) => {
                   </>
                 )}
 
+                <div class="plata-stack">
                 {tab === 'plata' && fx && (
                   <div class="panel">
                     <div class="panel-head">
                       <h3>Kalkulator plate</h3>
                       <a href={calcLink(job)} class="faint mono" style="font-size:.7rem">{offerOf(job) ? 'otvori u velikom kalkulatoru →' : 'veliki kalkulator →'}</a>
                     </div>
-                    {!offerOf(job) && <div class="faint" style="font-size:.86rem;margin-bottom:10px">Oglas nema navedenu platu. Upiši je u „Izmeni“ ako je saznaš, pa ćeš ovde dobiti poređenje sa svojom ponudom.</div>}
-                    <CalcPanel fx={fx} offer={offerOf(job)} mode={defaultCalcMode(job)} compact />
+                    {!offerOf(job) && !market && <div class="faint" style="font-size:.86rem;margin-bottom:10px">Oglas nema navedenu platu. Upiši je u „Izmeni“ ako je saznaš, pa ćeš ovde dobiti poređenje sa svojom ponudom.</div>}
+                    <CalcPanel fx={fx} offer={offerOf(job) ?? estimateOffer(market)} mode={defaultCalcMode(job)} compact />
                   </div>
                 )}
 
                 {tab === 'plata' && (
-                  <div class="panel">
+                  <div class="panel" style={!offerOf(job) ? 'order:-1' : undefined}>
                     <div class="panel-head">
-                      <h3>Tržište i kontraponuda</h3>
+                      <h3>{offerOf(job) ? 'Tržište i kontraponuda' : 'Koliko da tražiš'}</h3>
                       <AskClaude prompt={PROMPTS.salary(id, job.company, job.title)} label={market ? 'Osveži istraživanje' : 'Istraži tržište'} />
                     </div>
-                    {!market && <div class="faint" style="font-size:.88rem;margin-bottom:12px">Claude istraži plate za ovu ulogu i predloži kontraponudu. Rezultat se upiše ovde.</div>}
-                    {market && (
-                      <>
-                        <div class="kv kv-4" style="margin-bottom:14px">
-                          <div><div class="k">Plata iz oglasa</div><div class="v">{salaryText(job) ? <SalaryTag job={job} /> : <span class="faint">nije navedena</span>}</div></div>
-                          <div><div class="k">Tržište</div><div class="v">{market.market_min != null ? `${fmtMoney(market.market_min, market.market_currency ?? 'EUR')} – ${fmtMoney(market.market_max ?? market.market_min, market.market_currency ?? 'EUR')}` : '—'}<span class="faint"> {market.market_period === 'year' ? '/ god.' : market.market_period === 'hour' ? '/ h' : '/ mes.'}</span></div></div>
-                          <div><div class="k">Predlog kontraponude</div><div class="v"><b>{market.counter_amount != null ? fmtMoney(market.counter_amount, market.market_currency ?? 'EUR') : '—'}</b></div></div>
-                          <div><div class="k">Ažurirano</div><div class="v">{fmtDate(market.updated_at)}</div></div>
-                        </div>
-                        {market.counter_text && (
-                          <div class="field pkg-field">
-                            <div class="pkg-label"><label>Tekst za pregovore</label><button type="button" class="btn btn-line btn-sm" data-copy-text={market.counter_text}>Kopiraj</button></div>
-                            <div class="prewrap quote">{market.counter_text}</div>
-                          </div>
-                        )}
-                        {market.market_sources && <div class="prose sources" style="padding:0;font-size:.84rem">{raw(renderMarkdown(market.market_sources))}</div>}
-                      </>
-                    )}
+                    {!market && <div class="faint" style="font-size:.88rem;margin-bottom:12px">{salaryText(job) ? 'Claude istraži plate za ovu ulogu i predloži kontraponudu.' : 'Oglas nema platu. Agent ovde upisuje procenu tržišta kad oglas pređe u „Spremno za slanje“ ili ima ocenu 7+; možeš i odmah da pokreneš istraživanje.'} Rezultat se upiše ovde.</div>}
+                    {market && <MarketView m={market} job={job} />}
                     <details style="margin-top:12px">
                       <summary class="panel-sum">Unesi ili ispravi ručno</summary>
                       <form method="post" action={`/jobs/${id}/market`} style="margin-top:12px">
@@ -915,16 +958,24 @@ jobRoutes.get('/jobs/:id', async (c) => {
                           <div class="field"><label>Valuta</label><select name="market_currency">{['EUR', 'USD', 'GBP', 'RSD'].map((cur) => <option selected={(market?.market_currency ?? job.salary_currency ?? 'EUR') === cur}>{cur}</option>)}</select></div>
                           <div class="field"><label>Period</label><select name="market_period">{([['month', 'Mesečno'], ['year', 'Godišnje'], ['hour', 'Po satu']] as const).map(([v, l]) => <option value={v} selected={(market?.market_period ?? job.salary_period ?? 'month') === v}>{l}</option>)}</select></div>
                         </div>
+                        <div class="form-grid four">
+                          <div class="field"><label>Iznos je</label><select name="market_kind">{([['gross', 'bruto plata'], ['net', 'neto'], ['invoice', 'faktura (ugovor)']] as const).map(([v, l]) => <option value={v} selected={(market?.market_kind ?? 'gross') === v}>{l}</option>)}</select></div>
+                          <div class="field"><label>Minimum (ispod ne ideš)</label><input name="floor_amount" inputmode="decimal" value={market?.floor_amount ?? ''} /></div>
+                          <div class="field"><label>Meta</label><input name="target_amount" inputmode="decimal" value={market?.target_amount ?? ''} /></div>
+                          <div class="field"><label>Ambiciozno</label><input name="stretch_amount" inputmode="decimal" value={market?.stretch_amount ?? ''} /></div>
+                        </div>
                         <div class="form-grid">
                           <div class="field"><label>Kontraponuda</label><input name="counter_amount" inputmode="decimal" value={market?.counter_amount ?? ''} /></div>
                           <div class="field"><label>Izvori (link po redu)</label><textarea name="market_sources" rows={2}>{market?.market_sources ?? ''}</textarea></div>
                         </div>
+                        <div class="field"><label>Rečenica za „expectations“ (engleski)</label><textarea name="expectation_line" rows={2}>{market?.expectation_line ?? ''}</textarea></div>
                         <div class="field"><label>Tekst za pregovore</label><textarea name="counter_text" rows={4}>{market?.counter_text ?? ''}</textarea></div>
                         <div class="form-actions"><button class="btn btn-solid btn-sm" type="submit">Sačuvaj</button></div>
                       </form>
                     </details>
                   </div>
                 )}
+                </div>
 
                 {tab === 'istorija' && (
                   <div class="panel">
@@ -991,6 +1042,14 @@ interface MarketRow {
   market_sources: string | null;
   counter_amount: number | null;
   counter_text: string | null;
+  market_kind: string | null;
+  floor_amount: number | null;
+  target_amount: number | null;
+  stretch_amount: number | null;
+  confidence: string | null;
+  role_group: string | null;
+  expectation_line: string | null;
+  rationale: string | null;
   updated_at: string;
 }
 
@@ -1009,12 +1068,15 @@ jobRoutes.post('/jobs/:id/market', async (c) => {
   const cur = ['EUR', 'USD', 'GBP', 'RSD'].includes(String(b.market_currency)) ? String(b.market_currency) : 'EUR';
   const per = ['month', 'year', 'hour'].includes(String(b.market_period)) ? String(b.market_period) : 'month';
   await c.env.DB.prepare(
-    `INSERT INTO salary_research (job_id, market_min, market_max, market_currency, market_period, market_sources, counter_amount, counter_text, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    `INSERT INTO salary_research (job_id, market_min, market_max, market_currency, market_period, market_sources, counter_amount, counter_text,
+       market_kind, floor_amount, target_amount, stretch_amount, expectation_line, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
      ON CONFLICT(job_id) DO UPDATE SET market_min=excluded.market_min, market_max=excluded.market_max, market_currency=excluded.market_currency,
        market_period=excluded.market_period, market_sources=excluded.market_sources, counter_amount=excluded.counter_amount,
-       counter_text=excluded.counter_text, updated_at=datetime('now')`,
-  ).bind(id, n(b.market_min), n(b.market_max), cur, per, str(b.market_sources), n(b.counter_amount), str(b.counter_text)).run();
+       counter_text=excluded.counter_text, market_kind=excluded.market_kind, floor_amount=excluded.floor_amount, target_amount=excluded.target_amount,
+       stretch_amount=excluded.stretch_amount, expectation_line=excluded.expectation_line, updated_at=datetime('now')`,
+  ).bind(id, n(b.market_min), n(b.market_max), cur, per, str(b.market_sources), n(b.counter_amount), str(b.counter_text),
+    ['gross', 'net', 'invoice'].includes(String(b.market_kind)) ? String(b.market_kind) : 'gross', n(b.floor_amount), n(b.target_amount), n(b.stretch_amount), str(b.expectation_line)).run();
   return c.redirect(`/jobs/${id}?tab=plata&ok=saved`);
 });
 
