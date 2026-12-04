@@ -156,13 +156,6 @@ export const Layout: FC<{ title: string; active: string; user: SessionUser; chil
               </a>
             ))}
           </nav>
-          <form method="post" action="/me/theme" class="theme-sw" aria-label="Tema">
-            {(['auto', 'light', 'dark'] as const).map((t) => (
-              <button type="submit" name="theme" value={t} class={user.theme === t ? 'on' : ''} aria-pressed={user.theme === t ? 'true' : 'false'}>
-                {t === 'auto' ? 'Auto' : t === 'light' ? 'Svetla' : 'Tamna'}
-              </button>
-            ))}
-          </form>
           <button type="button" class="kbd-hint" data-kbd-help>
             Prečice · pritisni ?
           </button>
@@ -207,6 +200,17 @@ export const Topbar: FC<{ crumb?: any; right?: any; q?: string }> = ({ crumb, ri
     )}
     <div class="spacer"></div>
     {right}
+    <form method="post" action="/me/theme" class="theme-tg" aria-label="Tema" data-full>
+      <button type="submit" name="theme" value="auto" data-tip="Tema: automatski, kao sistem" aria-label="Automatska tema">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"></path></svg>
+      </button>
+      <button type="submit" name="theme" value="light" data-tip="Svetla tema" aria-label="Svetla tema">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"></path></svg>
+      </button>
+      <button type="submit" name="theme" value="dark" data-tip="Tamna tema" aria-label="Tamna tema">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+      </button>
+    </form>
     <span class="lang-tg" aria-label="Jezik / Language">
       <a href="/lang/sr" data-l="sr">SR</a>
       <a href="/lang/en" data-l="en">EN</a>

@@ -54,3 +54,23 @@
   document.addEventListener('click', function (e) { closeAll(e.target.closest && e.target.closest('details.dd, details.notif-pop')); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
 })();
+
+// Theme switch in the top bar: applies instantly, saves in the background, no page reload.
+(function () {
+  function mark() {
+    var t = document.documentElement.getAttribute('data-theme') || 'auto';
+    document.querySelectorAll('.theme-tg button').forEach(function (b) { b.classList.toggle('on', b.value === t); b.setAttribute('aria-pressed', b.value === t ? 'true' : 'false'); });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.theme-tg button');
+    if (!b) return;
+    e.preventDefault();
+    if (b.value === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', b.value);
+    mark();
+    var fd = new FormData(); fd.append('theme', b.value);
+    fetch('/me/theme', { method: 'POST', body: fd, credentials: 'same-origin', redirect: 'manual' }).catch(function () {});
+  });
+  mark();
+  document.addEventListener('js:swapped', mark);
+})();

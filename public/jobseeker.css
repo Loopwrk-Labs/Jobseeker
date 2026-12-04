@@ -1021,3 +1021,10 @@ button.calc-card:hover{border-color:var(--hairline-strong)}
 .mk-why{font-size:.88rem;color:var(--ink-dim);margin-bottom:12px}
 @media (max-width:640px){.mk-steps{grid-template-columns:1fr}}
 .plata-stack{display:flex;flex-direction:column;gap:16px}
+.theme-tg{display:inline-flex;border:1px solid var(--hairline);border-radius:100px;margin-left:10px}
+.theme-tg button{display:grid;place-items:center;width:30px;height:26px;background:none;border:0;border-radius:100px;color:var(--ink-faint);cursor:pointer;padding:0}
+.theme-tg button svg{width:15px;height:15px}
+.theme-tg button:hover{color:var(--ink)}
+.theme-tg button.on{background:var(--glass-strong);color:var(--ink)}
+.theme-tg [data-tip]:hover::after{top:calc(100% + 8px);bottom:auto}
+@media (max-width:640px){.theme-tg{margin-left:6px}.theme-tg button{width:26px}}
