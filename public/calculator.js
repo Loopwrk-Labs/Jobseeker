@@ -29,7 +29,7 @@
     var base = monthlyNet * 12 - P.annualThreshold;
     if (base <= 0) return 0;
     var taxable = base - Math.min(0.4 * P.avgAnnual, 0.5 * base);
-    var band = 6 * P.avgAnnual - P.annualThreshold;
+    var band = 6 * P.avgAnnual; // 10% na oporezivi dohodak do 6 prosečnih godišnjih zarada, 15% iznad (ZPDG čl. 88)
     return Math.min(taxable, band) * 0.10 + Math.max(0, taxable - band) * 0.15;
   }
 
