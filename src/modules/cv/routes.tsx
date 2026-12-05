@@ -1,21 +1,24 @@
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser, JobRow } from '../../types';
-import { renderMarkdown } from '../../lib/markdown';
 import { notFoundPage } from '../../views/notfound';
 import { sendPush } from '../push/service';
 import { cvFor, newToken } from './service';
-import { cvPdf } from '../../lib/cvpdf';
+import { cvHtml, CV_DESIGN_CSS } from './view';
 import { fire } from '../agent/fire';
 
 type Vars = { user: SessionUser | null };
 export const cvRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
-const CV_CSS = `
+const FONT_FACES = ['Roboto-Regular|Roboto|400', 'Roboto-Bold|Roboto|700', 'CrimsonPro-Regular|Crimson Pro|400', 'CrimsonPro-Bold|Crimson Pro|700']
+  .map((x) => { const [f, fam, w] = x.split('|'); return `@font-face{font-family:'${fam}';font-weight:${w};font-style:normal;font-display:swap;src:url(/fonts/${f}.woff2) format('woff2')}`; })
+  .join('');
+
+const CV_CSS = FONT_FACES + `
 *{box-sizing:border-box}
 html{background:#e9e9ec}
 body{margin:0;font:10.5pt/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#1d1d22}
-.sheet{max-width:210mm;min-height:297mm;margin:24px auto;background:#fff;padding:18mm 18mm 16mm;box-shadow:0 2px 18px rgba(0,0,0,.12)}
+.sheet{max-width:210mm;min-height:297mm;margin:24px auto;background:#fff;padding:8mm 9.4mm 10mm;box-shadow:0 2px 18px rgba(0,0,0,.12)}
 h2{font-size:21pt;margin:0 0 2pt;letter-spacing:-.01em}
 h3{font-size:11pt;text-transform:uppercase;letter-spacing:.08em;color:#3a3a44;border-bottom:1px solid #d6d6dc;padding-bottom:3pt;margin:14pt 0 6pt}
 h4{font-size:10.5pt;margin:9pt 0 2pt}
@@ -29,10 +32,10 @@ strong{font-weight:600}
 .bar .note{opacity:.75;font-weight:400}
 .bar a.primary{background:#54b948;color:#0c2309}
 .bar .ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.35)}
-@page{size:A4;margin:14mm}
+@page{size:A4;margin:10mm 0}
 @media print{html{background:#fff}.bar{display:none}.sheet{margin:0;padding:0;box-shadow:none;max-width:none;min-height:0}h3{break-after:avoid}li,p{break-inside:avoid}}
 @media (max-width:820px){.sheet{margin:0;padding:22px 18px;min-height:0;box-shadow:none}}
-`;
+` + CV_DESIGN_CSS;
 
 function CvPage({ title, md, bar }: { title: string; md: string; bar?: any }) {
   return (
@@ -46,28 +49,30 @@ function CvPage({ title, md, bar }: { title: string; md: string; bar?: any }) {
       </head>
       <body>
         {bar}
-        <main class="sheet">{raw(renderMarkdown(md))}</main>
+        <main class="sheet">{raw(cvHtml(md))}</main>
       </body>
     </html>
   );
 }
 
-/** Real PDF download (no print dialog). */
+/** PDF download. Built in the browser (public/cvpdf.js) with the real fonts of Alex's CV design;
+ *  the Workers Free CPU limit is too small to embed fonts on the server. */
 cvRoutes.get('/jobs/:id/cv.pdf', async (c) => {
   const id = Number(c.req.param('id'));
   const job = await c.env.DB.prepare('SELECT * FROM jobs WHERE id = ?').bind(id).first<JobRow>();
   if (!job) return notFoundPage(c, 'Ovaj posao ne postoji.', '/jobs', 'Na poslove');
   const src = await cvFor(c.env.DB, job);
   if (!src) return notFoundPage(c, 'Nema CV teksta. Dodaj CV verziju u Materijalima.', `/jobs/${id}?tab=prijava`, 'Nazad na prijavu');
-  const company = job.company.replace(/\(.*?\)/g, '').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_').slice(0, 40) || 'CV';
-  const bytes = await cvPdf(src.markdown, `Aleksandar Lukovic – CV – ${job.company}`);
-  return new Response(bytes, {
-    headers: {
-      'content-type': 'application/pdf',
-      'content-disposition': `attachment; filename="Aleksandar_Lukovic_CV_${company}.pdf"`,
-      'cache-control': 'no-store',
-    },
-  });
+  const person = (src.markdown.match(/^#\s+(.+)$/m)?.[1] ?? 'CV').replace(/\*\*/g, '').trim();
+  const slug = (x: string) => x.replace(/\(.*?\)/g, '').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '_').slice(0, 40);
+  const file = `${slug(person) || 'CV'}_CV_${slug(job.company) || 'CV'}.pdf`;
+  const data = JSON.stringify({ md: src.markdown, title: `${person} – CV – ${job.company}`, file }).replace(/</g, '\\u003c');
+  c.header('Cache-Control', 'no-store');
+  return c.html(`<!doctype html><html lang="sr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${file}</title>
+<style>html,body{margin:0;height:100%;font:14px/1.4 -apple-system,Segoe UI,sans-serif;background:#2b2b30;color:#fff}.bar{display:flex;gap:8px;align-items:center;justify-content:center;padding:10px}.bar a,.bar button{background:#fff;color:#1d1d22;border:0;border-radius:4px;padding:7px 12px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}.bar a.p{background:#54b948;color:#0c2309}iframe{display:block;width:100%;height:calc(100% - 52px);border:0;background:#525659}#st{opacity:.8}</style></head>
+<body><div class="bar"><span id="st">Pravim PDF…</span><a class="p" id="dl" href="#" hidden>Preuzmi PDF</a><a href="/jobs/${id}?tab=prijava">Nazad</a></div><iframe id="pv" title="CV"></iframe>
+<script src="/vendor/pdf-lib.min.js"></script><script src="/vendor/fontkit.umd.min.js"></script><script src="/cvpdf.js"></script>
+<script>(async()=>{const d=${data};const st=document.getElementById('st');try{const bytes=await buildCvPdf(d.md,{title:d.title});const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));const a=document.getElementById('dl');a.href=url;a.download=d.file;a.hidden=false;st.textContent=d.file;document.getElementById('pv').src=url;a.click();}catch(e){st.textContent='PDF nije napravljen: '+e.message;}})();</script></body></html>`);
 });
 
 /** Print-ready CV for one job (Alex only): "Save as PDF" from the browser's print dialog. */
@@ -87,7 +92,7 @@ cvRoutes.get('/jobs/:id/cv', async (c) => {
           bar={
             <div class="bar">
               <span class="note">{label} · {job.company}</span>
-              <a href={`/jobs/${id}/cv.pdf`} class="primary">Preuzmi PDF</a>
+              <a href={`/jobs/${id}/cv.pdf`} class="primary" target="_blank" rel="noopener">Preuzmi PDF</a>
               <button type="button" onclick="window.print()" class="ghost">Štampaj</button>
               <a href={`/jobs/${id}?tab=prijava`}>Nazad</a>
             </div>

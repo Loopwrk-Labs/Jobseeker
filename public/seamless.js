@@ -185,7 +185,7 @@
     el.querySelector('.sp-x').onclick = close;
     var body = el.querySelector('.sp-body');
     if (sel === 'cv') {
-      el.querySelector('.sp-actions').innerHTML = '<a class="btn btn-go btn-sm" href="' + url.pathname + '.pdf">Preuzmi PDF</a>';
+      el.querySelector('.sp-actions').innerHTML = '<a class="btn btn-go btn-sm" target="_blank" rel="noopener" href="' + url.pathname + '.pdf">Preuzmi PDF</a>';
     } else {
       el.querySelector('.sp-actions').innerHTML = '<a class="btn btn-line btn-sm" href="' + url.pathname + url.search + hash + '">Otvori celo</a>';
     }

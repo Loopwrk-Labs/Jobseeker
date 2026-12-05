@@ -875,7 +875,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                           <span class={`chip-s ${cvSrc.origin === 'tailored' ? 'cv-tailored' : ''}`}>
                             {cvSrc.origin === 'tailored' ? `Prilagođen za ovaj oglas${job.cv_tailored_at ? ` · ${fmtDate(job.cv_tailored_at)}` : ''}` : `Osnovna verzija: ${cvSrc.versionName}`}
                           </span>
-                          <span style="display:flex;gap:6px"><a class="btn btn-go btn-sm" href={`/jobs/${id}/cv.pdf`}>Preuzmi PDF</a><a class="btn btn-line btn-sm" href={`/jobs/${id}/cv`} data-panel="cv">Pregled</a></span>
+                          <span style="display:flex;gap:6px"><a class="btn btn-go btn-sm" href={`/jobs/${id}/cv.pdf`} target="_blank" rel="noopener">Preuzmi PDF</a><a class="btn btn-line btn-sm" href={`/jobs/${id}/cv`} data-panel="cv">Pregled</a></span>
                         </div>
                         <CvRequest job={job} />
                         {cvSrc.origin !== 'tailored' && <div class="faint" style="font-size:.82rem;margin-top:6px">Agent sam pravi prilagođen CV uz paket za oglase sa ocenom 7+. Za ostale klikni dugme iznad, ili izmeni tekst ispod i sačuvaj.</div>}

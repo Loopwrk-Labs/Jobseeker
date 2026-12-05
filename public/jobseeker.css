@@ -1295,3 +1295,8 @@ a.col-head:hover .t{color:var(--ink)}
 .jd-ul{margin:0 0 12px;padding-left:20px}
 .jd-ul li{margin:3px 0}
 .jd-hit{background:color-mix(in srgb,#22c55e 22%,transparent);color:inherit;border-radius:3px;padding:0 2px}
+/* CV design fonts (also used inside the CV side panel) */
+@font-face{font-family:'Roboto';font-weight:400;font-display:swap;src:url(/fonts/Roboto-Regular.woff2) format('woff2')}
+@font-face{font-family:'Roboto';font-weight:700;font-display:swap;src:url(/fonts/Roboto-Bold.woff2) format('woff2')}
+@font-face{font-family:'Crimson Pro';font-weight:400;font-display:swap;src:url(/fonts/CrimsonPro-Regular.woff2) format('woff2')}
+@font-face{font-family:'Crimson Pro';font-weight:700;font-display:swap;src:url(/fonts/CrimsonPro-Bold.woff2) format('woff2')}

@@ -80,7 +80,7 @@ export function ReadyHero({ job, pkg, cvSrc, ats, link }: { job: JobRow; pkg: Pa
   const items: { tone: 'good' | 'warn' | 'bad' | 'none'; t: string; d?: any }[] = [];
   items.push(
     cvSrc
-      ? { tone: cvSrc.origin === 'tailored' ? 'good' : 'warn', t: cvSrc.origin === 'tailored' ? 'CV prilagođen ovom oglasu' : `CV: ${cvSrc.versionName ?? "osnovna verzija"}`, d: <><a href={`/jobs/${id}/cv.pdf`}>preuzmi PDF</a> · <a href={`/jobs/${id}/cv`} data-panel="cv">pregled</a> · <a href={`/jobs/${id}?tab=prijava#cvlink`}>link sa praćenjem</a>{cvSrc.origin !== 'tailored' && <> · {cvPending(job) ? <span>agent ga pravi…</span> : <CvRequest job={job} compact />}</>}</> }
+      ? { tone: cvSrc.origin === 'tailored' ? 'good' : 'warn', t: cvSrc.origin === 'tailored' ? 'CV prilagođen ovom oglasu' : `CV: ${cvSrc.versionName ?? "osnovna verzija"}`, d: <><a href={`/jobs/${id}/cv.pdf`} target="_blank" rel="noopener">preuzmi PDF</a> · <a href={`/jobs/${id}/cv`} data-panel="cv">pregled</a> · <a href={`/jobs/${id}?tab=prijava#cvlink`}>link sa praćenjem</a>{cvSrc.origin !== 'tailored' && <> · {cvPending(job) ? <span>agent ga pravi…</span> : <CvRequest job={job} compact />}</>}</> }
       : { tone: 'bad', t: 'Nema CV-a', d: <a href="/materials">dodaj CV verziju</a> },
   );
   if (ats) items.push({ tone: atsTone(ats.score), t: `ATS poklapanje ${ats.score}%`, d: <>{ats.missing.length ? `Fali u CV-u: ${ats.missing.slice(0, 4).join(', ')}${ats.missing.length > 4 ? '…' : ''} (dodaj samo ako stvarno imaš)` : 'Sve ključne reči su u CV-u'} · <a href={`/jobs/${id}?tab=prijava#ats`}>detalji</a></> });
