@@ -26,12 +26,13 @@ interface Draft {
   avoid?: string;
   ai?: string;
   cvDone?: boolean;
+  cvParsed?: boolean;
 }
 
 const STEPS = [
   ['cv', 'CV'],
-  ['cilj', 'Šta tražiš'],
   ['iskustvo', 'Iskustvo'],
+  ['cilj', 'Šta tražiš'],
   ['platforme', 'Platforme'],
   ['ai', 'Tvoj AI'],
   ['kraj', 'Gotovo'],
@@ -55,23 +56,138 @@ const list = (v: unknown) => (Array.isArray(v) ? v : v == null ? [] : [v]).map(S
 
 // ------------------------------------------------------------------ CV → profil (Workers AI, jednom po korisniku)
 
-async function parseCv(ai: Ai | undefined, text: string): Promise<Partial<Draft>> {
+const SECTION = /^(key competencies|competencies|core competencies|skills|key skills|technical skills|tools|tech stack|technologies|experience|work experience|professional experience|employment|education|education & certifications|certifications|languages|summary|profile|about( me)?|projects|interests|ve[sš]tine|alati|tehnologije|iskustvo|radno iskustvo|obrazovanje|sertifikati|jezici|o meni|profil|rezime)\b/i;
+const SKILL_SEC = /^(key competencies|competencies|core competencies|skills|key skills|technical skills|tools|tech stack|technologies|ve[sš]tine|alati|tehnologije)/i;
+const LANG_SEC = /^(languages|jezici)/i;
+
+/** Deterministic CV reader: works without AI and never invents anything, it only copies lines from the CV. */
+export function heuristicCv(raw: string): Partial<Draft> {
+  const lines = raw.replace(/\r/g, '').split('\n').map((l) => l.trim());
+  const clean = (l: string) => l.replace(/^#+\s*/, '').replace(/\*\*/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
+  const isBullet = (l: string) => /^[-•*▪●–]\s+/.test(l);
+  const unbullet = (l: string) => clean(l.replace(/^[-•*▪●–]\s+/, ''));
+  const heading = (l: string) => {
+    if (/^#{1,3}\s/.test(l)) return clean(l);
+    const c = clean(l);
+    return c.length < 45 && !isBullet(l) && SECTION.test(c.replace(/:$/, '')) ? c.replace(/:$/, '') : null;
+  };
+  // sections
+  const sections: { name: string; body: string[] }[] = [{ name: '', body: [] }];
+  for (const l of lines) {
+    if (!l) continue;
+    const h = heading(l);
+    if (h && (SECTION.test(h) || /^##\s/.test(l))) sections.push({ name: h, body: [] });
+    else sections[sections.length - 1].body.push(l);
+  }
+  const all = lines.filter(Boolean);
+  // headline: first non-section "##" heading; location: the segment with a comma on the contact/title line
+  const h2 = all.find((l) => /^##\s/.test(l) && !SECTION.test(clean(l)));
+  let headline = clean(h2 ?? '').slice(0, 120);
+  let location = '';
+  for (const l of all.slice(1, 8)) {
+    if (/^#/.test(l) || heading(l)) continue;
+    const segs = unbullet(l).split(/\s[·|•]\s|\s\|\s|\s{3,}/).map((x) => x.replace(/\([^)]*\)/g, '').trim()).filter(Boolean);
+    if (segs.length < 2 && !/@|\+\d/.test(l)) continue;
+    for (const g of segs) {
+      if (/@|\d{3}|http|www\.|linkedin|github/i.test(g) || g.length > 60) continue;
+      if (!location && /,/.test(g)) location = g;
+      else if (!headline && !/,/.test(g)) headline = g;
+    }
+    if (location) break;
+  }
+  if (!headline) {
+    const l2 = all[1] && clean(all[1]);
+    if (l2 && l2.length < 70 && !/@|\d{3}/.test(l2) && !heading(all[1])) headline = l2;
+  }
+  // summary: first long prose paragraph
+  const para = all.find((l) => !/^#/.test(l) && !isBullet(l) && clean(l).length > 120 && !/@/.test(l));
+  const summary = para ? (clean(para).match(/[^.!?]+[.!?]+/g) ?? [clean(para)]).slice(0, 3).map((x) => x.trim()).join(' ') : '';
+  // years: stated explicitly, else span of the dates in the CV
+  let years = '';
+  const ym = raw.match(/(\d{1,2})\+?\s*(years|yrs|godina|god\.)/i);
+  if (ym) years = ym[1];
+  else {
+    const now = new Date().getFullYear();
+    const ys = [...raw.matchAll(/\b(19[89]\d|20[0-3]\d)\b/g)].map((m) => +m[1]).filter((y) => y <= now);
+    if (ys.length >= 2 && /present|danas|sada|current|now/i.test(raw)) ys.push(now);
+    if (ys.length >= 2) years = String(Math.max(...ys) - Math.min(...ys));
+  }
+  // results: bullets / sentences with numbers, strongest first
+  const cand = new Map<string, number>();
+  const add = (t: string) => {
+    const x = t.replace(/\s+/g, ' ').trim().replace(/[;,]$/, '');
+    if (x.length < 25 || x.length > 260 || /@|http|\+\d{3}|\b(19|20)\d\d\b.*[–-].*\b((19|20)\d\d|present)/i.test(x) || !/\d/.test(x)) return;
+    let sc = 0;
+    if (/%/.test(x)) sc += 3;
+    if (/\b(cut|reduc|increas|improv|grew|grow|saved|boost|raised|doubl|tripl|smanji|pove[cć]a|unapred|u[sš]tede)/i.test(x)) sc += 2;
+    if (/\d+\+?\s*(people|employees|members|teams?|clients|ljudi|zaposlen|[cč]lanova|timova|klijenata)/i.test(x)) sc += 1;
+    if (/\b(points?|poena|x\b|times|puta)\b/i.test(x)) sc += 1;
+    if (/^(led|delivered|managed|built|launched|scaled|grew|hired|vodio|isporu[cč]io|upravljao|napravio|izgradio)\b/i.test(x)) sc += 1;
+    if (sc > 0 && !cand.has(x)) cand.set(x, sc);
+  };
+  for (const l of all) if (isBullet(l)) add(unbullet(l));
+  if (cand.size < 3) for (const l of all) if (!isBullet(l) && !/^#/.test(l)) for (const s of clean(l).match(/[^.!?]+[.!?]?/g) ?? []) add(s);
+  const results = [...cand.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([x]) => x.charAt(0).toUpperCase() + x.slice(1)).join('\n');
+  // skills & languages from their sections
+  const items = (rx: RegExp) => sections.filter((s) => rx.test(s.name)).flatMap((s) => s.body.flatMap((l) => (isBullet(l) ? [unbullet(l)] : clean(l).replace(/^[A-Za-zčćšđž ]{2,20}:\s*/, '').split(/\s*[,·;]\s*/)))).map((x) => x.trim()).filter((x) => x && x.length < 60);
+  const skills = [...new Set(items(SKILL_SEC))].slice(0, 30).join(', ');
+  let languages = [...new Set(items(LANG_SEC))].slice(0, 8).join(', ');
+  if (!languages) {
+    const lm = raw.match(/\b(English|Engleski|German|Nema[cč]ki|Spanish|[SŠ]panski|French|Francuski|Russian|Ruski|Italian|Italijanski)\b[^\n,;]{0,25}/gi);
+    if (lm) languages = [...new Set(lm.map((x) => x.trim()))].slice(0, 6).join(', ');
+  }
+  // roles: titles of the positions in the CV (+ the headline)
+  const roleSet = new Set<string>();
+  if (headline) roleSet.add(headline.split(/\s[-–—]\s/)[0].trim());
+  const hasH3 = all.some((l) => /^###\s/.test(l));
+  for (const l of all) {
+    const plain = !/^[#*]/.test(l) && !isBullet(l) && /,\s*(\w+\.?\s)?(19|20)\d\d\s*[–—-]/.test(l);
+    if (!/^###\s/.test(l) && !plain && !(!hasH3 && /^\*\*/.test(l) && /[–—-]\s*(\w+\s)?(19|20)\d\d/.test(l))) continue;
+    if (/personal project|li[cč]ni projekat/i.test(l)) continue;
+    const t = plain ? clean(l).split(',')[0].trim() : clean(l).split(/\s[—|]\s|\s·\s/)[0].split(/\s[–-]\s/)[0].replace(/\b(19|20)\d\d\b.*$/, '').trim();
+    if (t && t.length < 70 && !/\d{4}/.test(t)) roleSet.add(t);
+  }
+  const roles = [...roleSet].slice(0, 8).join('\n');
+  return { headline, location, years, summary, roles, skills, results, languages };
+}
+
+async function aiCv(ai: Ai | undefined, text: string): Promise<Partial<Draft>> {
   if (!ai || text.length < 200) return {};
-  const prompt = `Read this CV and return ONLY a JSON object, no prose, with these keys (all strings, in the CV's language; use "" when unknown):
-{"headline": "current or target title in a few words", "location": "city, country", "years": "total years of professional experience as a number", "summary": "2-3 sentence professional summary in first person", "roles": "5-8 job titles this person should search for, one per line", "skills": "10-15 key skills and tools, comma separated", "results": "the 3-6 strongest measurable results, one per line, copied as written in the CV, never invented", "languages": "languages with level, comma separated"}
+  const keys = ['headline', 'location', 'years', 'summary', 'roles', 'skills', 'results', 'languages'];
+  const prompt = `Read this CV and fill the JSON fields, in the CV's language. Use "" when the CV does not say.
+headline: current or target job title, a few words. location: city, country. years: total years of professional experience, number only.
+summary: 2-3 sentence professional summary in first person. roles: 5-8 job titles to search for, one per line.
+skills: 10-20 key skills and tools, comma separated. results: the 3-6 strongest measurable results, one per line, copied word for word from the CV, never invented.
+languages: spoken languages with level, comma separated.
 
 CV:
 ${text.slice(0, 12000)}`;
-  try {
-    const r = (await ai.run('@cf/meta/llama-3.1-8b-instruct' as any, { messages: [{ role: 'user', content: prompt }], max_tokens: 1200 } as any)) as { response?: string };
-    const m = (r.response ?? '').match(/\{[\s\S]*\}/);
-    if (!m) return {};
-    const j = JSON.parse(m[0]) as Record<string, unknown>;
-    const s = (k: string) => (typeof j[k] === 'string' ? (j[k] as string).trim().slice(0, 2000) : Array.isArray(j[k]) ? (j[k] as unknown[]).map(String).join('\n').slice(0, 2000) : '');
-    return { headline: s('headline'), location: s('location'), years: s('years'), summary: s('summary'), roles: s('roles'), skills: s('skills'), results: s('results'), languages: s('languages') };
-  } catch {
-    return {};
+  const schema = { type: 'object', properties: Object.fromEntries(keys.map((k) => [k, { type: 'string' }])), required: keys };
+  const models = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct'];
+  for (const model of models) {
+    try {
+      const r = (await ai.run(model as any, { messages: [{ role: 'user', content: prompt }], max_tokens: 1500, response_format: { type: 'json_schema', json_schema: schema } } as any)) as { response?: unknown };
+      let j: Record<string, unknown> | null = null;
+      if (r.response && typeof r.response === 'object') j = r.response as Record<string, unknown>;
+      else { const m = String(r.response ?? '').match(/\{[\s\S]*\}/); if (m) j = JSON.parse(m[0]); }
+      if (!j) continue;
+      const s = (k: string) => (typeof j![k] === 'string' ? (j![k] as string).trim().slice(0, 2000) : Array.isArray(j![k]) ? (j![k] as unknown[]).map(String).join('\n').slice(0, 2000) : typeof j![k] === 'number' ? String(j![k]) : '');
+      const out = Object.fromEntries(keys.map((k) => [k, s(k)])) as Partial<Draft>;
+      if (Object.values(out).filter(Boolean).length >= 3) return out;
+    } catch { /* try the next model */ }
   }
+  return {};
+}
+
+/** CV → draft profile. The rule-based reader always runs; AI (once per tester) improves the free-text fields. */
+async function parseCv(ai: Ai | undefined, text: string): Promise<Partial<Draft>> {
+  const h = heuristicCv(text);
+  const a = await aiCv(ai, text);
+  const pick = (k: keyof Draft, prefer: 'h' | 'a') => (prefer === 'h' ? (h[k] || a[k]) : (a[k] || h[k])) as string;
+  return {
+    headline: pick('headline', 'h'), location: pick('location', 'h'), years: pick('years', 'h'), summary: pick('summary', 'h'),
+    results: pick('results', 'h'), skills: pick('skills', 'h'), languages: pick('languages', 'a'), roles: pick('roles', 'a'),
+  };
 }
 
 // ------------------------------------------------------------------ pravljenje profila i kriterijuma
@@ -189,7 +305,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
   const db = c.env.DB;
   const d = await getDraft(db);
   const q = c.req.query('step');
-  const step: Step = isStep(q) ? q : d.cvDone ? 'cilj' : 'cv';
+  const step: Step = isStep(q) ? q : d.cvDone ? 'iskustvo' : 'cv';
   const first = vocative(user.name.split(' ')[0]);
 
   if (step === 'cv') {
@@ -219,7 +335,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
   if (step === 'cilj') {
     return c.html(
       <Shell user={user} step="cilj">
-        <div class="ob-kicker">Korak 2 od 6</div>
+        <div class="ob-kicker">Korak 3 od 6</div>
         <h1 class="ob-h">Šta tražiš?</h1>
         <p class="ob-lede">Ovo agent koristi kao filter. Sve kasnije možeš da promeniš u Agent → Pretraga po stubovima.</p>
         <form method="post" action="/onboarding/cilj" class="ob-form">
@@ -240,18 +356,24 @@ onboardingRoutes.get('/onboarding', async (c) => {
             <div class="field"><label>Period</label><select name="salaryPer">{[['month', 'mesečno'], ['year', 'godišnje'], ['hour', 'po satu']].map(([v, l]) => <option value={v} selected={(d.salaryPer ?? 'month') === v}>{l}</option>)}</select></div>
           </div>
           <div class="field"><label>Šta sigurno ne želiš (opciono)</label><input name="avoid" value={d.avoid ?? ''} placeholder="npr. crypto, kockanje, cold calling" /></div>
-          <Nav back="cv" />
+          <Nav back="iskustvo" />
         </form>
       </Shell>,
     );
   }
 
   if (step === 'iskustvo') {
+    // CV is there but the draft was never filled from it (older flow or a failed parse): read it now.
+    if (d.cvDone && !d.cvParsed) {
+      const cv = await db.prepare("SELECT content FROM cv_versions WHERE is_default = 1 AND content IS NOT NULL ORDER BY id DESC LIMIT 1").first<{ content: string }>();
+      if (cv?.content && cv.content.length >= 100) Object.assign(d, await saveDraft(db, { ...(await parseCv(c.env.AI_ONBOARD ?? c.env.AI, cv.content)), cvParsed: true }));
+    }
+    const fromCv = !!d.cvParsed;
     return c.html(
       <Shell user={user} step="iskustvo">
-        <div class="ob-kicker">Korak 3 od 6</div>
+        <div class="ob-kicker">Korak 2 od 6</div>
         <h1 class="ob-h">Tvoje iskustvo, tvojim rečima.</h1>
-        <p class="ob-lede">{d.cvDone ? 'Ovo sam izvukao iz CV-a. Proveri i ispravi.' : 'Popuni ukratko.'} Agent u prijavama koristi samo ono što ovde piše i ništa ne izmišlja, pa su rezultati najvažniji deo.</p>
+        <p class="ob-lede">{fromCv ? 'Popunio sam ovo iz tvog CV-a. Samo proveri i ispravi ako nešto ne štima.' : 'Popuni ukratko.'} Agent u prijavama koristi samo ono što ovde piše i ništa ne izmišlja, pa su rezultati najvažniji deo.</p>
         <form method="post" action="/onboarding/iskustvo" class="ob-form">
           <div class="ob-row">
             <div class="field"><label>Naziv pozicije</label><input name="headline" value={d.headline ?? ''} /></div>
@@ -262,7 +384,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
           <div class="field"><label>Ključni rezultati sa brojevima (jedan po redu)</label><textarea name="results" rows={5} placeholder="Smanjio vreme implementacije za 50%…">{d.results ?? ''}</textarea></div>
           <div class="field"><label>Veštine i alati</label><textarea name="skills" rows={2}>{d.skills ?? ''}</textarea></div>
           <div class="field"><label>Jezici</label><input name="languages" value={d.languages ?? ''} placeholder="Engleski C1, Srpski maternji" /></div>
-          <Nav back="cilj" />
+          <Nav back="cv" />
         </form>
       </Shell>,
     );
@@ -283,7 +405,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
               <div class="ob-grid">{(results ?? []).filter((p) => p.kind === g).map((p) => <Chk name="p" value={String(p.id)} label={p.name} on={!!p.in_search} />)}</div>
             </div>
           ))}
-          <Nav back="iskustvo" />
+          <Nav back="cilj" />
         </form>
       </Shell>,
     );
@@ -346,13 +468,13 @@ onboardingRoutes.post('/onboarding/cv', async (c) => {
     .bind(text || null, file?.name ?? null, file ? 'application/pdf' : null, blob)
     .run();
   const parsed = await parseCv(c.env.AI_ONBOARD ?? c.env.AI, text);
-  await saveDraft(db, { ...Object.fromEntries(Object.entries(parsed).filter(([, v]) => v)), cvDone: true });
-  return c.redirect('/onboarding?step=cilj');
+  await saveDraft(db, { ...parsed, cvDone: true, cvParsed: true });
+  return c.redirect('/onboarding?step=iskustvo');
 });
 
 onboardingRoutes.get('/onboarding/skip-cv', async (c) => {
   await saveDraft(c.env.DB, { cvDone: true });
-  return c.redirect('/onboarding?step=cilj');
+  return c.redirect('/onboarding?step=iskustvo');
 });
 
 onboardingRoutes.post('/onboarding/cilj', async (c) => {
@@ -361,13 +483,13 @@ onboardingRoutes.post('/onboarding/cilj', async (c) => {
     roles: str(b.roles, 2000), levels: list(b.levels).filter((x) => x in LEVEL_TEXT), workMode: str(b.workMode, 20), countries: str(b.countries, 200),
     contracts: list(b.contracts), salaryMin: str(b.salaryMin, 20).replace(/[^\d.,]/g, ''), salaryCur: str(b.salaryCur, 4), salaryPer: str(b.salaryPer, 6), avoid: str(b.avoid, 300),
   });
-  return c.redirect('/onboarding?step=iskustvo');
+  return c.redirect('/onboarding?step=platforme');
 });
 
 onboardingRoutes.post('/onboarding/iskustvo', async (c) => {
   const b = await c.req.parseBody();
   await saveDraft(c.env.DB, { headline: str(b.headline, 120), location: str(b.location, 120), years: str(b.years, 4), summary: str(b.summary, 1500), results: str(b.results, 3000), skills: str(b.skills, 1500), languages: str(b.languages, 200) });
-  return c.redirect('/onboarding?step=platforme');
+  return c.redirect('/onboarding?step=cilj');
 });
 
 onboardingRoutes.post('/onboarding/platforme', async (c) => {
