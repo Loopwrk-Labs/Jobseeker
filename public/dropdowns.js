@@ -145,3 +145,25 @@ document.addEventListener('click', function (e) {
   b.classList.add('armed'); b.textContent = b.getAttribute('data-confirm');
   setTimeout(function () { b.classList.remove('armed'); b.textContent = orig; }, 4000);
 }, true);
+
+/* Page header icon: same tile icon as on "Sve stranice", so every page reads like its tile. */
+(function () {
+  function run() {
+    var map = window.PAGE_ICONS; if (!map) return;
+    var head = document.querySelector('.content > .page-head'); if (!head || head.querySelector('.ph-ic')) return;
+    var path = location.pathname, best = null;
+    Object.keys(map).forEach(function (k) {
+      if ((path === k || (k !== '/' && path.indexOf(k + '/') === 0 && k !== '/jobs/new')) && (!best || k.length > best.length)) best = k;
+    });
+    if (path === '/settings') { head.classList.add('ph-has'); var s = document.createElement('span'); s.className = 'set-ic ph-ic'; s.style.setProperty('--ic', '#64748b'); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>'; head.prepend(s); return; }
+    if (!best) { head.classList.add('ph-none'); return; }
+    var span = document.createElement('span');
+    span.className = 'set-ic ph-ic';
+    span.style.setProperty('--ic', map[best][0]);
+    span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + map[best][1] + '</svg>';
+    head.classList.add('ph-has');
+    head.prepend(span);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  document.addEventListener('js:swapped', run);
+})();

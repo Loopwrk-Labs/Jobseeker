@@ -146,6 +146,7 @@ export const Head: FC<{ title: string }> = ({ title }) => (
     />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/jobseeker.css" />
+    <script src="/page-icons.js" defer></script>
     <script src="/dropdowns.js" defer></script>
     <script src="/ui.js" defer></script>
     <script src="/copy.js" defer></script>

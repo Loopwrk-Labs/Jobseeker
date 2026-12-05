@@ -1300,3 +1300,9 @@ a.col-head:hover .t{color:var(--ink)}
 @font-face{font-family:'Roboto';font-weight:700;font-display:swap;src:url(/fonts/Roboto-Bold.woff2) format('woff2')}
 @font-face{font-family:'Crimson Pro';font-weight:400;font-display:swap;src:url(/fonts/CrimsonPro-Regular.woff2) format('woff2')}
 @font-face{font-family:'Crimson Pro';font-weight:700;font-display:swap;src:url(/fonts/CrimsonPro-Bold.woff2) format('woff2')}
+/* ---- one layout for every page (matches "Sve stranice"): same width, same left edge, tile icon in the header */
+.content,.content-wide,.content-full,.content.dz,.content.ex-page,.content.job-page{max-width:1440px!important;margin-left:auto!important;margin-right:auto!important;width:100%}
+.content>.page-head{position:relative;padding-left:60px;min-height:46px;align-items:center}
+.content>.page-head.ph-none{padding-left:0}
+.content>.page-head>.ph-ic{position:absolute;left:0;top:50%;transform:translateY(-50%)}
+.content>.page-head h1{font-size:1.4rem;line-height:1.2}
