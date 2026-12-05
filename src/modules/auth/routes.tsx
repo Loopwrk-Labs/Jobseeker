@@ -15,7 +15,7 @@ authRoutes.get('/login', async (c) => {
   if (user) return c.redirect('/');
 
   // First-run: no users yet → send to setup instead of a login that can never work.
-  const count = await c.env.DB.prepare('SELECT COUNT(*) as n FROM users').first<{ n: number }>();
+  const count = await (c.env.MAIN ?? c.env.DB).prepare('SELECT COUNT(*) as n FROM users').first<{ n: number }>();
   if (!count || count.n === 0) return c.redirect('/setup');
 
   const error = c.req.query('error');
@@ -78,7 +78,7 @@ authRoutes.post('/login', async (c) => {
   const email = String(body.email ?? '').trim().toLowerCase();
   const password = String(body.password ?? '');
 
-  const user = await c.env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first<{
+  const user = await (c.env.MAIN ?? c.env.DB).prepare('SELECT * FROM users WHERE email = ?').bind(email).first<{
     id: number;
     email: string;
     name: string;
@@ -99,31 +99,31 @@ authRoutes.post('/login', async (c) => {
     const attempts = (user.failed_attempts ?? 0) + 1;
     if (attempts >= MAX_FAILED_ATTEMPTS) {
       const lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60 * 1000).toISOString();
-      await c.env.DB.prepare('UPDATE users SET failed_attempts = 0, locked_until = ? WHERE id = ?')
+      await (c.env.MAIN ?? c.env.DB).prepare('UPDATE users SET failed_attempts = 0, locked_until = ? WHERE id = ?')
         .bind(lockedUntil, user.id)
         .run();
       return c.redirect('/login?error=locked');
     }
-    await c.env.DB.prepare('UPDATE users SET failed_attempts = ? WHERE id = ?').bind(attempts, user.id).run();
+    await (c.env.MAIN ?? c.env.DB).prepare('UPDATE users SET failed_attempts = ? WHERE id = ?').bind(attempts, user.id).run();
     return c.redirect('/login?error=invalid');
   }
 
-  await c.env.DB.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').bind(user.id).run();
-  const sessionId = await createSession(c.env.DB, user.id);
+  await (c.env.MAIN ?? c.env.DB).prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').bind(user.id).run();
+  const sessionId = await createSession((c.env.MAIN ?? c.env.DB), user.id);
   setSessionCookie(c, sessionId);
   return c.redirect('/');
 });
 
 authRoutes.post('/logout', async (c) => {
   const sessionId = getSessionCookie(c);
-  if (sessionId) await destroySession(c.env.DB, sessionId);
+  if (sessionId) await destroySession(c.env.MAIN ?? (c.env.MAIN ?? c.env.DB), sessionId);
   clearSessionCookie(c);
   return c.redirect('/login');
 });
 
 // First-run setup: only reachable while the users table is empty.
 authRoutes.get('/setup', async (c) => {
-  const count = await c.env.DB.prepare('SELECT COUNT(*) as n FROM users').first<{ n: number }>();
+  const count = await (c.env.MAIN ?? c.env.DB).prepare('SELECT COUNT(*) as n FROM users').first<{ n: number }>();
   if (count && count.n > 0) return c.redirect('/login');
 
   return c.html(
@@ -177,7 +177,7 @@ authRoutes.get('/setup', async (c) => {
 });
 
 authRoutes.post('/setup', async (c) => {
-  const count = await c.env.DB.prepare('SELECT COUNT(*) as n FROM users').first<{ n: number }>();
+  const count = await (c.env.MAIN ?? c.env.DB).prepare('SELECT COUNT(*) as n FROM users').first<{ n: number }>();
   if (count && count.n > 0) return c.redirect('/login');
 
   const body = await c.req.parseBody();
@@ -189,14 +189,14 @@ authRoutes.post('/setup', async (c) => {
   }
 
   const hash = await hashPassword(password);
-  const result = await c.env.DB.prepare(
+  const result = await (c.env.MAIN ?? c.env.DB).prepare(
     'INSERT INTO users (email, name, password_hash, role) VALUES (?, ?, ?, ?)',
   )
     .bind(email, name, hash, 'admin')
     .run();
 
   const userId = result.meta.last_row_id as number;
-  const sessionId = await createSession(c.env.DB, userId);
+  const sessionId = await createSession((c.env.MAIN ?? c.env.DB), userId);
   setSessionCookie(c, sessionId);
   return c.redirect('/');
 });

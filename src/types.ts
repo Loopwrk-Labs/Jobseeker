@@ -1,5 +1,14 @@
 export interface Env {
+  /** The signed-in user's database. For the owner this is the main database; for a tester, their own. */
   DB: D1Database;
+  /** Always the main database (users, sessions, invites). Set by the tenant middleware. */
+  MAIN?: D1Database;
+  /** Workers AI kept only for onboarding (CV → profile) when a tester is signed in. */
+  AI_ONBOARD?: Ai;
+  DB_U1?: D1Database;
+  DB_U2?: D1Database;
+  DB_U3?: D1Database;
+  DB_U4?: D1Database;
   ASSETS: Fetcher;
   AI?: Ai; // Workers AI (free daily allocation): speech-to-text for voice notes
 }
@@ -14,6 +23,8 @@ export interface SessionUser {
   role: Role;
   theme: Theme;
   leads_view: string | null;
+  /** Binding name of this user's database ('DB' = owner). */
+  db: string;
 }
 
 export type JobStatus = 'review' | 'ready' | 'applied' | 'interview' | 'offer' | 'rejected';

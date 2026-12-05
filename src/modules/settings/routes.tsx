@@ -82,7 +82,7 @@ settingsRoutes.post('/me/theme', async (c) => {
   const body = await c.req.parseBody();
   const theme = String(body.theme ?? 'auto') as Theme;
   if (['auto', 'light', 'dark'].includes(theme)) {
-    await c.env.DB.prepare('UPDATE users SET theme = ? WHERE id = ?').bind(theme, user.id).run();
+    await (c.env.MAIN ?? c.env.DB).prepare('UPDATE users SET theme = ? WHERE id = ?').bind(theme, user.id).run();
   }
   let target = '/';
   try {

@@ -18,6 +18,22 @@ const RUN_LINKS = [
 
 agentRoutes.get('/agent', async (c) => {
   const user = c.get('user') as SessionUser;
+  if ((user.db ?? 'DB') !== 'DB') {
+    // Tester: agent radi u njegovom AI nalogu (Claude ili ChatGPT), povezivanje stiže u sledećoj fazi.
+    return c.html(
+      <Layout title="Agent" active="agent" user={user}>
+        <Topbar crumb={<b>Agent</b>} />
+        <div class="content" style="max-width:820px">
+          <div class="page-head"><div><h1>Tvoj agent</h1><div class="sub">Agent radi u tvom AI nalogu, ne u Alexovom, i vidi samo tvoje podatke.</div></div></div>
+          <div class="panel">
+            <div class="panel-head"><h3>Poveži svoj AI</h3><span class="vz-h vz-warn"><span class="vz-i">!</span>uskoro</span></div>
+            <p class="faint" style="font-size:.9rem">Uskoro ovde dobijaš lični link za vezu i gotovo uputstvo za Claude ili ChatGPT. Tvoj AI će tada sam tražiti oglase po tvojim kriterijumima i upisivati ih ovde. Do tada dodaj oglase ručno (Oglasi → Dodaj oglas); sve ostalo u aplikaciji već radi.</p>
+            <div class="inline-actions"><a href="/search" class="btn btn-line btn-sm">Pregledaj kriterijume pretrage →</a><a href="/platforms" class="btn btn-line btn-sm">Platforme →</a></div>
+          </div>
+        </div>
+      </Layout>,
+    );
+  }
   const last = await c.env.DB.prepare('SELECT * FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 1').first<RunRow>();
   return c.html(
     <Layout title="Agent" active="agent" user={user}>

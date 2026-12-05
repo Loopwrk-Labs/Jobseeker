@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { allDbs } from '../../lib/tenant';
 import type { Env, SessionUser } from '../../types';
 import { connect, disconnect, getConfig, verify, ingest, fetchContent } from './service';
 import { sendPush } from '../push/service';
@@ -18,9 +19,14 @@ const back = (v: unknown, fallback: string) => {
 
 /** Public endpoint: Fathom calls it when a recording is ready. Signature-checked. */
 fathomRoutes.post('/fathom/webhook', async (c) => {
-  const cfg = await getConfig(c.env.DB);
+  // Webhook bez sesije: nađi bazu čiji Fathom potpis odgovara.
   const body = await c.req.text();
-  if (!cfg || !(await verify(cfg.secret, c.req.raw.headers, body))) return c.text('invalid signature', 401);
+  let cfg: Awaited<ReturnType<typeof getConfig>> = null;
+  for (const { db } of allDbs(c.env)) {
+    const x = await getConfig(db).catch(() => null);
+    if (x && (await verify(x.secret, c.req.raw.headers, body))) { cfg = x; c.env = { ...c.env, DB: db }; break; }
+  }
+  if (!cfg) return c.text('invalid signature', 401);
   let m: any;
   try {
     m = JSON.parse(body);

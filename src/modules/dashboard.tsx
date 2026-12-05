@@ -153,6 +153,7 @@ dashboardRoutes.get('/', async (c) => {
 
   const f = c.req.query('fired');
   const firedMsg = f === 'ok' ? (c.req.query('w') === 'gmail' ? 'Brza Gmail provera je pokrenuta. Rezime stiže kao notifikacija.' : 'Agent je pokrenut na tvom MacBooku.') : null;
+  const welcome = c.req.query('welcome') ? 'Tvoj Jobseeker je spreman. Dodaj prvi oglas u Oglasi → Dodaj oglas. Povezivanje tvog AI agenta stiže uskoro.' : null;
   const doneMsg = c.req.query('done') === 'follow' ? 'Podsetnik pomeren za 10 dana.' : c.req.query('done') ? 'Označeno kao završeno.' : null;
   const firedErr = f === 'err' ? c.req.query('msg') ?? 'Pokretanje nije uspelo.' : null;
 
@@ -240,6 +241,7 @@ dashboardRoutes.get('/', async (c) => {
       <div class="content dz">
         {firedMsg && <Flash>{firedMsg}</Flash>}
         {doneMsg && <Flash>{doneMsg}</Flash>}
+        {welcome && <Flash>{welcome}</Flash>}
         {firedErr && <Flash kind="err">{firedErr}</Flash>}
 
         <header class="dz-hero">

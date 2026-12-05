@@ -25,10 +25,57 @@ import { searchRoutes } from './modules/profile/search';
 import { mailSyncRoutes } from './modules/emails/sync';
 import { notFoundPage } from './views/notfound';
 import { i18n } from './lib/i18n';
+import { userRoutes } from './modules/users/routes';
+import { onboardingRoutes, onboardingDone } from './modules/onboarding/routes';
+import { dbFor, allDbs } from './lib/tenant';
 
 const app = new Hono<{ Bindings: Env; Variables: { user: SessionUser | null } }>();
 
 app.use('*', loadUser);
+
+// Tenant switch: after sign-in, c.env.DB is the signed-in user's own database.
+// The owner keeps the main database; a tester gets theirs (DB_U1..DB_U4) and never the owner's.
+// Workers AI (EN prevod, AI predlozi, glasovne beleške) ostaje samo vlasniku; testeri ga koriste samo u onboardingu.
+app.use('*', async (c, next) => {
+  const main = c.env.DB;
+  const u = c.get('user');
+  if (u && u.db && u.db !== 'DB') {
+    const own = dbFor(c.env, u.db);
+    if (!own) return c.text('Tvoj nalog trenutno nije dostupan. Javi Alexu.', 503);
+    c.env = { ...c.env, MAIN: main, DB: own, AI: undefined, AI_ONBOARD: c.env.AI };
+  } else {
+    c.env = { ...c.env, MAIN: main };
+  }
+  return next();
+});
+// Public links have no session: find the owning database by their secret token.
+app.use('*', async (c, next) => {
+  if (c.get('user')) return next();
+  const p = c.req.path;
+  let probe: ((db: D1Database) => Promise<unknown>) | null = null;
+  const cv = p.match(/^\/cv\/([A-Za-z0-9_-]{16,})$/);
+  if (cv) probe = (db) => db.prepare('SELECT 1 AS x FROM cv_links WHERE token = ?').bind(cv[1]).first();
+  if (p === '/calendar.ics' && c.req.query('t')) probe = (db) => db.prepare("SELECT 1 AS x FROM app_settings WHERE key = 'ics_token' AND value = ?").bind(c.req.query('t')).first();
+  if (probe) {
+    for (const { key, db } of allDbs(c.env)) {
+      if (key === 'DB') continue;
+      if (await probe(db).catch(() => null)) {
+        c.env = { ...c.env, MAIN: c.env.DB, DB: db, AI: undefined };
+        break;
+      }
+    }
+  }
+  return next();
+});
+// Tester koji još nije završio onboarding ide na onboarding.
+app.use('*', async (c, next) => {
+  const u = c.get('user');
+  if (!u || (u.db ?? 'DB') === 'DB') return next();
+  const p = c.req.path;
+  if (p.startsWith('/onboarding') || p === '/logout' || p.startsWith('/lang/') || p.startsWith('/push/') || /\.[a-z0-9]+$/i.test(p)) return next();
+  if (!(await onboardingDone(c.env.DB))) return c.redirect('/onboarding');
+  return next();
+});
 app.use('*', i18n);
 
 // One central auth gate (same reasoning as Loopforce: sub-app `.use('*')`
@@ -39,7 +86,7 @@ app.use('*', i18n);
 const PUBLIC_PATHS = new Set(['/login', '/setup', '/calendar.ics', '/fathom/webhook']);
 app.use('*', async (c, next) => {
   // /cv/<token>: shareable CV links (random 22-char token per link, can be switched off).
-  if (PUBLIC_PATHS.has(c.req.path) || /^\/cv\/[A-Za-z0-9_-]{16,}$/.test(c.req.path)) return next();
+  if (PUBLIC_PATHS.has(c.req.path) || /^\/cv\/[A-Za-z0-9_-]{16,}$/.test(c.req.path) || /^\/invite\/[A-Za-z0-9_-]{16,}$/.test(c.req.path)) return next();
   if (!c.get('user')) return c.redirect('/login');
   return next();
 });
@@ -66,6 +113,8 @@ app.get('/lang/:l', (c) => {
 });
 
 app.route('/', authRoutes);
+app.route('/', userRoutes);
+app.route('/', onboardingRoutes);
 app.route('/', dashboardRoutes);
 app.route('/', jobRoutes);
 app.route('/', excludedRoutes);
@@ -93,7 +142,9 @@ export default {
   // Every 15 min: push notifications (status changes, interview reminders,
   // morning digest) and the daily NBS rate refresh.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(runNotifications(env.DB));
-    ctx.waitUntil(maybeRunHealth(env.DB).catch(() => null));
+    for (const { db } of allDbs(env)) {
+      ctx.waitUntil(runNotifications(db).catch(() => null));
+      ctx.waitUntil(maybeRunHealth(db).catch(() => null));
+    }
   },
 } satisfies ExportedHandler<Env>;

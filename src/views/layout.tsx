@@ -170,15 +170,16 @@ export const Layout: FC<{ title: string; active: string; user: SessionUser; chil
           <nav class="nav" aria-label="Glavni meni">
             {NAV_ITEMS.map((item) => {
               const on = active === item.key || (item.also as readonly string[]).includes(active);
+              const sub = item.key === 'me' && user.role === 'admin' && (user.db ?? 'DB') === 'DB' ? [...item.sub, ['/users', 'Korisnici'] as [string, string]] : item.sub;
               return (
                 <>
                   <a href={item.href} class={on ? 'active' : ''}>
                     <NavIcon name={item.key} />
                     {item.label}
                   </a>
-                  {on && item.sub.length > 0 && (
+                  {on && sub.length > 0 && (
                     <div class="subnav">
-                      {item.sub.map(([href, label]) => <a href={href} data-sub={href} class={href.includes('?') ? 'sub2' : undefined}>{label}</a>)}
+                      {sub.map(([href, label]) => <a href={href} data-sub={href} class={href.includes('?') ? 'sub2' : undefined}>{label}</a>)}
                     </div>
                   )}
                 </>

@@ -20,7 +20,7 @@ export async function destroySession(db: D1Database, sessionId: string): Promise
 export async function loadSessionUser(db: D1Database, sessionId: string): Promise<SessionUser | null> {
   const row = await db
     .prepare(
-      `SELECT u.id, u.email, u.name, u.role, u.theme, u.leads_view
+      `SELECT u.id, u.email, u.name, u.role, u.theme, u.leads_view, COALESCE(u.db, 'DB') AS db
        FROM sessions s JOIN users u ON u.id = s.user_id
        WHERE s.id = ? AND s.expires_at > datetime('now')`,
     )
