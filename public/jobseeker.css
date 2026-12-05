@@ -1282,3 +1282,7 @@ a.col-head:hover .t{color:var(--ink)}
 .us-who .faint{font-size:.74rem}
 .us-link{flex:1;min-width:240px;font-family:'IBM Plex Mono',monospace;font-size:.76rem}
 @media (max-width:640px){.ob-card{padding:22px 18px}.ob-sum{grid-template-columns:1fr}}
+/* focused column: centered, as wide as the widest card (capped), not full width */
+.board-focus .col{display:grid;grid-template-columns:fit-content(1180px);justify-content:center;min-width:0}
+.board-focus .col-body{display:grid!important;grid-template-columns:minmax(0,1fr);gap:10px}
+.board-focus .card-mini{width:auto;grid-template-columns:minmax(260px,max-content) minmax(0,max-content)}
