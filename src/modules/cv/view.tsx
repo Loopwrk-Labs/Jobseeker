@@ -26,7 +26,7 @@ export function cvHtml(md: string): string {
     const body = sec.lines.filter(Boolean);
     out.push(`<section class="cv-sec"><h2 class="cv-h">${esc(sec.title)}</h2>`);
     if (/competenc|skills|ve[sš]tine/.test(t) && body.every(isBullet)) {
-      out.push(`<div class="cv-grid">${body.map((l) => `<span>${inl(l.replace(/^[-*•]\s+/, ''))}</span>`).join('')}</div>`);
+      out.push(`<div class="cv-grid${body.some((l) => plain(l).length > 32) ? ' cv-grid2' : ''}">${body.map((l) => `<span>${inl(l.replace(/^[-*•]\s+/, ''))}</span>`).join('')}</div>`);
     } else if (/experience|iskustvo|projects|projekti/.test(t)) {
       let ul: string[] = [];
       let roles = 0;
@@ -73,7 +73,7 @@ export const CV_DESIGN_CSS = `
 .cv-sum{margin:0 0 6pt}
 .cv-sec{border-top:.75pt solid #000;margin-top:12pt;padding-top:9pt}
 .cv-h{font-family:'Crimson Pro',Georgia,serif;font-weight:400;font-size:16pt;text-transform:uppercase;text-align:center;margin:0 0 14pt;line-height:1.2;letter-spacing:0;border:0;padding:0;color:#000}
-.cv-grid{display:grid;grid-template-columns:187pt 172pt 1fr}
+.cv-grid{display:grid;grid-template-columns:187pt 172pt 1fr;column-gap:0}.cv-grid span{padding-right:7pt}.cv-grid2{grid-template-columns:1fr 1fr}
 .cv-company{font-weight:700;margin-bottom:9pt}
 .cv-role{display:flex;justify-content:space-between;gap:18pt;align-items:baseline;margin:0}
 .cv-role b{font-size:12pt;line-height:16.5pt}

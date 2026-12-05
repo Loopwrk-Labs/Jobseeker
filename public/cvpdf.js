@@ -7,7 +7,7 @@
   const W = 595.276, H = 841.89;
   const L = 26.7, R = 544.1;            // content box
   const TOP = 28.2, BOTTOM = 832;       // page flow limits (top-based coordinates)
-  const LH = 15, TS = 10.99;          // body line height and size
+  let LH = 15, TS = 10.99;            // body line height and size (scaled down only if the CV would not fit 2 pages)
   const K_ROBOTO = 0.93, K_CRIMSON = 0.9; // baseline = top + K * size
 
   const SECTION_RX = /^(key competencies|competencies|core competencies|skills|key skills|ve[sš]tine|tools|tech stack|technologies|alati|experience|work experience|professional experience|iskustvo|radno iskustvo|education.*|certifications?|obrazovanje.*|languages|jezici|projects|projekti)$/i;
@@ -53,6 +53,17 @@
   // ---------------------------------------------------------------- layout
   async function buildCvPdf(md, opts) {
     opts = opts || {};
+    let out = null;
+    for (const k of [1, 0.97, 0.94, 0.91]) {
+      LH = 15 * k; TS = 10.99 * k;
+      out = await buildOnce(md, opts);
+      if (out.pages <= 2) break;
+    }
+    LH = 15; TS = 10.99;
+    return out.bytes;
+  }
+
+  async function buildOnce(md, opts) {
     const PDFLib = opts.PDFLib || root.PDFLib, fontkit = opts.fontkit || root.fontkit;
     const { PDFDocument, rgb, PDFName, PDFString } = PDFLib;
     const load = opts.loadFont || (async (n) => new Uint8Array(await (await fetch('/fonts/' + n + '.ttf')).arrayBuffer()));
@@ -159,7 +170,7 @@
     }
     rule(104.6);
     y = 120.2;
-    if (doc.headline) para([{ t: doc.headline.toUpperCase() }], { font: F.cb, size: 16, align: 'center', lh: 36.1, k: K_CRIMSON });
+    if (doc.headline) { para([{ t: doc.headline.toUpperCase() }], { font: F.cb, size: 16, align: 'center', lh: 19.5, k: K_CRIMSON }); y += 36.1 - 19.5; }
     else y = 156.3;
     const summary = doc.summary.join('\n').split(/\n\s*\n/).map((s) => s.replace(/\n/g, ' ').trim()).filter(Boolean);
     summary.forEach((p, i) => { if (i) y += 6; para(inline(p)); });
@@ -173,14 +184,18 @@
       if (/competenc|skills|ve[sš]tine/.test(t) && body.filter(Boolean).every((l) => /^[-*•]\s/.test(l))) {
         sectionHead(sec.title, first);
         const items = body.filter(Boolean).map((l) => l.replace(/^[-*•]\s+/, ''));
-        const cols = [L, L + 187.1, L + 359.5], cw = [180, 165, R - (L + 359.5) + 14];
-        for (let i = 0; i < items.length; i += 3) {
-          ensure(LH);
-          for (let c = 0; c < 3 && i + c < items.length; c++) {
-            const ln = wrap(inline(items[i + c]), F.r, TS, cw[c] + 40)[0] || [];
-            drawLine(ln, cols[c], y, TS, K_ROBOTO, false);
-          }
-          y += LH;
+        // Original 3 columns. If an item is too long for its column, the grid switches to 2 wider
+        // columns (same font) instead of wrapping or shrinking text.
+        const fit3 = items.every((it, k) => F.r.widthOfTextAtSize(plain(it), TS) <= [179, 164, 570 - (L + 359.5)][k % 3]);
+        const n = fit3 ? 3 : 2;
+        const cols = fit3 ? [L, L + 187.1, L + 359.5] : [L, L + (R - L) / 2 + 6];
+        const cw = fit3 ? [179, 164, 570 - (L + 359.5)] : [(R - L) / 2 - 6, (R - L) / 2 - 6];
+        for (let i = 0; i < items.length; i += n) {
+          const cells = cols.map((_, c) => (i + c < items.length ? wrap(inline(items[i + c]), F.r, TS, cw[c]) : []));
+          const rows = Math.max(1, ...cells.map((x) => x.length));
+          ensure(LH * rows);
+          cells.forEach((lines, c) => lines.forEach((ln, k) => drawLine(ln, cols[c], y + k * LH, TS, K_ROBOTO, false)));
+          y += LH * rows;
         }
         return;
       }
@@ -244,7 +259,7 @@
         else para(inline(l));
       }
     });
-    return await pdf.save();
+    return { bytes: await pdf.save(), pages: pdf.getPageCount() };
   }
 
   root.buildCvPdf = buildCvPdf;
