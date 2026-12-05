@@ -1286,3 +1286,12 @@ a.col-head:hover .t{color:var(--ink)}
 .board-focus .col{display:grid;grid-template-columns:fit-content(1180px);justify-content:center;min-width:0}
 .board-focus .col-body{display:grid!important;grid-template-columns:minmax(0,1fr);gap:10px}
 .board-focus .card-mini{width:auto;grid-template-columns:minmax(260px,max-content) minmax(0,max-content)}
+/* job description: readable view */
+.jd-wrap{margin-top:14px}
+.jd{margin-top:10px;max-width:880px;font-size:.92rem;line-height:1.6;color:var(--ink,inherit)}
+.jd-h{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;margin:18px 0 6px;color:var(--muted,#666);font-weight:600}
+.jd-h:first-child{margin-top:4px;text-transform:none;letter-spacing:0;font-size:1rem;color:inherit}
+.jd-p{margin:0 0 10px}
+.jd-ul{margin:0 0 12px;padding-left:20px}
+.jd-ul li{margin:3px 0}
+.jd-hit{background:color-mix(in srgb,#22c55e 22%,transparent);color:inherit;border-radius:3px;padding:0 2px}

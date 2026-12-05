@@ -8,6 +8,7 @@ import { getRates } from '../fx/service';
 import { CalcPanel, type CalcOffer } from '../calculator/view';
 import { parseRisks, parseHours, type Fact } from './facts';
 import { importFromUrl } from './import';
+import { JobDescription } from '../../views/jd';
 import { jobInterviews, extrasFor } from '../calendar/service';
 import { InterviewItem, InterviewForm } from '../calendar/routes';
 import { jobContacts, ContactChip, ContactForm } from '../contacts/routes';
@@ -18,7 +19,7 @@ import { raw } from 'hono/html';
 const fmtMoney = (n: number, cur: string) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(n)} ${cur}`;
 import { fmtWhen } from '../../lib/tz';
 import { parseDateInput, stripDashes } from '../../lib/format';
-import { atsScan, atsTone } from '../../lib/ats';
+import { atsScan, atsTone, variantsFor } from '../../lib/ats';
 import { cvFor, jobCvLinks } from '../cv/service';
 import { notFoundPage } from '../../views/notfound';
 import { RejectionPanel, getRejection } from '../rejections/routes';
@@ -833,8 +834,14 @@ jobRoutes.get('/jobs/:id', async (c) => {
                     ) : (
                       <div class="faint" style="font-size:.88rem">{cvSrc ? 'Nema teksta oglasa. Agent ga upisuje za nove oglase; za ovaj ga nalepi ispod.' : 'Nema CV teksta. Dodaj CV verziju u Materijalima.'}</div>
                     )}
+                    {job.description && (
+                      <details class="jd-wrap" open>
+                        <summary class="panel-sum">Tekst oglasa{ats?.matched.length ? <span class="faint" style="font-weight:400"> · označeno je ono što već imaš u CV-u</span> : null}</summary>
+                        <JobDescription text={job.description} terms={(ats?.matched ?? []).flatMap(variantsFor)} />
+                      </details>
+                    )}
                     <details style="margin-top:10px">
-                      <summary class="panel-sum">{job.description ? 'Tekst oglasa i ključni zahtevi' : '+ Nalepi tekst oglasa'}</summary>
+                      <summary class="panel-sum">{job.description ? 'Izmeni tekst oglasa i ključne zahteve' : '+ Nalepi tekst oglasa'}</summary>
                       <form method="post" action={`/jobs/${id}/description`} style="margin-top:12px">
                         <div class="field"><label>Tekst oglasa</label><textarea name="description" rows={10}>{job.description ?? ''}</textarea></div>
                         <div class="field"><label>Ključni zahtevi (zarezom; ako je prazno, koristi se ugrađeni rečnik)</label><input name="ats_keywords" value={job.ats_keywords ?? ''} /></div>

@@ -165,3 +165,8 @@ export function atsScan(adText: string | null, cvText: string | null, agentKeywo
 export function atsTone(score: number): 'good' | 'warn' | 'bad' {
   return score >= 75 ? 'good' : score >= 50 ? 'warn' : 'bad';
 }
+
+/** The label plus its dictionary synonyms, for highlighting a matched term in the ad text. */
+export function variantsFor(label: string): string[] {
+  return [label, ...(LABEL_INDEX.get(norm(label)) ?? [])];
+}
