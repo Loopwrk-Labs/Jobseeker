@@ -21,7 +21,7 @@ agentRoutes.get('/agent', async (c) => {
   const last = await c.env.DB.prepare('SELECT * FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 1').first<RunRow>();
   return c.html(
     <Layout title="Agent" active="agent" user={user}>
-      <Topbar crumb={<><a href="/settings">Podešavanja</a> / <b>Agent</b></>} />
+      <Topbar crumb={<><b>Agent</b></>} />
       <div class="content">
         <div class="page-head">
           <div>
@@ -61,7 +61,7 @@ agentRoutes.get('/agent/log', async (c) => {
   const runs = results ?? [];
   return c.html(
     <Layout title="Dnevnik agenta" active="agent" user={user}>
-      <Topbar crumb={<><a href="/settings">Podešavanja</a> / <b>Dnevnik agenta</b></>} />
+      <Topbar crumb={<><a href="/agent">Agent</a> / <b>Dnevnik</b></>} />
       <div class="content">
         <div class="page-head"><div><h1>Dnevnik agenta</h1><div class="sub">Svako pokretanje: šta je našao, promenio i pripremio.</div></div></div>
         <div class="panel">

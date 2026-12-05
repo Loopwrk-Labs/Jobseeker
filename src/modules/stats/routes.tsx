@@ -215,7 +215,7 @@ statsRoutes.get('/stats', async (c) => {
 
   return c.html(
     <Layout title="Statistika" active="stats" user={user}>
-      <Topbar crumb={<><a href="/settings">Podešavanja</a> / <b>Statistika</b></>} />
+      <Topbar crumb={<><a href="/profile">Ja</a> / <b>Statistika</b></>} />
       <div class="content" style="max-width:1140px">
         <div class="page-head">
           <div>

@@ -65,8 +65,8 @@ mailSyncRoutes.get('/settings/gmail', async (c) => {
   }
   const code = SCRIPT(secret);
   return c.html(
-    <Layout title="Gmail veza" active="settings" user={user}>
-      <Topbar crumb={<><a href="/settings">Podešavanja</a> / <b>Gmail veza</b></>} />
+    <Layout title="Gmail veza" active="gmail" user={user}>
+      <Topbar crumb={<><a href="/agent">Agent</a> / <b>Gmail veza</b></>} />
       <div class="content" style="max-width:860px">
         {c.req.query('ok') && <Flash>Sačuvano. Dugme „Učitaj mejlove“ na oglasu sada radi.</Flash>}
         <div class="page-head"><div><h1>Gmail veza</h1><div class="sub">Jobseeker čita samo mejlove za oglas na koji klikneš. Bez agenta i bez Claude tokena.</div></div></div>

@@ -398,7 +398,7 @@ materialsRoutes.get('/materials', async (c) => {
 
   return c.html(
     <Layout title="Materijali" active="materials" user={user}>
-      <Topbar crumb={<b>Materijali za prijave</b>} />
+      <Topbar crumb={<><a href="/profile">Ja</a> / <b>CV i materijali</b></>} />
       <div class="content" style="max-width:1100px">
         {ok && OK[ok] && <Flash kind={ok === 'big' ? 'warn' : 'ok'}>{OK[ok]}</Flash>}
         <div class="page-head">

@@ -51,8 +51,8 @@ searchRoutes.get('/search', async (c) => {
   const active: Record<string, number> = { head: 0, mid: 0, junior: 0 };
   for (const j of results ?? []) active[pillarOf(j.risks, j.level)]++;
   return c.html(
-    <Layout title="Pretraga po stubovima" active="profile" user={user}>
-      <Topbar crumb={<><a href="/settings">Podešavanja</a> / <b>Pretraga</b></>} />
+    <Layout title="Pretraga po stubovima" active="search" user={user}>
+      <Topbar crumb={<><a href="/agent">Agent</a> / <b>Pretraga</b></>} />
       <div class="content" style="max-width:1100px">
         <div class="page-head">
           <div>
@@ -87,8 +87,8 @@ searchRoutes.get('/search/:id', async (c) => {
   const d = await getSetting(c.env.DB, p.key);
   const edit = c.req.query('edit') === '1';
   return c.html(
-    <Layout title={`Pretraga · ${p.title}`} active="profile" user={user}>
-      <Topbar crumb={<><a href="/settings">Podešavanja</a> / <a href="/search">Pretraga</a> / <b>{p.title}</b></>} />
+    <Layout title={`Pretraga · ${p.title}`} active="search" user={user}>
+      <Topbar crumb={<><a href="/agent">Agent</a> / <a href="/search">Pretraga</a> / <b>{p.title}</b></>} />
       <div class="content" style="max-width:920px">
         {c.req.query('ok') && <Flash>Sačuvano. Agent koristi novu verziju od sledećeg pokretanja.</Flash>}
         <div class="page-head">

@@ -52,7 +52,7 @@ const OK_MSG: Record<string, string> = {
   cv: 'CV za ovaj oglas je sačuvan.',
   cvreq: 'Agent pravi prilagođen CV. Obično traje nekoliko minuta; osveži stranicu.',
   cvreqq: 'Zahtev je sačuvan, ali agent nije mogao odmah da se pokrene. CV će napraviti pri sledećem pokretanju.',
-  cvreqm: 'Zahtev je sačuvan. Jutarnji agent pravi CV radnim danima u 7:43; za odmah pokreni ga sa Run now (Podešavanja → Agent).',
+  cvreqm: 'Zahtev je sačuvan. Jutarnji agent pravi CV radnim danima u 7:43; za odmah pokreni ga sa Run now (Agent → Pokretanje).',
   ats: 'Tekst oglasa je sačuvan; ATS poklapanje je preračunato.',
   cvlink: 'Napravljen je novi link za CV.',
   stage: 'Faza procesa je sačuvana.',
@@ -686,7 +686,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
       <div class="content job-page">
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
         {ok === 'mail' && <Flash>{c.req.query('n') === '0' ? 'Nema novih mejlova za ovaj oglas.' : `Učitano ${c.req.query('n')} novih mejlova u Prepisku.`}</Flash>}
-        {ok === 'mailerr' && <Flash kind="err">Gmail veza nije odgovorila. Proveri podešavanje u Podešavanja → Gmail veza.</Flash>}
+        {ok === 'mailerr' && <Flash kind="err">Gmail veza nije odgovorila. Proveri podešavanje u Agent → Gmail veza.</Flash>}
         <StatusSuggestion jobId={id} sug={c.req.query('sug')} />
 
         <div class="job-head">

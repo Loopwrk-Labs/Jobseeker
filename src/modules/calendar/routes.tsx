@@ -358,7 +358,7 @@ calendarRoutes.get('/calendar', async (c) => {
   const view: 'kalendar' | 'intervjui' = c.req.query('view') === 'intervjui' || !!newDay || !!fState || !!ok ? 'intervjui' : 'kalendar';
   return c.html(
     <Layout title="Kalendar" active="calendar" user={user}>
-      <Topbar crumb={<b>Kalendar intervjua</b>} />
+      <Topbar crumb={<><a href="/calendar">Razgovori</a> / <b>Intervjui i kalendar</b></>} />
       <div class={`content ${view === 'kalendar' ? 'content-full' : ''}`} style={view === 'kalendar' ? '' : 'max-width:1480px'}>
         {ok && <Flash>{ok === 'del' ? 'Intervju je obrisan.' : ok === 'fb' ? 'Ocena je sačuvana.' : 'Intervju je sačuvan.'}</Flash>}
         {fState === 'ok' && <Flash>Fathom je povezan. Snimci intervjua stižu ovde sami.</Flash>}

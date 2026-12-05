@@ -80,7 +80,7 @@ platformRoutes.get('/platforms', async (c) => {
 
   return c.html(
     <Layout title="Platforme" active="platforms" user={user}>
-      <Topbar crumb={<b>Platforme · gde agent traži oglase</b>} />
+      <Topbar crumb={<><a href="/agent">Agent</a> / <b>Platforme</b></>} />
       <div class="content">
         {ok === 'added' && <Flash>Platforma dodata.</Flash>}
         {ok === 'saved' && <Flash>Sačuvano.</Flash>}
@@ -288,7 +288,7 @@ platformRoutes.get('/platforms/:id', async (c) => {
   const warn = attention(p);
   return c.html(
     <Layout title={p.name} active="platforms" user={user}>
-      <Topbar crumb={<><a href="/platforms">Platforme</a> / <b>{p.name}</b></>} />
+      <Topbar crumb={<><a href="/agent">Agent</a> / <a href="/platforms">Platforme</a> / <b>{p.name}</b></>} />
       <div class="content">
         {c.req.query('ok') === 'saved' && <Flash>Sačuvano.</Flash>}
         <div class="page-head">

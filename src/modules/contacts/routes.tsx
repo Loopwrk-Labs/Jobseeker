@@ -106,7 +106,7 @@ contactRoutes.get('/contacts', async (c) => {
   const ok = c.req.query('ok');
   return c.html(
     <Layout title="Kontakti" active="contacts" user={user}>
-      <Topbar crumb={<b>Kontakti · recruiter-i i ljudi u firmama</b>} />
+      <Topbar crumb={<><a href="/calendar">Razgovori</a> / <b>Kontakti</b></>} />
       <div class="content" style="max-width:1100px">
         {ok && <Flash>{ok === 'del' ? 'Kontakt je obrisan.' : 'Kontakt je sačuvan.'}</Flash>}
         <div class="page-head">
@@ -158,7 +158,7 @@ contactRoutes.get('/contacts/:id', async (c) => {
   const li = r.linkedin && safeUrl(r.linkedin);
   return c.html(
     <Layout title={r.name} active="contacts" user={user}>
-      <Topbar crumb={<><a href="/contacts">Kontakti</a> / <b>{r.name}</b></>} />
+      <Topbar crumb={<><a href="/calendar">Razgovori</a> / <a href="/contacts">Kontakti</a> / <b>{r.name}</b></>} />
       <div class="content" style="max-width:1000px">
         {c.req.query('ok') && <Flash>Sačuvano.</Flash>}
         <div class="job-head">

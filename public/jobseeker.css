@@ -1030,3 +1030,12 @@ button.calc-card:hover{border-color:var(--hairline-strong)}
 @media (max-width:640px){.theme-tg{margin-left:6px}.theme-tg button{width:26px}}
 .calc-u40{cursor:pointer}.calc-u40 input{width:auto;margin:0}
 .calc-u40{cursor:pointer}.calc-u40 input{width:auto;margin:0}
+/* Sidebar: podstranice aktivne sekcije */
+.subnav{display:flex;flex-direction:column;margin:2px 0 8px 22px;padding-left:12px;border-left:1px solid var(--hairline)}
+.sidebar .subnav a{display:block;padding:6px 10px;font-size:.84rem;color:var(--ink-faint);border-radius:8px;background:none}
+.sidebar .subnav a:hover{color:var(--ink);background:var(--glass)}
+.sidebar .subnav a.on{color:var(--ink);font-weight:600;background:var(--glass)}
+.foot-gear{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;color:var(--ink-faint);margin-left:auto}
+.foot-gear:hover{color:var(--ink);background:var(--glass)}
+.foot-gear svg{width:16px;height:16px}
+.foot-gear[data-tip]:hover::after{bottom:calc(100% + 8px)}

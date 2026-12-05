@@ -3,12 +3,16 @@ import type { SessionUser } from '../types';
 import { BrandLogo } from './logo';
 import { initials } from './helpers';
 
+/**
+ * Navigation: five sections around Alex's day. Each section lists its own pages in the
+ * sidebar while it is active, so related pages are always one click apart.
+ */
 const NAV_ITEMS = [
-  { href: '/', key: 'dashboard', label: 'Danas', also: [] as string[] },
-  { href: '/jobs', key: 'jobs', label: 'Oglasi', also: ['excluded'] },
-  { href: '/calendar', key: 'calendar', label: 'Intervjui', also: ['contacts'] },
-  { href: '/materials', key: 'materials', label: 'Moji materijali', also: [] },
-  { href: '/settings', key: 'settings', label: 'Podešavanja', also: ['profile', 'agent', 'platforms', 'calculator', 'stats'] },
+  { href: '/', key: 'dashboard', label: 'Danas', also: [] as string[], sub: [] as [string, string][] },
+  { href: '/jobs', key: 'jobs', label: 'Oglasi', also: ['excluded'], sub: [['/jobs', 'Svi oglasi'], ['/jobs/new', 'Dodaj oglas'], ['/excluded', 'Izbačeni']] as [string, string][] },
+  { href: '/calendar', key: 'calendar', label: 'Razgovori', also: ['contacts'], sub: [['/calendar', 'Intervjui i kalendar'], ['/contacts', 'Kontakti']] as [string, string][] },
+  { href: '/profile', key: 'me', label: 'Ja', also: ['profile', 'materials', 'calculator', 'stats'], sub: [['/profile', 'Profil i postupak'], ['/materials', 'CV i materijali'], ['/calculator', 'Kalkulator plate'], ['/stats', 'Statistika']] as [string, string][] },
+  { href: '/agent', key: 'agent', label: 'Agent', also: ['search', 'platforms', 'gmail'], sub: [['/agent', 'Pokretanje'], ['/agent/log', 'Dnevnik'], ['/search', 'Pretraga po stubovima'], ['/platforms', 'Platforme'], ['/settings/gmail', 'Gmail veza']] as [string, string][] },
 ] as const;
 
 function NavIcon({ name }: { name: string }) {
@@ -29,6 +33,21 @@ function NavIcon({ name }: { name: string }) {
           <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"></path>
         </svg>
       );
+    case 'me':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <circle cx="12" cy="8" r="4"></circle>
+          <path d="M4 21c1-4.2 4.1-6.5 8-6.5s7 2.3 8 6.5"></path>
+        </svg>
+      );
+    case 'agent':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+          <rect x="4" y="8" width="16" height="12" rx="3"></rect>
+          <path d="M12 4v4M9 13v1M15 13v1M9.5 17h5"></path>
+          <circle cx="12" cy="3.5" r="1"></circle>
+        </svg>
+      );
     case 'excluded':
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -38,9 +57,9 @@ function NavIcon({ name }: { name: string }) {
       );
     case 'calendar':
       return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-          <rect x="3" y="5" width="18" height="16" rx="2"></rect>
-          <path d="M3 10h18M8 3v4M16 3v4M8 14h3"></path>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"></path>
+          <path d="M17 9h3a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v3l-4-3h-3"></path>
         </svg>
       );
     case 'contacts':
@@ -149,12 +168,22 @@ export const Layout: FC<{ title: string; active: string; user: SessionUser; chil
             <BrandLogo size="side" />
           </a>
           <nav class="nav" aria-label="Glavni meni">
-            {NAV_ITEMS.map((item) => (
-              <a href={item.href} class={active === item.key || (item.also as readonly string[]).includes(active) ? 'active' : ''}>
-                <NavIcon name={item.key} />
-                {item.label}
-              </a>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const on = active === item.key || (item.also as readonly string[]).includes(active);
+              return (
+                <>
+                  <a href={item.href} class={on ? 'active' : ''}>
+                    <NavIcon name={item.key} />
+                    {item.label}
+                  </a>
+                  {on && item.sub.length > 0 && (
+                    <div class="subnav">
+                      {item.sub.map(([href, label]) => <a href={href} data-sub={href}>{label}</a>)}
+                    </div>
+                  )}
+                </>
+              );
+            })}
           </nav>
           <button type="button" class="kbd-hint" data-kbd-help>
             Prečice · pritisni ?
@@ -165,6 +194,9 @@ export const Layout: FC<{ title: string; active: string; user: SessionUser; chil
               <div class="who">{user.name}</div>
               <div class="role">vlasnik</div>
             </div>
+            <a href="/settings" class="foot-gear" data-tip="Sve stranice" aria-label="Sve stranice">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>
+            </a>
             <form method="post" action="/logout">
               <button class="linklike" type="submit">
                 Odjava

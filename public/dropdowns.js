@@ -74,3 +74,18 @@
   mark();
   document.addEventListener('js:swapped', mark);
 })();
+
+// Sidebar: highlight the current page inside the active section (longest matching path wins).
+(function () {
+  function markSub() {
+    var path = location.pathname, best = null, len = -1;
+    document.querySelectorAll('.subnav a[data-sub]').forEach(function (a) {
+      var h = a.getAttribute('data-sub');
+      if ((path === h || path.indexOf(h + '/') === 0) && h.length > len) { best = a; len = h.length; }
+      a.classList.remove('on');
+    });
+    if (best) best.classList.add('on');
+  }
+  markSub();
+  document.addEventListener('js:swapped', markSub);
+})();

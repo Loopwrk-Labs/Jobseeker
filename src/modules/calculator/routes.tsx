@@ -34,7 +34,7 @@ calculatorRoutes.get('/calculator', async (c) => {
 
   return c.html(
     <Layout title="Kalkulator" active="calculator" user={user}>
-      <Topbar crumb={<b>Kalkulator zarade</b>} />
+      <Topbar crumb={<><a href="/profile">Ja</a> / <b>Kalkulator plate</b></>} />
       <div class="content" style="max-width:1100px">
         <div class="page-head">
           <div>

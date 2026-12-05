@@ -21,7 +21,7 @@ profileRoutes.get('/profile', async (c) => {
   const data = await Promise.all(SECTIONS.map((s) => getSetting(c.env.DB, s.key)));
   return c.html(
     <Layout title="Profil i kriterijumi" active="profile" user={user}>
-      <Topbar crumb={<b>Profil i kriterijumi · agent čita odavde</b>} />
+      <Topbar crumb={<><a href="/profile">Ja</a> / <b>Profil i postupak</b></>} />
       <div class="content" style="max-width:1000px">
         {ok && <Flash>Sačuvano. Agent koristi novu verziju od sledećeg pokretanja.</Flash>}
         <div class="page-head">
