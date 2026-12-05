@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
 import { Flash, fmtDateTime } from '../../views/helpers';
-import { TENANT_DBS, dbFor } from '../../lib/tenant';
+import { TENANT_DBS, dbFor, isTenantKey } from '../../lib/tenant';
 import { migrate } from '../../lib/migrate';
 import { hashPassword, randomToken } from '../../lib/password';
 import { createSession, setSessionCookie } from '../auth/session';
@@ -59,6 +59,7 @@ userRoutes.get('/users', async (c) => {
       <div class="content" style="max-width:980px">
         {ok === 'inv' && <Flash>Pozivnica je napravljena. Kopiraj link i pošalji ga prijatelju.</Flash>}
         {ok === 'rev' && <Flash>Pozivnica je povučena.</Flash>}
+        {ok === 'del' && <Flash>Nalog je obrisan, sa svim podacima. Mesto je ponovo slobodno.</Flash>}
         {ok === 'full' && <Flash kind="err">Nema slobodnih mesta. Svaki tester ima svoju bazu, a na besplatnom Cloudflare planu ima mesta za 4.</Flash>}
         <div class="page-head">
           <div>
@@ -90,7 +91,7 @@ userRoutes.get('/users', async (c) => {
 
         <div class="panel flush table-wrap">
           <table class="compact">
-            <thead><tr><th>Ime</th><th>Email</th><th>Uloga</th><th>Baza</th><th>Poslednja poseta</th></tr></thead>
+            <thead><tr><th>Ime</th><th>Email</th><th>Uloga</th><th>Baza</th><th>Poslednja poseta</th><th></th></tr></thead>
             <tbody>
               {(users ?? []).map((u) => (
                 <tr>
@@ -99,6 +100,13 @@ userRoutes.get('/users', async (c) => {
                   <td>{u.db === 'DB' ? 'vlasnik' : 'tester'}</td>
                   <td class="mono" style="font-size:.74rem">{u.db === 'DB' ? 'glavna' : `mesto ${u.db.replace('DB_U', '')}`}</td>
                   <td class="mono" style="font-size:.74rem">{u.last_seen_at ? fmtDateTime(u.last_seen_at) : '—'}</td>
+                  <td style="text-align:right">
+                    {u.db !== 'DB' && (
+                      <form method="post" action={`/users/${u.id}/delete`} data-full>
+                        <button type="submit" class="btn btn-sm ex-purge" data-confirm="Obriši nalog i sve podatke?" title="Briše nalog, sesije i celu bazu ovog testera. Ne može da se vrati.">Obriši</button>
+                      </form>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -124,6 +132,29 @@ userRoutes.post('/users/invite', async (c) => {
   await prepareTenant(c.env, slot);
   await db.prepare('INSERT INTO invites (token, db, name) VALUES (?, ?, ?)').bind(randomToken(24), slot, name).run();
   return c.redirect('/users?ok=inv');
+});
+
+/** Empties a tester's database completely, so the slot can be handed out fresh. */
+async function wipeTenant(env: Env, key: string): Promise<void> {
+  const db = dbFor(env, key);
+  if (!db || key === 'DB' || !isTenantKey(key)) return;
+  const { results } = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").all<{ name: string }>();
+  const names = (results ?? []).map((r) => r.name);
+  if (names.length) await db.batch([db.prepare('PRAGMA defer_foreign_keys = on'), ...names.map((n) => db.prepare(`DROP TABLE IF EXISTS "${n.replace(/"/g, '')}"`))]);
+}
+
+userRoutes.post('/users/:id/delete', async (c) => {
+  if (!isOwner(c.get('user'))) return c.redirect('/');
+  const db = main(c.env);
+  const u = await db.prepare('SELECT id, db FROM users WHERE id = ?').bind(Number(c.req.param('id'))).first<{ id: number; db: string | null }>();
+  if (!u || !u.db || u.db === 'DB' || !isTenantKey(u.db)) return c.redirect('/users');
+  await wipeTenant(c.env, u.db);
+  await db.batch([
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
+    db.prepare('DELETE FROM invites WHERE used_by = ? OR (db = ? AND used_at IS NULL)').bind(u.id, u.db),
+    db.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
+  ]);
+  return c.redirect('/users?ok=del');
 });
 
 userRoutes.post('/users/invite/:token/revoke', async (c) => {
