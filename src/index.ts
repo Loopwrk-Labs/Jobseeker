@@ -1,3 +1,4 @@
+import { maybeRunHealth } from './modules/health/service';
 import { Hono } from 'hono';
 import type { Env, SessionUser } from './types';
 import { loadUser } from './modules/auth/middleware';
@@ -93,5 +94,6 @@ export default {
   // morning digest) and the daily NBS rate refresh.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(runNotifications(env.DB));
+    ctx.waitUntil(maybeRunHealth(env.DB).catch(() => null));
   },
 } satisfies ExportedHandler<Env>;

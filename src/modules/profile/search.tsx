@@ -17,10 +17,10 @@ type Vars = { user: SessionUser | null };
 export const searchRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 const PILLARS = [
+  { id: 'common', key: 'criteria', title: 'Zajedničko za sve', color: 'var(--ink-faint)', blurb: 'Važi za sva tri stuba: tvrdi filteri, opšta ocena, firme, izvori, protokol protiv blokade i rezime.', seed: commonMd },
   { id: 'head', key: 'criteria_head', title: 'Head/Senior', color: '#4f8cff', blurb: 'Head i Director uloge, AI transformacija, fractional i interim.', seed: headMd },
   { id: 'mid', key: 'criteria_mid', title: 'Mid', color: 'var(--go)', blurb: 'PM, delivery, implementation, Quickbase/low-code, Upwork.', seed: midMd },
   { id: 'junior', key: 'criteria_junior', title: 'Junior ops/admin', color: '#f5a524', blurb: 'Operations i admin uloge, CRM, data, paralelni prihod.', seed: juniorMd },
-  { id: 'common', key: 'criteria', title: 'Zajedničko za sve', color: 'var(--ink-faint)', blurb: 'Tvrdi filteri, opšta ocena, firme, izvori i rezime.', seed: commonMd },
 ] as const;
 type Pillar = (typeof PILLARS)[number];
 

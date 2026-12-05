@@ -57,15 +57,31 @@ agentRoutes.get('/agent', async (c) => {
 
 agentRoutes.get('/agent/log', async (c) => {
   const user = c.get('user') as SessionUser;
-  const { results } = await c.env.DB.prepare('SELECT * FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 60').all<RunRow>();
+  // Filter po datumu: ?r=1|7|30 (poslednjih N dana) ili ?od=YYYY-MM-DD&do=YYYY-MM-DD
+  const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const rq = c.req.query('r');
+  const od = isDay(c.req.query('od')) ? c.req.query('od')! : rq && ['1', '7', '30'].includes(rq) ? new Date(Date.now() - (Number(rq) - 1) * 86400e3).toISOString().slice(0, 10) : null;
+  const doo = isDay(c.req.query('do')) ? c.req.query('do')! : null;
+  const where: string[] = [];
+  const args: string[] = [];
+  if (od) { where.push('substr(started_at,1,10) >= ?'); args.push(od); }
+  if (doo) { where.push('substr(started_at,1,10) <= ?'); args.push(doo); }
+  const { results } = await c.env.DB.prepare(`SELECT * FROM agent_runs ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY started_at DESC, id DESC LIMIT ${where.length ? 500 : 60}`).bind(...args).all<RunRow>();
   const runs = results ?? [];
+  const quick = (label: string, v: string | null) => <a href={v ? `/agent/log?r=${v}` : '/agent/log'} class={`lg-q${(v ?? '') === (rq ?? '') && !c.req.query('od') && !c.req.query('do') ? ' on' : ''}`}>{label}</a>;
   return c.html(
     <Layout title="Dnevnik agenta" active="agent" user={user}>
       <Topbar crumb={<><a href="/agent">Agent</a> / <b>Dnevnik</b></>} />
       <div class="content">
-        <div class="page-head"><div><h1>Dnevnik agenta</h1><div class="sub">Svako pokretanje: šta je našao, promenio i pripremio.</div></div></div>
+        <div class="page-head"><div><h1>Dnevnik agenta</h1><div class="sub">{runs.length} {runs.length === 1 ? 'pokretanje' : 'pokretanja'}{od || doo ? ' u izabranom periodu' : ''}. Šta je agent našao, promenio i pripremio.</div></div></div>
+        <form method="get" action="/agent/log" class="lg-filter" data-full>
+          <div class="lg-quick">{quick('Danas', '1')}{quick('7 dana', '7')}{quick('30 dana', '30')}{quick('Sve', null)}</div>
+          <label>od <input type="date" name="od" value={c.req.query('od') ?? ''} /></label>
+          <label>do <input type="date" name="do" value={doo ?? ''} /></label>
+          <button type="submit" class="btn btn-line btn-sm">Prikaži</button>
+        </form>
         <div class="panel">
-          {runs.length === 0 && <div class="faint" style="font-size:.88rem">Agent još nije radio.</div>}
+          {runs.length === 0 && <div class="faint" style="font-size:.88rem">{od || doo ? 'Nema pokretanja u ovom periodu.' : 'Agent još nije radio.'}</div>}
           {runs.map((r) => (
             <div class="run">
               <div class="mono" style="font-size:.78rem;color:var(--ink)">{fmtDateTime(r.started_at)}</div>

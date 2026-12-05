@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import { CalendarConnections } from '../calendar/routes';
+import { runHealth, type Health, type HealthMap } from '../health/service';
 import { Flash } from '../../views/helpers';
 import type { Env, SessionUser, Theme } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
@@ -21,7 +22,7 @@ const GROUPS: { h: string; items: [string, string, string][] }[] = [
     ],
   },
   {
-    h: 'Razgovori',
+    h: 'Kalendar',
     items: [
       ['/calendar', 'Kalendar razgovora', 'Zakazani razgovori, rokovi i podsetnici.'],
     ],
@@ -92,13 +93,29 @@ settingsRoutes.post('/me/theme', async (c) => {
 });
 
 /** Veze: sve spoljne veze na jednom mestu (Gmail, Google Calendar, Fathom). */
+const H_ICON = { ok: '✓', warn: '!', err: '✕', off: '–' } as const;
+const H_LABEL = { ok: 'povezano', warn: 'traži pažnju', err: 'veza je pukla', off: 'nije podešeno' } as const;
+function HealthBadge({ h }: { h?: Health }) {
+  if (!h) return null;
+  return (
+    <span class={`vz-h vz-${h.state}`} data-tip={h.msg}>
+      <span class="vz-i" aria-hidden="true">{H_ICON[h.state]}</span>
+      {H_LABEL[h.state]}
+    </span>
+  );
+}
+function HealthLine({ h }: { h?: Health }) {
+  if (!h || h.state === 'ok') return null;
+  return <div class={`vz-msg vz-${h.state}`}>{h.msg}</div>;
+}
+
+/** Veze: sve spoljne veze na jednom mestu (Gmail, Google Calendar, Fathom), sa statusom svake. */
 settingsRoutes.get('/veze', async (c) => {
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
-  const g = await db.prepare("SELECT value FROM app_settings WHERE key = 'gmail_bridge'").first<{ value: string }>();
-  let gmailOn = false;
-  try { gmailOn = !!(JSON.parse(g?.value ?? '{}') as { url?: string }).url; } catch { gmailOn = false; }
+  const health: HealthMap = await runHealth(db, { notify: true });
   const f = c.req.query('fathom');
+  const bad = Object.values(health).filter((h) => h.state === 'warn' || h.state === 'err').length;
   return c.html(
     <Layout title="Veze" active="gmail" user={user}>
       <Topbar crumb={<><a href="/agent">Agent</a> / <b>Veze</b></>} />
@@ -110,15 +127,17 @@ settingsRoutes.get('/veze', async (c) => {
         <div class="page-head">
           <div>
             <h1>Veze</h1>
-            <div class="sub">Sve spoljne veze na jednom mestu: Gmail, Google Calendar i Fathom.</div>
+            <div class="sub">{bad ? `${bad} ${bad === 1 ? 'veza traži' : 'veze traže'} pažnju.` : 'Sve podešene veze rade.'} Proveravam ih same svakih sat vremena i javljam notifikacijom ako nešto pukne.</div>
           </div>
+          <a href="/veze" class="btn btn-line btn-sm">Proveri ponovo</a>
         </div>
         <div class="panel">
-          <div class="panel-head"><h3>Gmail</h3><span class={`vz-st ${gmailOn ? 'on' : ''}`}>{gmailOn ? 'povezano' : 'nije podešeno'}</span></div>
+          <div class="panel-head"><h3>Gmail</h3><HealthBadge h={health.gmail} /></div>
+          <HealthLine h={health.gmail} />
           <div class="faint" style="font-size:.86rem;margin-bottom:10px">Dugme „Učitaj mejlove“ na oglasu čita prepisku sa tom firmom direktno iz tvog Gmail-a, bez agenta.</div>
-          <a href="/settings/gmail" class="btn btn-line btn-sm">{gmailOn ? 'Izmeni Gmail vezu' : 'Podesi Gmail vezu'} →</a>
+          <a href="/settings/gmail" class="btn btn-line btn-sm">{health.gmail.state === 'off' ? 'Podesi Gmail vezu' : 'Izmeni Gmail vezu'} →</a>
         </div>
-        <CalendarConnections db={db} origin={new URL(c.req.url).origin} />
+        <CalendarConnections db={db} origin={new URL(c.req.url).origin} badge={(k) => <HealthBadge h={health[k]} />} note={(k) => <HealthLine h={health[k]} />} />
       </div>
     </Layout>,
   );

@@ -71,7 +71,8 @@ platformRoutes.get('/platforms', async (c) => {
     login: 0,
   };
   // A tile with exactly one platform opens it directly.
-  const tileHref = (key: Filter, list: typeof all) => (list.length === 1 ? `/platforms/${list[0].id}` : `/platforms?f=${key}`);
+  // Pločice su jedini filter: klik bira, ponovni klik na aktivnu vraća sve.
+  const tileHref = (key: Filter, list: typeof all) => (f === key ? '/platforms?f=all' : list.length === 1 ? `/platforms/${list[0].id}` : `/platforms?f=${key}`);
   const attList = all.filter((p) => (att.get(p.id) ?? []).length > 0);
   const readable = all.filter((p) => p.in_search && agentCanRead(p) === 'yes').length;
   const loggedIn = all.filter((p) => p.login === 'yes').length;
@@ -101,14 +102,10 @@ platformRoutes.get('/platforms', async (c) => {
           <a href={tileHref('readable', all.filter((p) => p.in_search && agentCanRead(p) === 'yes'))} class={`pf-kpi${f === 'readable' ? ' on' : ''}`}><b>{readable}</b><span>agent sigurno čita</span></a>
           <a href={tileHref('login', all.filter((p) => p.login === 'yes'))} class={`pf-kpi${f === 'login' ? ' on' : ''}`}><b>{loggedIn}</b><span>ulogovan u Claude browseru</span></a>
           <a href={tileHref('attention', attList)} class={`pf-kpi${counts.attention ? ' warn' : ''}${f === 'attention' ? ' on' : ''}`}><b>{counts.attention}</b><span>traži pažnju</span></a>
-          <a href="/platforms?f=all" class="pf-kpi"><b class="mono">{lastCheck ? fmtDateTime(lastCheck) : '—'}</b><span>poslednja provera agenta</span></a>
+          <a href={tileHref('off', all.filter((p) => !p.in_search))} class={`pf-kpi${f === 'off' ? ' on' : ''}`}><b>{counts.off}</b><span>van pretrage</span></a>
+          <a href="/platforms?f=all" class={`pf-kpi${f === 'all' ? ' on' : ''}`}><b>{counts.all}</b><span>sve platforme</span></a>
         </div>
-
-        <nav class="tabs" aria-label="Filter">
-          {FILTERS.map(([k, label]) => (
-            <a href={`/platforms?f=${k}`} class={f === k ? 'active' : ''}>{label} <span class="faint">{counts[k]}</span></a>
-          ))}
-        </nav>
+        <div class="faint pf-last">Poslednja provera agenta: {lastCheck ? fmtDateTime(lastCheck) : '—'}{f !== 'all' && <> · <a href="/platforms?f=all">prikaži sve</a></>}</div>
 
         {KINDS.map((kind) => {
           const rows = shown.filter((p) => p.kind === kind);

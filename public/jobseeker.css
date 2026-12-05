@@ -1174,3 +1174,54 @@ a.col-head:hover .t{color:var(--ink)}
 .vz-st{font-size:.72rem;padding:2px 9px;border-radius:20px;border:1px solid var(--hairline-strong);color:var(--ink-faint)}
 .vz-st.on{color:#54b948;border-color:color-mix(in srgb,#54b948 45%,transparent)}
 .calx-day{position:relative}
+/* Izbačeni: šire, ali ne preko celog ekrana */
+.content.ex-page{max-width:1480px}
+.ex-page td.wrap{min-width:220px;max-width:420px;white-space:normal}
+.ex-page td.job-title{white-space:normal;min-width:120px}
+/* Kanban: otvorena kolona kao lista, kartice jedna ispod druge */
+.board-focus .col-body{display:flex!important;flex-direction:column;gap:10px}
+.board-focus .card-mini{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,1.6fr);column-gap:28px;row-gap:4px;align-items:start;padding:14px 18px}
+.board-focus .card-mini>*{grid-column:1}
+.board-focus .card-mini>.ci{grid-column:2;grid-row:1 / span 8;align-self:center;margin-top:0}
+@media (max-width:900px){.board-focus .card-mini{grid-template-columns:1fr}.board-focus .card-mini>.ci{grid-column:1;grid-row:auto}}
+.board-focus .col-body{align-items:stretch!important}
+.board-focus .card-mini{width:100%;box-sizing:border-box;grid-template-columns:340px minmax(0,1fr)}
+.board-focus .card-mini>.ci{justify-content:flex-start}
+/* Kalendar: filteri kao padajući meniji */
+.calx-tools{display:flex;gap:4px;margin-left:auto;margin-right:8px}
+.calx-tools .dd-opt{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;padding:8px;border-radius:6px;font-size:.84rem;color:var(--ink-dim);cursor:pointer}
+.calx-tools .dd-opt:hover{background:var(--glass);color:var(--ink)}
+.calx-tools .dd-opt em{font-style:normal;font-family:'IBM Plex Mono',monospace;font-size:.7rem;color:var(--ink-faint);margin-left:auto}
+.calx-tools .dd-opt .jl-chk{margin-left:8px;visibility:hidden}
+.calx-tools .dd-opt[aria-pressed=true] .jl-chk{visibility:visible}
+.calx-tools .dd-opt[aria-pressed=false]{opacity:.55}
+.calx-tools .dd-opt .d{width:8px;height:8px;border-radius:50%;background:var(--pc)}
+.calx-tools #calReset{justify-content:center;border-top:1px solid var(--hairline);border-radius:0;margin-top:4px;padding-top:10px}
+.calx-head{display:flex;align-items:center}
+.calx-tools #calReset{text-decoration:none!important;opacity:1!important;color:var(--ink-faint)}.calx-tools #calReset:hover{color:var(--ink)}
+/* Pretraga: zajedničko preko cele širine, iznad stubova */
+.pl-grid .pl-card.common{grid-column:1 / -1}
+/* Dnevnik: filter po datumu */
+.lg-filter{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0}
+.lg-quick{display:inline-flex;border:1px solid var(--hairline);border-radius:10px;padding:2px}
+.lg-q{padding:5px 11px;border-radius:8px;font-size:.8rem;color:var(--ink-faint)}
+.lg-q:hover{color:var(--ink)}
+.lg-q.on{background:var(--glass-strong);color:var(--ink)}
+.lg-filter label{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;color:var(--ink-faint)}
+.lg-filter input[type=date]{width:auto;padding:5px 8px}
+.pf-kpis{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+.pf-kpi.on{outline:2px solid var(--ink);outline-offset:-2px;background:var(--surface-2)}
+.pf-last{font-size:.78rem;margin-top:-6px}
+.pf-last a{text-decoration:underline}
+@media (max-width:900px){.pf-kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+/* Veze: status veze */
+.vz-h{display:inline-flex;align-items:center;gap:7px;font-size:.76rem;padding:3px 10px 3px 4px;border-radius:20px;border:1px solid var(--hairline-strong);color:var(--ink-faint)}
+.vz-i{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;font:700 .7rem/1 'IBM Plex Sans',sans-serif;background:var(--glass-strong);color:var(--ink-faint)}
+.vz-h.vz-ok{color:#54b948;border-color:color-mix(in srgb,#54b948 45%,transparent)}.vz-h.vz-ok .vz-i{background:#54b948;color:#0c2309}
+.vz-h.vz-warn{color:#f5a524;border-color:color-mix(in srgb,#f5a524 45%,transparent)}.vz-h.vz-warn .vz-i{background:#f5a524;color:#2a1a00}
+.vz-h.vz-err{color:#ff2800;border-color:color-mix(in srgb,#ff2800 45%,transparent)}.vz-h.vz-err .vz-i{background:#ff2800;color:#fff}
+.vz-msg{font-size:.86rem;padding:10px 12px;border-radius:10px;margin-bottom:10px}
+.vz-msg.vz-warn{background:color-mix(in srgb,#f5a524 12%,transparent);color:var(--ink)}
+.vz-msg.vz-err{background:color-mix(in srgb,#ff2800 12%,transparent);color:var(--ink)}
+.vz-msg.vz-off{background:var(--glass);color:var(--ink-dim)}
+.vz-notes{display:flex;flex-direction:column}

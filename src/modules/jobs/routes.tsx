@@ -555,10 +555,10 @@ function NewJobPage({ user, job, raw = '', applied = true, info, err }: { user: 
         </form>
         {info && <Flash>{info}</Flash>}
         {err && <Flash kind="err">{err}</Flash>}
-        <details class="panel" open={!!(job || err)}>
-          <summary class="panel-sum">{job ? 'Proveri i dopuni pa sačuvaj' : 'Ili unesi ručno'}</summary>
-          <div style="margin-top:12px"><JobForm action="/jobs/new" job={job} isNew /></div>
-        </details>
+        <div class="panel">
+          <div class="panel-head"><h3>{job ? 'Proveri i dopuni pa sačuvaj' : 'Ili unesi ručno'}</h3></div>
+          <JobForm action="/jobs/new" job={job} isNew />
+        </div>
       </div>
     </Layout>
   );

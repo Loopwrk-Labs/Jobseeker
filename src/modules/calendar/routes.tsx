@@ -242,30 +242,33 @@ function MonthGrid({ ym, events, today, selected }: { ym: string; events: CalEve
     <div class="panel calx" id="cal">
       <div class="calx-head">
         <div class="calx-month">{MONTHS[m - 1]} <span>{y}</span></div>
+        <div class="calx-tools" id="calFilters">
+          <details class="dd jl-dd">
+            <summary>Prikaži<span class="jl-car">▾</span></summary>
+            <div class="dd-menu">
+              {KO.map((k) => (
+                <button type="button" class="fchip dd-opt" data-f="kind" data-v={k} aria-pressed={KIND_DEFAULT_ON.includes(k) ? 'true' : 'false'}>
+                  <span class="ic">{k === 'iv' ? '◷' : KIND_ICON[k]}</span>{KIND_LABEL[k]}<em data-count-kind={k}>{inMonth.filter((e) => e.kind === k).length}</em><span class="jl-chk">✓</span>
+                </button>
+              ))}
+            </div>
+          </details>
+          <details class="dd jl-dd">
+            <summary>Status<span class="jl-car">▾</span></summary>
+            <div class="dd-menu">
+              {STATUSES.map((st) => (
+                <button type="button" class="fchip dd-opt st" data-f="status" data-v={st} aria-pressed="true">
+                  <span class="d" style={`--pc:${STATUS_COLOR[st]}`}></span>{STATUS_LABEL[st]}<em data-count-status={st}>{inMonth.filter((e) => e.status === st).length}</em><span class="jl-chk">✓</span>
+                </button>
+              ))}
+              <button type="button" class="fchip dd-opt faint" id="calReset">Vrati podrazumevano</button>
+            </div>
+          </details>
+        </div>
         <div class="calx-nav">
           <a href={`/calendar?m=${prev}`} aria-label="Prethodni mesec">‹</a>
           <a href="/calendar" class="t">Danas</a>
           <a href={`/calendar?m=${next}`} aria-label="Sledeći mesec">›</a>
-        </div>
-      </div>
-
-      <div class="calx-filters" id="calFilters">
-        <div class="fgroup">
-          <span class="fl">Prikaži</span>
-          {KO.map((k) => (
-            <button type="button" class="fchip" data-f="kind" data-v={k} aria-pressed={KIND_DEFAULT_ON.includes(k) ? 'true' : 'false'}>
-              <span class="ic">{k === 'iv' ? '◷' : KIND_ICON[k]}</span>{KIND_LABEL[k]}<em data-count-kind={k}>{inMonth.filter((e) => e.kind === k).length}</em>
-            </button>
-          ))}
-        </div>
-        <div class="fgroup">
-          <span class="fl">Status</span>
-          {STATUSES.map((st) => (
-            <button type="button" class="fchip st" data-f="status" data-v={st} aria-pressed="true" style={`--k:${STATUS_COLOR[st]}`}>
-              <i></i>{STATUS_LABEL[st]}<em data-count-status={st}>{inMonth.filter((e) => e.status === st).length}</em>
-            </button>
-          ))}
-          <button type="button" class="fchip reset" id="calReset" title="Vrati podrazumevane filtere">Resetuj</button>
         </div>
       </div>
 
@@ -356,12 +359,12 @@ calendarRoutes.get('/calendar', async (c) => {
   const selected = /^\d{4}-\d{2}-\d{2}$/.test(qd) ? qd : ym === today.slice(0, 7) ? today : `${ym}-01`;
   return c.html(
     <Layout title="Kalendar" active="calendar" user={user}>
-      <Topbar crumb={<b>Razgovori</b>} />
+      <Topbar crumb={<b>Kalendar</b>} />
       <div class="content content-wide">
         {ok && <Flash>{ok === 'del' ? 'Intervju je obrisan.' : ok === 'fb' ? 'Ocena je sačuvana.' : 'Intervju je sačuvan.'}</Flash>}
         <div class="page-head">
           <div>
-            <h1>Razgovori</h1>
+            <h1>Kalendar</h1>
             <div class="sub">{up.length} {up.length === 1 ? 'predstojeći intervju' : 'predstojećih intervjua'}. Podsetnik stiže 1 dan i 1 sat pre početka. Detalji svakog razgovora su na njegovom oglasu.</div>
           </div>
           <button type="button" class="btn btn-go btn-sm" data-new-iv={selected >= today ? selected : today}>+ Zakaži intervju</button>
@@ -380,7 +383,7 @@ calendarRoutes.get('/calendar', async (c) => {
 });
 
 /** Google Calendar feed and Fathom recordings, shown on the Veze page (Agent → Veze). */
-export async function CalendarConnections({ db, origin }: { db: D1Database; origin: string }) {
+export async function CalendarConnections({ db, origin, badge, note }: { db: D1Database; origin: string; badge?: (k: 'calendar' | 'fathom') => any; note?: (k: 'calendar' | 'fathom') => any }) {
   const [up, past, token] = await Promise.all([upcomingInterviews(db), pastInterviews(db, 30), icsToken(db)]);
   const feed = `${origin}/calendar.ics?t=${token}`;
   const fathom = await getConfig(db);
@@ -389,7 +392,8 @@ export async function CalendarConnections({ db, origin }: { db: D1Database; orig
   return (
     <>
         <div class="panel">
-          <div class="panel-head"><h3>Google Calendar</h3></div>
+          <div class="panel-head"><h3>Google Calendar</h3>{badge?.('calendar')}</div>
+          {note?.('calendar')}
           <ol class="steps-ol">
             <li>Kopiraj link ispod.</li>
             <li>U Google Calendar na računaru: <b>Other calendars → + → From URL</b>, nalepi link i klikni <b>Add calendar</b>.</li>
@@ -403,7 +407,8 @@ export async function CalendarConnections({ db, origin }: { db: D1Database; orig
         </div>
 
         <div class="panel" id="fathom">
-          <div class="panel-head"><h3>Fathom snimci</h3>{fathom && <span class="faint mono" style="font-size:.68rem">povezano {fmtDateTime(fathom.connectedAt)}</span>}</div>
+          <div class="panel-head"><h3>Fathom snimci</h3>{badge?.('fathom')}</div>
+          {note?.('fathom')}
           {fathom ? (
             <>
               <div class="faint" style="font-size:.86rem;margin-bottom:10px">Kad Fathom završi snimak, Jobseeker ga sam poveže sa intervjuom po vremenu (±90 min) ili po firmi učesnika. Snimci koji nisu intervjui čuvaju se samo kao naslov i vreme, bez transkripta.</div>
@@ -485,6 +490,12 @@ calendarRoutes.get('/calendar.ics', async (c) => {
   const token = await icsToken(c.env.DB);
   if (!t || t.length !== token.length || t !== token) return c.text('Not found', 404);
   const rows = await allInterviews(c.env.DB);
+  // Pamti kad je kalendar povučen (Google Calendar importer), za status na stranici Veze.
+  if (/google|calendar|ical|dav/i.test(c.req.header('user-agent') ?? '')) {
+    c.executionCtx.waitUntil(
+      c.env.DB.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('ics_last_fetch', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(new Date().toISOString()).run(),
+    );
+  }
   return new Response(buildIcs(rows, new URL(c.req.url).origin), {
     headers: { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'private, max-age=300', 'content-disposition': 'inline; filename="jobseeker.ics"' },
   });

@@ -14,7 +14,7 @@ excludedRoutes.get('/excluded', async (c) => {
   return c.html(
     <Layout title="Izbačeni" active="excluded" user={user}>
       <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b>Izbačeni</b></>} />
-      <div class="content">
+      <div class="content ex-page">
         {ok === 'added' && <Flash>Dodato na listu.</Flash>}
         {ok === 'removed' && <Flash>Uklonjeno sa liste. Agent može ponovo da nađe ovaj oglas.</Flash>}
         {ok === 'restored' && <Flash>Oglas je vraćen u „Za pregled“.</Flash>}
