@@ -8,15 +8,17 @@ export const excludedRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 excludedRoutes.get('/excluded', async (c) => {
   const user = c.get('user') as SessionUser;
-  const { results } = await c.env.DB.prepare('SELECT * FROM excluded ORDER BY created_at DESC, id DESC').all<ExcludedRow>();
+  const { results } = await c.env.DB.prepare('SELECT * FROM excluded WHERE COALESCE(hidden, 0) = 0 ORDER BY created_at DESC, id DESC').all<ExcludedRow>();
   const rows = results ?? [];
   const ok = c.req.query('ok');
   return c.html(
     <Layout title="Izbačeni" active="excluded" user={user}>
-      <Topbar crumb={<b>Izbačeni oglasi · agent ih ne vraća</b>} />
+      <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b>Izbačeni</b></>} />
       <div class="content">
         {ok === 'added' && <Flash>Dodato na listu.</Flash>}
         {ok === 'removed' && <Flash>Uklonjeno sa liste. Agent može ponovo da nađe ovaj oglas.</Flash>}
+        {ok === 'restored' && <Flash>Oglas je vraćen u „Za pregled“.</Flash>}
+        {ok === 'purged' && <Flash>Obrisano sa liste. Agent ga i dalje preskače.</Flash>}
         <div class="page-head">
           <div>
             <h1>Izbačeni</h1>
@@ -33,20 +35,26 @@ excludedRoutes.get('/excluded', async (c) => {
         </form>
         <div class="panel flush table-wrap">
           <table class="compact">
-            <thead><tr><th>Firma</th><th>Pozicija</th><th>Razlog</th><th>Link</th><th>Dodato</th><th></th></tr></thead>
+            <thead><tr><th>Firma</th><th>Pozicija</th><th>Razlog</th><th>Link</th><th>Nađen</th><th>Izbačen</th><th></th></tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colspan={6} class="faint">Lista je prazna.</td></tr>}
+              {rows.length === 0 && <tr><td colspan={7} class="faint">Lista je prazna.</td></tr>}
               {rows.map((r) => (
                 <tr>
                   <td class="job-title">{r.company}</td>
                   <td>{r.title ?? <span class="faint">cela firma</span>}</td>
                   <td class="wrap">{r.reason ?? '—'}</td>
                   <td>{safeUrl(r.url) ? <a class="host" href={safeUrl(r.url)!} target="_blank" rel="noopener noreferrer">{hostOf(r.url)} ↗</a> : '—'}</td>
+                  <td class="mono" style="font-size:.74rem">{r.found_at ? fmtDate(r.found_at) : <span class="faint">—</span>}</td>
                   <td class="mono" style="font-size:.74rem">{fmtDate(r.created_at)}</td>
                   <td>
-                    <form method="post" action={`/excluded/${r.id}/delete`}>
-                      <button class="btn btn-line btn-sm" type="submit">Vrati</button>
-                    </form>
+                    <div class="ex-acts">
+                      <form method="post" action={`/excluded/${r.id}/restore`}>
+                        <button class="btn btn-sm ex-restore" type="submit" data-tip={r.job_json ? 'Vraća oglas u „Za pregled“ i skida ga sa ove liste.' : 'Skida sa liste. Oglas je izbačen pre nego što smo čuvali kopiju, pa se ne vraća, ali agent može ponovo da ga nađe.'}>Vrati</button>
+                      </form>
+                      <form method="post" action={`/excluded/${r.id}/purge`}>
+                        <button class="btn btn-sm ex-purge" type="submit" data-confirm="Sigurno? Klikni ponovo" data-tip="Briše sa liste zauvek. Agent ga i dalje preskače i neće ga vratiti.">Obriši trajno</button>
+                      </form>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -67,6 +75,38 @@ excludedRoutes.post('/excluded', async (c) => {
     await c.env.DB.prepare('INSERT INTO excluded (company, title, reason) VALUES (?, ?, ?)').bind(company, t, r).run();
   }
   return c.redirect('/excluded?ok=added');
+});
+
+// Vrati: ako imamo kopiju oglasa, vrati ga u 'review'; u svakom slučaju skini sa liste.
+excludedRoutes.post('/excluded/:id/restore', async (c) => {
+  const db = c.env.DB;
+  const id = Number(c.req.param('id'));
+  const row = await db.prepare('SELECT * FROM excluded WHERE id = ?').bind(id).first<ExcludedRow>();
+  if (!row) return c.redirect('/excluded');
+  let restored = false;
+  if (row.job_json) {
+    try {
+      const job = JSON.parse(row.job_json) as Record<string, unknown>;
+      const { results } = await db.prepare("SELECT name FROM pragma_table_info('jobs')").all<{ name: string }>();
+      const cols = (results ?? []).map((r) => r.name).filter((n) => n in job && n !== 'id');
+      const taken = await db.prepare('SELECT 1 FROM jobs WHERE id = ?').bind(job.id as number).first();
+      const useId = !taken && typeof job.id === 'number';
+      const names = [...(useId ? ['id'] : []), ...cols];
+      const vals = [...(useId ? [job.id] : []), ...cols.map((n) => (n === 'status' ? 'review' : n === 'updated_at' ? new Date().toISOString().replace('T', ' ').slice(0, 19) : job[n] ?? null))];
+      await db.prepare(`INSERT INTO jobs (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`).bind(...(vals as (string | number | null)[])).run();
+      restored = true;
+    } catch {
+      restored = false;
+    }
+  }
+  await db.prepare('DELETE FROM excluded WHERE id = ?').bind(id).run();
+  return c.redirect(`/excluded?ok=${restored ? 'restored' : 'removed'}`);
+});
+
+// Obriši trajno: nestaje sa liste, ali red ostaje skriven da ga agent i dalje preskače.
+excludedRoutes.post('/excluded/:id/purge', async (c) => {
+  await c.env.DB.prepare('UPDATE excluded SET hidden = 1, job_json = NULL WHERE id = ?').bind(Number(c.req.param('id'))).run();
+  return c.redirect('/excluded?ok=purged');
 });
 
 excludedRoutes.post('/excluded/:id/delete', async (c) => {

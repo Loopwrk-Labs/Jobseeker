@@ -221,22 +221,57 @@ function dueTag(j: JobRow) {
 }
 
 // Small at-a-glance icons on Kanban cards.
-function CardIcons({ job, mail, pkg }: { job: JobRow; mail?: { n: number; waiting: boolean }; pkg: boolean }) {
+interface CardExtra {
+  mail?: { n: number; waiting: boolean };
+  pkg: boolean;
+  est?: { target: number | null; min: number | null; max: number | null; cur: string; conf: string | null };
+  ivN?: number;
+  platform?: string;
+}
+
+/** Pull one labelled line out of risks, e.g. riskLine(j, 'Prijava') → "lako, kratka forma". */
+function riskLine(job: JobRow, label: string): string | null {
+  const m = (job.risks ?? '').match(new RegExp(`(?:^|\\n)\\s*[-•]?\\s*${label}:\\s*([^\\n]+)`, 'i'));
+  return m ? m[1].trim() : null;
+}
+
+function CardIcons({ job, x, full = false }: { job: JobRow; x: CardExtra; full?: boolean }) {
   const days = Math.max(0, Math.floor((Date.now() - new Date((job.updated_at ?? job.found_at ?? '').replace(' ', 'T') + (String(job.updated_at ?? '').includes('Z') ? '' : 'Z')).getTime()) / 86400e3));
   const host = job.url ? hostOf(job.url)?.replace(/^(www|jobs|careers|apply|boards)\./, '').split('.')[0] : null;
   const remote = /remote|daljin/i.test(`${job.location ?? ''} ${job.contract_type ?? ''}`);
   const items: [string, string, string][] = [];
   if (job.cv_tailored) items.push(['cv', 'CV', 'Prilagođen CV je spreman']);
   else if (job.cv_requested_at) items.push(['wait', 'CV…', 'Agent pravi prilagođen CV']);
-  if (pkg) items.push(['pkg', 'Paket', 'Cover letter i odgovori su spremni']);
+  if (x.pkg) items.push(['pkg', 'Paket', 'Cover letter i odgovori su spremni']);
   if (job.ats_keywords) items.push(['ats', 'ATS', 'Ima ključne reči iz oglasa za ATS']);
-  if (mail) items.push([mail.waiting ? 'mailin' : 'mail', `✉ ${mail.n}`, mail.waiting ? 'Poslednji mejl je od njih: možda čeka tvoj odgovor' : `${mail.n} mejlova u prepisci`]);
+  if (x.mail) items.push([x.mail.waiting ? 'mailin' : 'mail', `✉ ${x.mail.n}`, x.mail.waiting ? 'Poslednji mejl je od njih: možda čeka tvoj odgovor' : `${x.mail.n} mejlova u prepisci`]);
+  if (x.est?.target != null && job.salary_min == null && job.salary_max == null) {
+    const cur = x.est.cur;
+    items.push(['est', `≈ ${fmtMoney(x.est.target, cur)}`, `Procena tržišta: ${x.est.min != null ? `${fmtMoney(x.est.min, cur)}–${fmtMoney(x.est.max ?? x.est.min, cur)}` : ''}. Tvoja meta ${fmtMoney(x.est.target, cur)}${x.est.conf ? ` · pouzdanost: ${x.est.conf === 'high' ? 'visoka' : x.est.conf === 'low' ? 'niska' : 'srednja'}` : ''}.`]);
+  }
+  const prijava = riskLine(job, 'Prijava');
+  if (prijava) items.push(['ap', `Prijava: ${prijava.split(/[\s,;(]/)[0]}`, `Prijava: ${prijava}`]);
   if (remote) items.push(['rem', 'Remote', job.location ?? 'Remote']);
   if (job.contract_type) items.push(['ctr', job.contract_type.split(/[,(]/)[0].trim().slice(0, 14), job.contract_type]);
+  const rv = riskLine(job, 'Radno vreme');
+  if (rv) items.push(['hrs', rv.split(';')[0].slice(0, 14), `Radno vreme: ${rv}`]);
+  if (x.ivN) items.push(['ivn', `${x.ivN} ${x.ivN === 1 ? 'razgovor' : 'razgovora'}`, `${x.ivN} zakazan${x.ivN === 1 ? '' : 'ih'} ili održan${x.ivN === 1 ? '' : 'ih'} razgovora`]);
+  const steps = (job.process ?? '').split('\n').filter((l) => l.trim()).length;
+  if (steps >= 2) items.push(['proc', `${steps} koraka`, `Proces firme: ${(job.process ?? '').split('\n').filter((l) => l.trim()).join(' → ')}`]);
+  for (const [k, lab] of [['iso', 'Isključivost'], ['mon', 'Monitoring'], ['met', 'Sastanci']] as const) {
+    const v = riskLine(job, lab);
+    if (v && !/nije pomenut/i.test(v)) items.push([k, `${lab}: ${v.split(/[\s,;(]/)[0]}`, `${lab}: ${v}`]);
+  }
+  if (x.platform) items.push(['plat', x.platform.slice(0, 16), `Agent je našao oglas na: ${x.platform}`]);
+  if (job.found_at) items.push(['fnd', `nađen ${fmtDate(job.found_at)}`, `Agent je našao oglas ${fmtDate(job.found_at)}`]);
+  const LIMIT = 6;
+  const shown = full ? items : items.slice(0, LIMIT);
+  const hidden = full ? [] : items.slice(LIMIT);
   return (
-    <div class="ci">
-      {items.map(([k, t, title]) => <span class={`ci-i ${k}`} data-tip={title}>{t}</span>)}
-      <span class="ci-meta" data-tip={`Poslednja promena pre ${days} dana`}>{host && <>{host} · </>}{days}d</span>
+    <div class={`ci${full ? ' ci-full' : ''}`}>
+      {shown.map(([k, t, title]) => <span class={`ci-i ${k}`} data-tip={title}>{t}</span>)}
+      {hidden.length > 0 && <span class="ci-i more" data-tip={hidden.map(([, , t]) => t).join(' · ')}>+{hidden.length}</span>}
+      <span class="ci-meta" data-tip={`Poslednja promena pre ${days} dana${host ? ` · ${host}` : ''}`}>{host && <>{host} · </>}{days}d</span>
     </div>
   );
 }
@@ -265,21 +300,32 @@ jobRoutes.get('/jobs', async (c) => {
   const nextIv = new Map<number, string>();
   const mailInfo = new Map<number, { n: number; waiting: boolean }>();
   const hasPkg = new Set<number>();
+  const estInfo = new Map<number, NonNullable<CardExtra['est']>>();
+  const ivCount = new Map<number, number>();
+  const platName = new Map<number, string>();
+  const colQ = c.req.query('col');
+  const focus = view === 'board' && isStatus(colQ) ? (colQ as JobStatus) : undefined;
   if (view === 'board') {
     const { results } = await c.env.DB.prepare("SELECT job_id, MIN(starts_at) AS at FROM interviews WHERE starts_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-1 hour') GROUP BY job_id").all<{ job_id: number; at: string }>();
     for (const r of results ?? []) nextIv.set(r.job_id, r.at);
-    const [m, pk] = await Promise.all([
+    const [m, pk, est, ivc, pl] = await Promise.all([
       c.env.DB.prepare("SELECT job_id, COUNT(*) AS n, MAX(sent_at) AS last, (SELECT direction FROM emails e2 WHERE e2.job_id = e.job_id ORDER BY sent_at DESC LIMIT 1) AS dir FROM emails e GROUP BY job_id").all<{ job_id: number; n: number; last: string; dir: string }>(),
       c.env.DB.prepare('SELECT job_id FROM packages').all<{ job_id: number }>(),
+      c.env.DB.prepare('SELECT job_id, target_amount, market_min, market_max, market_currency, confidence FROM salary_research').all<{ job_id: number; target_amount: number | null; market_min: number | null; market_max: number | null; market_currency: string | null; confidence: string | null }>().catch(() => ({ results: [] })),
+      c.env.DB.prepare('SELECT job_id, COUNT(*) AS n FROM interviews WHERE job_id IS NOT NULL GROUP BY job_id').all<{ job_id: number; n: number }>(),
+      c.env.DB.prepare('SELECT id, name FROM platforms').all<{ id: number; name: string }>(),
     ]);
     for (const r of m.results ?? []) mailInfo.set(r.job_id, { n: r.n, waiting: r.dir === 'in' });
     for (const r of pk.results ?? []) hasPkg.add(r.job_id);
+    for (const r of est.results ?? []) estInfo.set(r.job_id, { target: r.target_amount, min: r.market_min, max: r.market_max, cur: r.market_currency ?? 'EUR', conf: r.confidence });
+    for (const r of ivc.results ?? []) ivCount.set(r.job_id, r.n);
+    for (const r of pl.results ?? []) platName.set(r.id, r.name);
   }
   const ok = c.req.query('ok');
 
   const link = (over: Record<string, string | string[] | undefined>) => {
     const p = new URLSearchParams();
-    const merged: Record<string, string | string[] | undefined> = { view: view === 'grid' ? 'grid' : undefined, q: q || undefined, grp, sort: sort === 'fit' ? undefined : sort, status: statusSel, platform: platform ? String(platform) : undefined, ...over };
+    const merged: Record<string, string | string[] | undefined> = { view: view === 'grid' ? 'grid' : undefined, q: q || undefined, grp, sort: sort === 'fit' ? undefined : sort, status: statusSel, platform: platform ? String(platform) : undefined, col: focus, ...over };
     for (const [k, v] of Object.entries(merged)) {
       if (Array.isArray(v)) v.forEach((x) => p.append(k, x));
       else if (v) p.set(k, v);
@@ -295,7 +341,7 @@ jobRoutes.get('/jobs', async (c) => {
   return c.html(
     <Layout title="Oglasi" active="jobs" user={user}>
       <Topbar q={q} right={<a href="/jobs/new" class="btn btn-solid btn-sm">+ Dodaj posao</a>} />
-      <div class="content">
+      <div class={view === 'board' ? 'content content-full' : 'content content-wide'}>
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
         <div class="page-head">
           <div>
@@ -344,16 +390,17 @@ jobRoutes.get('/jobs', async (c) => {
             </div>
           </div>
         ) : view === 'board' ? (
-          <div class="board" style={`--cols:${active.length}`}>
-            {active.map((s) => {
+          <div class={`board${focus ? ' board-focus' : ''}`} style={`--cols:${focus ? 1 : active.length}`}>
+            {(focus ? [focus] : active).map((s) => {
               const col = jobs.filter((j) => j.status === s);
               return (
                 <div class="col" data-status={s} style={`--cc:${STATUS_COLOR[s]}`}>
-                  <div class="col-head">
+                  <a href={link({ col: focus ? undefined : s })} class="col-head" data-tip={focus ? 'Vrati sve kolone' : `Prikaži samo „${STATUS_LABEL[s]}“, sa svim detaljima na karticama`}>
                     <span class="dot"></span>
                     <span class="t">{STATUS_LABEL[s]}</span>
                     <span class="n">{col.length}</span>
-                  </div>
+                    <span class="col-x" aria-hidden="true">{focus ? '× sve kolone' : '⤢'}</span>
+                  </a>
                   <div class="col-body">
                     {col.length === 0 && <div class="col-empty">Prazno</div>}
                     {col.map((j) => (
@@ -370,7 +417,7 @@ jobRoutes.get('/jobs', async (c) => {
                           <TrustBadge trust={j.trust} compact />
                         </div>
                         {dueTag(j) && <div style="margin-top:6px">{dueTag(j)}</div>}
-                        <CardIcons job={j} mail={mailInfo.get(j.id)} pkg={hasPkg.has(j.id)} />
+                        <CardIcons job={j} full={!!focus} x={{ mail: mailInfo.get(j.id), pkg: hasPkg.has(j.id), est: estInfo.get(j.id), ivN: ivCount.get(j.id), platform: j.platform_id ? platName.get(j.platform_id) : undefined }} />
                       </a>
                     ))}
                   </div>

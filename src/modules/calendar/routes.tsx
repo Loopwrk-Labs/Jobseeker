@@ -279,6 +279,7 @@ function MonthGrid({ ym, events, today, selected }: { ym: string; events: CalEve
             return (
               <div class={cls}>
                 <a href={dayHref(d)} class="calx-n" aria-label={`Otvori ${d}`}>{Number(d.slice(8))}</a>
+                {!out && <button type="button" class="calx-add" data-new-iv={d} data-tip="Zakaži intervju za ovaj dan" aria-label="Zakaži intervju">+</button>}
                 {!out && (
                   <div class="calx-evs">
                     {ev.map((e) => <Ev e={e} cls="calx-e" />)}
@@ -294,7 +295,7 @@ function MonthGrid({ ym, events, today, selected }: { ym: string; events: CalEve
         <div class="calx-agenda">
           <div class="calx-agenda-head">
             <span class="calx-agenda-day">{selected === today ? 'Danas · ' : ''}{selLabel}</span>
-            {selected >= today && <a href={`/calendar?view=intervjui&new=${selected}#add`} class="btn btn-line btn-sm">+ Zakaži intervju</a>}
+            <button type="button" class="btn btn-line btn-sm" data-new-iv={selected}>+ Zakaži intervju</button>
           </div>
           <ul class="calx-list">
             {sel.map((e) => (
@@ -323,8 +324,7 @@ calendarRoutes.get('/calendar', async (c) => {
     icsToken(c.env.DB),
     c.env.DB.prepare("SELECT id, company, title FROM jobs WHERE status IN ('applied','interview','offer','ready','review') ORDER BY status = 'interview' DESC, company").all<{ id: number; company: string; title: string }>(),
   ]);
-  const origin = new URL(c.req.url).origin;
-  const feed = `${origin}/calendar.ics?t=${token}`;
+  void past; void token;
   const ok = c.req.query('ok');
 
   // Month grid data
@@ -341,65 +341,53 @@ calendarRoutes.get('/calendar', async (c) => {
     c.env.DB.prepare('SELECT id, company, title, status, found_at FROM jobs WHERE found_at BETWEEN ? AND ?').bind(from.slice(0, 10), to.slice(0, 10)).all<JRow & { found_at: string }>(),
   ]);
   const calEvents: CalEvent[] = [
-    ...(ivM.results ?? []).map((r) => ({ day: dayKey(r.starts_at), kind: 'iv' as const, status: r.status ?? 'interview', time: hhmm(r.starts_at), label: r.company ?? r.title ?? 'Intervju', sub: [r.title, r.with_whom].filter(Boolean).join(' · ') || 'Intervju', href: r.job_id ? `/jobs/${r.job_id}?tab=intervjui#fb-${r.id}` : `/calendar?view=intervjui#fb-${r.id}` })),
+    ...(ivM.results ?? []).map((r) => ({ day: dayKey(r.starts_at), kind: 'iv' as const, status: r.status ?? 'interview', time: hhmm(r.starts_at), label: r.company ?? r.title ?? 'Intervju', sub: [r.title, r.with_whom].filter(Boolean).join(' · ') || 'Intervju', href: r.job_id ? `/jobs/${r.job_id}?tab=intervjui#fb-${r.id}` : `/calendar?d=${dayKey(r.starts_at)}` })),
     ...(fuM.results ?? []).map((r) => ({ day: r.follow_up_on.slice(0, 10), kind: 'fu' as const, status: r.status, label: r.company, sub: r.title, href: `/jobs/${r.id}` })),
     ...(apM.results ?? []).map((r) => ({ day: r.applied_at.slice(0, 10), kind: 'applied' as const, status: r.status, label: r.company, sub: r.title, href: `/jobs/${r.id}` })),
     ...(foM.results ?? []).map((r) => ({ day: r.found_at.slice(0, 10), kind: 'found' as const, status: r.status, label: r.company, sub: r.title, href: `/jobs/${r.id}` })),
   ];
-  const newDay = /^\d{4}-\d{2}-\d{2}$/.test(c.req.query('new') ?? '') ? c.req.query('new')! : null;
+  if (c.req.query('view') === 'intervjui') {
+    const q = new URLSearchParams(c.req.query());
+    q.delete('view');
+    if (q.get('fathom')) return c.redirect(`/veze?${q}`);
+    return c.redirect(`/calendar${q.toString() ? `?${q}` : ''}`);
+  }
   const qd = c.req.query('d') ?? '';
   const selected = /^\d{4}-\d{2}-\d{2}$/.test(qd) ? qd : ym === today.slice(0, 7) ? today : `${ym}-01`;
-  const { fb, rec } = await extrasFor(c.env.DB, [...up, ...past].map((x) => x.id));
-  const fathom = await getConfig(c.env.DB);
-  const { results: loose } = await c.env.DB.prepare("SELECT id, title, started_at FROM recordings WHERE interview_id IS NULL ORDER BY started_at DESC LIMIT 15").all<{ id: number; title: string | null; started_at: string | null }>();
-  const fState = c.req.query('fathom');
-  const fMsg = c.req.query('msg');
-  const linkable = [...up, ...past];
-  const view: 'kalendar' | 'intervjui' = c.req.query('view') === 'intervjui' || !!newDay || !!fState || !!ok ? 'intervjui' : 'kalendar';
   return c.html(
     <Layout title="Kalendar" active="calendar" user={user}>
-      <Topbar crumb={<><a href="/calendar">Razgovori</a> / <b>Intervjui i kalendar</b></>} />
-      <div class={`content ${view === 'kalendar' ? 'content-full' : ''}`} style={view === 'kalendar' ? '' : 'max-width:1480px'}>
+      <Topbar crumb={<b>Razgovori</b>} />
+      <div class="content content-wide">
         {ok && <Flash>{ok === 'del' ? 'Intervju je obrisan.' : ok === 'fb' ? 'Ocena je sačuvana.' : 'Intervju je sačuvan.'}</Flash>}
-        {fState === 'ok' && <Flash>Fathom je povezan. Snimci intervjua stižu ovde sami.</Flash>}
-        {fState === 'off' && <Flash>Fathom je isključen.</Flash>}
-        {fState === 'err' && <Flash kind="err">{fMsg ?? 'Povezivanje nije uspelo.'}</Flash>}
         <div class="page-head">
           <div>
-            <h1>Kalendar</h1>
-            <div class="sub">{up.length} predstojećih intervjua. Podsetnik stiže 1 dan i 1 sat pre početka.</div>
+            <h1>Razgovori</h1>
+            <div class="sub">{up.length} {up.length === 1 ? 'predstojeći intervju' : 'predstojećih intervjua'}. Podsetnik stiže 1 dan i 1 sat pre početka. Detalji svakog razgovora su na njegovom oglasu.</div>
           </div>
+          <button type="button" class="btn btn-go btn-sm" data-new-iv={selected >= today ? selected : today}>+ Zakaži intervju</button>
         </div>
-
-        <nav class="tabs">
-          <a href="/calendar" class={view === 'kalendar' ? 'active' : ''}>Kalendar</a>
-          <a href="/calendar?view=intervjui" class={view === 'intervjui' ? 'active' : ''}>Intervjui i podešavanja{up.length > 0 && <span class="tab-n">{up.length}</span>}</a>
-        </nav>
-
-        {view === 'kalendar' ? (
-          <MonthGrid ym={ym} events={calEvents} today={today} selected={selected} />
-        ) : (
-          <div class="cal-layout">
-            <div class="cal-left">
-        <div class="panel">
-          <div class="panel-head"><h3>Predstojeći</h3></div>
-          {up.length === 0 && <div class="faint" style="font-size:.88rem">Nema zakazanih intervjua. Agent ih upisuje sam kad stigne poziv na mejl, a možeš i ručno ispod.</div>}
-          {up.map((r) => <InterviewItem r={r} back="/calendar?view=intervjui" fb={fb.get(r.id)} rec={rec.get(r.id)} />)}
+        <MonthGrid ym={ym} events={calEvents} today={today} selected={selected} />
+      </div>
+      <dialog id="ivDlg" class="iv-dlg" aria-labelledby="ivDlgT">
+        <div class="iv-dlg-h">
+          <h3 id="ivDlgT">Zakaži intervju</h3>
+          <button type="button" class="iv-dlg-x" data-dlg-close aria-label="Zatvori">×</button>
         </div>
+        <InterviewForm jobs={jobsRes.results ?? []} back="/calendar" />
+      </dialog>
+    </Layout>,
+  );
+});
 
-        <details class="panel" id="add" open={up.length === 0 || !!newDay}>
-          <summary class="panel-sum">+ Dodaj intervju{newDay ? ` za ${newDay.slice(8)}.${newDay.slice(5, 7)}.` : ''}</summary>
-          <div style="margin-top:12px"><InterviewForm jobs={jobsRes.results ?? []} back="/calendar?view=intervjui" defaultStart={newDay ? `${newDay}T10:00` : undefined} /></div>
-        </details>
-
-        {past.length > 0 && (
-          <div class="panel">
-            <div class="panel-head"><h3>Prošli</h3></div>
-            {past.map((r) => <InterviewItem r={r} back="/calendar?view=intervjui" fb={fb.get(r.id)} rec={rec.get(r.id)} />)}
-          </div>
-        )}
-            </div>
-            <div class="cal-left">
+/** Google Calendar feed and Fathom recordings, shown on the Veze page (Agent → Veze). */
+export async function CalendarConnections({ db, origin }: { db: D1Database; origin: string }) {
+  const [up, past, token] = await Promise.all([upcomingInterviews(db), pastInterviews(db, 30), icsToken(db)]);
+  const feed = `${origin}/calendar.ics?t=${token}`;
+  const fathom = await getConfig(db);
+  const { results: loose } = await db.prepare("SELECT id, title, started_at FROM recordings WHERE interview_id IS NULL ORDER BY started_at DESC LIMIT 15").all<{ id: number; title: string | null; started_at: string | null }>();
+  const linkable = [...up, ...past];
+  return (
+    <>
         <div class="panel">
           <div class="panel-head"><h3>Google Calendar</h3></div>
           <ol class="steps-ol">
@@ -452,20 +440,16 @@ calendarRoutes.get('/calendar', async (c) => {
           )}
         </div>
 
-            </div>
-          </div>
-        )}
-      </div>
-    </Layout>,
+    </>
   );
-});
+}
 
 async function saveInterview(c: any, id: number | null) {
   const b = await c.req.parseBody();
   const back = s(b.back);
   const startsAt = localToUtc(String(b.starts_at ?? ''));
   const jobId = Number(b.job_id) || null;
-  const target = safeBack(back, '/calendar?view=intervjui');
+  const target = safeBack(back, '/calendar');
   if (!startsAt) return c.redirect(target);
   const dur = Math.max(5, Math.min(600, Number(b.duration_min) || 45));
   const vals = [jobId, s(b.title), startsAt, dur, s(b.location), s(b.with_whom), s(b.notes)];
@@ -486,13 +470,13 @@ calendarRoutes.post('/interviews/:id/brief', async (c) => {
   const id = Number(c.req.param('id'));
   const b = await c.req.parseBody();
   await c.env.DB.prepare(`UPDATE interviews SET brief_status = 'requested', updated_at = datetime('now') WHERE id = ?`).bind(id).run();
-  return c.redirect(safeBack(b.back, '/calendar?view=intervjui'));
+  return c.redirect(safeBack(b.back, '/calendar'));
 });
 calendarRoutes.post('/interviews/:id/delete', async (c) => {
   const b = await c.req.parseBody();
   await c.env.DB.prepare('DELETE FROM interviews WHERE id = ?').bind(Number(c.req.param('id'))).run();
   const back = s(b.back);
-  return c.redirect(safeBack(back, '/calendar?view=intervjui&ok=del'));
+  return c.redirect(safeBack(back, '/calendar?ok=del'));
 });
 
 /** Public, token-protected iCalendar feed for Google/Apple Calendar. */

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser, RunRow, JobRow } from '../types';
-import { STATUSES, STATUS_LABEL, STATUS_COLOR } from '../types';
+import { STATUS_LABEL, STATUS_COLOR } from '../types';
 import { Layout, Topbar } from '../views/layout';
 import { fmtDate, fmtDateTime, Flash } from '../views/helpers';
 import { statusCounts, followUpsDue, listJobs, setStatus, addEvent } from './jobs/service';
@@ -47,7 +47,7 @@ function ActionCard({ a }: { a: Action }) {
       {a.key && (
         <form method="post" action="/danas/done" class="dn-done">
           <input type="hidden" name="key" value={a.key} />
-          <button type="submit" title="Označi kao završeno" aria-label="Označi kao završeno">✓</button>
+          <button type="submit" data-tip="Označi kao završeno" aria-label="Označi kao završeno">✓</button>
         </form>
       )}
     </div>
@@ -64,28 +64,6 @@ async function getDismissed(db: D1Database): Promise<Record<string, string>> {
   } catch {
     return {};
   }
-}
-
-function Donut({ counts }: { counts: Record<string, number> }) {
-  const parts = STATUSES.map((s) => ({ s, n: counts[s] ?? 0 })).filter((p) => p.n > 0);
-  const total = parts.reduce((a, p) => a + p.n, 0);
-  if (!total) return null;
-  const R = 42, C = 2 * Math.PI * R;
-  let off = 0;
-  return (
-    <div class="dn-donut">
-      <svg viewBox="0 0 110 110" role="img" aria-label="Oglasi po fazama">
-        {parts.map((p) => {
-          const len = (p.n / total) * C;
-          const el = <circle cx="55" cy="55" r={R} fill="none" stroke={STATUS_COLOR[p.s]} stroke-width="16" stroke-dasharray={`${Math.max(len - 1.5, 0.5)} ${C}`} stroke-dashoffset={-off} transform="rotate(-90 55 55)"><title>{STATUS_LABEL[p.s]}: {p.n}</title></circle>;
-          off += len;
-          return el;
-        })}
-        <text x="55" y="53" text-anchor="middle" class="dn-donut-n">{total}</text>
-        <text x="55" y="68" text-anchor="middle" class="dn-donut-l">oglasa</text>
-      </svg>
-    </div>
-  );
 }
 
 // "✓" on a Danas card: do the real thing where there is one, otherwise hide the card.
@@ -128,7 +106,8 @@ dashboardRoutes.get('/', async (c) => {
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
   const weekAgo = new Date(Date.now() - 7 * 86400e3).toISOString().slice(0, 10);
-  const [counts, due, ready, ivs, lastRun, todos, rejs, week] = await Promise.all([
+  const twoWeeksAgo = new Date(Date.now() - 14 * 86400e3).toISOString().slice(0, 10);
+  const [counts, due, ready, ivs, lastRun, todos, rejs, week, prev, funnel] = await Promise.all([
     statusCounts(db),
     followUpsDue(db),
     listJobs(db, { status: ['ready'] }),
@@ -150,6 +129,26 @@ dashboardRoutes.get('/', async (c) => {
       )
       .bind(weekAgo)
       .first<{ applied: number; found: number; ivs: number; rej: number }>(),
+    db
+      .prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM jobs WHERE applied_at >= ?1 AND applied_at < ?2) AS applied,
+           (SELECT COUNT(*) FROM jobs WHERE found_at >= ?1 AND found_at < ?2) AS found,
+           (SELECT COUNT(*) FROM interviews WHERE substr(starts_at,1,10) >= ?1 AND substr(starts_at,1,10) < ?2) AS ivs,
+           (SELECT COUNT(*) FROM rejections WHERE created_at >= ?1 AND created_at < ?2) AS rej`,
+      )
+      .bind(twoWeeksAgo, weekAgo)
+      .first<{ applied: number; found: number; ivs: number; rej: number }>(),
+    // Tok prijava od početka. Oglasi koje je Alex sam odbacio (izbačeni, ili „Odbijeno“ bez prijave) ne ulaze.
+    db
+      .prepare(
+        `SELECT
+           (SELECT COUNT(*) FROM jobs WHERE applied_at IS NOT NULL) AS sent,
+           (SELECT COUNT(*) FROM jobs j WHERE applied_at IS NOT NULL AND (status IN ('interview','offer') OR EXISTS (SELECT 1 FROM interviews i WHERE i.job_id = j.id))) AS iv,
+           (SELECT COUNT(*) FROM jobs WHERE status = 'offer') AS offer,
+           (SELECT COUNT(*) FROM jobs WHERE status = 'rejected' AND applied_at IS NOT NULL) AS rejected`,
+      )
+      .first<{ sent: number; iv: number; offer: number; rejected: number }>(),
   ]);
 
   const f = c.req.query('fired');
@@ -212,66 +211,118 @@ dashboardRoutes.get('/', async (c) => {
   const n = actions.length;
   const runAge = lastRun ? daysSince(lastRun.started_at) : null;
 
+  const [next, ...rest] = actions;
+  const lede = (() => {
+    const parts: string[] = [];
+    const ivToday = soon.filter((r) => fmtWhen(r.starts_at).startsWith('danas') || new Date(r.starts_at).getTime() < Date.now() + 86400e3).length;
+    if (ivToday) parts.push(`${ivToday} ${plural(ivToday, 'intervju', 'intervjua', 'intervjua')} u naredna 24 sata`);
+    if (ready.length) parts.push(`${ready.length} ${plural(ready.length, 'prijava je spremna', 'prijave su spremne', 'prijava je spremno')} za slanje`);
+    if (due.length) parts.push(`${due.length} ${plural(due.length, 'follow-up čeka', 'follow-upa čekaju', 'follow-upa čeka')}`);
+    const t = (todos.results ?? []).length;
+    if (t) parts.push(`${t} ${plural(t, 'zadatak', 'zadatka', 'zadataka')}`);
+    if (!parts.length) return 'Ništa ne čeka tebe. Agent javlja čim se pojavi nešto novo.';
+    return parts.length === 1 ? `Danas: ${parts[0]}.` : `Danas: ${parts.slice(0, -1).join(', ')} i ${parts[parts.length - 1]}.`;
+  })();
+  const pipe = (['review', 'ready', 'applied', 'interview', 'offer'] as const).map((s) => ({ s, n: counts[s] ?? 0 }));
+  const pipeTotal = pipe.reduce((x, p) => x + p.n, 0);
+  const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+  const delta = (cur: number, was: number) => (cur === was ? <span class="dz-d">isto kao prošle</span> : <span class={`dz-d ${cur > was ? 'up' : 'down'}`}>{cur > was ? '▲' : '▼'} {Math.abs(cur - was)} od prošle</span>);
+  const stats: [string, number, number, string][] = [
+    ['Prijave', week?.applied ?? 0, prev?.applied ?? 0, '/jobs?status=applied'],
+    ['Intervjui', week?.ivs ?? 0, prev?.ivs ?? 0, '/calendar'],
+    ['Novi oglasi', week?.found ?? 0, prev?.found ?? 0, '/jobs?status=review'],
+    ['Odbijenice', week?.rej ?? 0, prev?.rej ?? 0, '/jobs?status=rejected'],
+  ];
+
   return c.html(
     <Layout title="Danas" active="dashboard" user={user}>
       <Topbar />
-      <div class="content dn">
+      <div class="content dz">
         {firedMsg && <Flash>{firedMsg}</Flash>}
         {doneMsg && <Flash>{doneMsg}</Flash>}
         {firedErr && <Flash kind="err">{firedErr}</Flash>}
-        <div class="page-head">
-          <div>
+
+        <header class="dz-hero">
+          <div class="dz-hero-t">
+            <div class="dz-date">{day}</div>
             <h1>{greet}, {vocative(user.name.split(' ')[0])}</h1>
-            <div class="sub">{day} · {n === 0 ? 'ništa ne čeka tebe' : `${n} ${plural(n, 'stvar', 'stvari', 'stvari')} za danas`}</div>
+            <p class="dz-lede">{lede}</p>
           </div>
-        </div>
+          <a href="/agent/log" class={`dz-agent${runAge != null && runAge > 1 ? ' stale' : ''}`} data-tip={lastRun ? `Poslednje pokretanje: ${lastRun.added} novih oglasa, ${lastRun.updated} promena, ${lastRun.drafts} draftova. Klik otvara dnevnik.` : 'Agent još nije radio.'}>
+            <span class="dz-dot" aria-hidden="true"></span>
+            <span>{lastRun ? <>Agent · <b>{fmtDateTime(lastRun.started_at)}</b> · {lastRun.added} {plural(lastRun.added, 'nov', 'nova', 'novih')}</> : 'Agent još nije radio'}</span>
+          </a>
+        </header>
 
-        <div class={`dn-agent${runAge != null && runAge > 1 ? ' stale' : ''}`}>
-          <span class="dn-dot" aria-hidden="true"></span>
-          <div class="dn-agent-t">
-            {lastRun ? (
-              <>
-                Agent je radio <b>{fmtDateTime(lastRun.started_at)}</b>: {lastRun.added} {plural(lastRun.added, 'novi oglas', 'nova oglasa', 'novih oglasa')}, {lastRun.updated} {plural(lastRun.updated, 'promena', 'promene', 'promena')} statusa, {lastRun.drafts} {plural(lastRun.drafts, 'draft', 'drafta', 'draftova')}.
-                {' '}<a href="/agent/log" class="dn-link">Dnevnik →</a>
-              </>
-            ) : (
-              <>Agent još nije radio. Prvo pokretanje je sledećeg radnog dana u 7:43.</>
-            )}
-          </div>
-        </div>
+        {next && (
+          <section class={`dz-next k-${next.kind}${next.urgent ? ' urgent' : ''}`}>
+            <div class="dz-next-l">
+              <span class="dz-next-k">Prvo ovo · {KIND_LABEL[next.kind]}</span>
+              <div class="dz-next-t">{next.title}</div>
+              {next.sub && <div class="dz-next-s">{next.sub}</div>}
+            </div>
+            <div class="dz-next-a">
+              <a href={next.href} class="btn btn-go">{next.cta} →</a>
+              {next.key && (
+                <form method="post" action="/danas/done" class="dn-done">
+                  <input type="hidden" name="key" value={next.key} />
+                  <button type="submit" data-tip="Označi kao završeno" aria-label="Označi kao završeno">✓</button>
+                </form>
+              )}
+            </div>
+          </section>
+        )}
 
-        <div class="dn-grid">
+        <div class="dz-grid">
           <section>
-            <div class="dn-h">Za tebe danas</div>
-            {n === 0 ? (
+            <div class="dz-h">{next ? 'Posle toga' : 'Za danas'}{rest.length > 0 && <span class="dz-n">{rest.length}</span>}</div>
+            {!next ? (
               <div class="dn-empty">Sve je pod kontrolom. Agent javlja kad se pojavi nešto novo.</div>
+            ) : rest.length === 0 ? (
+              <div class="dz-quiet">Samo to za danas.</div>
             ) : (
-              <div class="dn-list">{actions.map((a) => <ActionCard a={a} />)}</div>
+              <div class="dn-list">{rest.map((a) => <ActionCard a={a} />)}</div>
             )}
             {ivs.length > soon.length && (
-              <div class="dn-more">
-                Kasnije: {ivs.slice(soon.length, soon.length + 3).map((r, i) => <>{i > 0 && ' · '}<a href={r.job_id ? `/jobs/${r.job_id}?tab=intervjui` : '/calendar'}>{r.company ?? r.title} {fmtWhen(r.starts_at)}</a></>)}
+              <div class="dz-later">
+                <div class="dz-h">Kasnije</div>
+                {ivs.slice(soon.length, soon.length + 4).map((r) => (
+                  <a href={r.job_id ? `/jobs/${r.job_id}?tab=intervjui` : '/calendar'} class="dz-later-r"><span>{r.company ?? r.title}</span><span class="faint">{fmtWhen(r.starts_at)}</span></a>
+                ))}
               </div>
             )}
           </section>
-          <aside class="dn-side">
-            <div class="dn-h">Ova nedelja</div>
-            <div class="dn-box">
-              <div class="dn-stat"><span>Prijave</span><b>{week?.applied ?? 0}</b></div>
-              <div class="dn-stat"><span>Intervjui</span><b>{week?.ivs ?? 0}</b></div>
-              <div class="dn-stat"><span>Novi oglasi</span><b>{week?.found ?? 0}</b></div>
-              <div class="dn-stat"><span>Odbijenice</span><b>{week?.rej ?? 0}</b></div>
-              <a href="/stats" class="dn-link">Statistika →</a>
+
+          <aside class="dz-side">
+            <div class="dz-panel">
+              <div class="dz-panel-h"><span>Tok prijava</span><a href="/jobs" class="dz-more">Tabla →</a></div>
+              {pipeTotal > 0 && (
+                <div class="dz-bar" role="img" aria-label="Aktivni oglasi po fazama">
+                  {pipe.filter((p) => p.n > 0).map((p) => <a href={`/jobs?status=${p.s}`} style={`flex:${p.n};--pc:${STATUS_COLOR[p.s]}`} data-tip={`${STATUS_LABEL[p.s]}: ${p.n}`}></a>)}
+                </div>
+              )}
+              <div class="dz-legend">
+                {pipe.map((p) => (
+                  <a href={`/jobs?status=${p.s}`} style={`--pc:${STATUS_COLOR[p.s]}`}><i></i><span>{STATUS_LABEL[p.s]}</span><b>{p.n}</b></a>
+                ))}
+              </div>
+              <div class="dz-funnel">
+                <div><b>{funnel?.sent ?? 0}</b><span>poslatih</span></div>
+                <i>→</i>
+                <div data-tip="Koliko poslatih prijava je stiglo do bar jednog razgovora."><b>{funnel?.iv ?? 0}</b><span>do intervjua · {pct(funnel?.iv ?? 0, funnel?.sent ?? 0)}%</span></div>
+                <i>→</i>
+                <div><b>{funnel?.offer ?? 0}</b><span>{plural(funnel?.offer ?? 0, 'ponuda', 'ponude', 'ponuda')}</span></div>
+              </div>
+              <a href="/jobs?status=rejected" class="dz-rej" data-tip="Samo odbijenice posle tvoje prijave. Oglasi koje si sam odbacio se ne računaju.">Odbijeno posle prijave: {funnel?.rejected ?? 0}</a>
             </div>
-            <div class="dn-box">
-              <div class="dn-box-h">Pipeline</div>
-              <Donut counts={counts} />
-              {STATUSES.map((s) => (
-                <a href={`/jobs?status=${s}`} class="dn-pipe" style={`--pc:${STATUS_COLOR[s]}`}>
-                  <span><i></i>{STATUS_LABEL[s]}</span>
-                  <b>{counts[s] ?? 0}</b>
-                </a>
-              ))}
+
+            <div class="dz-panel">
+              <div class="dz-panel-h"><span>Poslednjih 7 dana</span><a href="/stats" class="dz-more">Statistika →</a></div>
+              <div class="dz-stats">
+                {stats.map(([l, v, w, href]) => (
+                  <a href={href} class="dz-stat"><span class="dz-stat-l">{l}</span><b>{v}</b>{delta(v, w)}</a>
+                ))}
+              </div>
             </div>
           </aside>
         </div>

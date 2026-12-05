@@ -78,7 +78,7 @@
 // Sidebar: highlight the current page inside the active section (longest matching path wins).
 (function () {
   function markSub() {
-    var path = location.pathname, grp = new URLSearchParams(location.search).get('grp') || new URLSearchParams(location.search).get('level') || '';
+    var path = location.pathname === '/settings/gmail' ? '/veze' : location.pathname, grp = new URLSearchParams(location.search).get('grp') || new URLSearchParams(location.search).get('level') || '';
     var best = null, len = -1;
     document.querySelectorAll('.subnav a[data-sub]').forEach(function (a) {
       a.classList.remove('on');
@@ -94,3 +94,54 @@
   markSub();
   document.addEventListener('js:swapped', markSub);
 })();
+
+// Glass tooltips: one floating element for every [data-tip], positioned in the viewport
+// (never clipped by cards or columns), flips below when there is no room above.
+(function () {
+  var tip = null, cur = null;
+  document.documentElement.classList.add('gtip-js');
+  function el() {
+    if (!tip) { tip = document.createElement('div'); tip.className = 'gtip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
+    return tip;
+  }
+  function show(t) {
+    var text = t.getAttribute('data-tip');
+    if (!text) return;
+    cur = t;
+    var g = el();
+    g.textContent = text;
+    g.classList.remove('on', 'below');
+    g.style.left = '0px'; g.style.top = '0px';
+    var r = t.getBoundingClientRect(), w = g.offsetWidth, h = g.offsetHeight, gap = 10;
+    var below = r.top - h - gap < 8;
+    var top = below ? r.bottom + gap : r.top - h - gap;
+    var left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
+    g.style.left = left + 'px'; g.style.top = top + 'px';
+    if (below) g.classList.add('below');
+    requestAnimationFrame(function () { g.classList.add('on'); });
+  }
+  function hide() { cur = null; if (tip) tip.classList.remove('on'); }
+  document.addEventListener('pointerover', function (e) {
+    if (e.pointerType === 'touch') return;
+    var t = e.target.closest && e.target.closest('[data-tip]');
+    if (t === cur) return;
+    if (t) show(t); else hide();
+  });
+  document.addEventListener('pointerleave', hide);
+  document.addEventListener('focusin', function (e) { var t = e.target.closest && e.target.closest('[data-tip]'); if (t) show(t); });
+  document.addEventListener('focusout', hide);
+  window.addEventListener('scroll', hide, true);
+  document.addEventListener('pointerdown', hide);
+  document.addEventListener('js:swapped', hide);
+})();
+
+// Two-step destructive buttons: first click arms ("Sigurno? Klikni ponovo"), second click within 4s submits.
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('button[data-confirm]');
+  if (!b) return;
+  if (b.classList.contains('armed')) return;
+  e.preventDefault(); e.stopPropagation();
+  var orig = b.textContent;
+  b.classList.add('armed'); b.textContent = b.getAttribute('data-confirm');
+  setTimeout(function () { b.classList.remove('armed'); b.textContent = orig; }, 4000);
+}, true);

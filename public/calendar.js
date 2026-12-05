@@ -45,3 +45,26 @@
   });
   apply();
 })();
+
+// Zakazivanje intervjua u malom prozoru: dugme „+ Zakaži intervju“ i „+“ na danu u kalendaru.
+(function () {
+  var dlg = document.getElementById('ivDlg');
+  if (!dlg) return;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-new-iv]');
+    if (b) {
+      e.preventDefault();
+      var d = b.getAttribute('data-new-iv');
+      var inp = dlg.querySelector('input[name=starts_at]');
+      if (inp && d) inp.value = d + 'T10:00';
+      var p = d ? d.split('-') : null;
+      var t = document.getElementById('ivDlgT');
+      if (t && p) t.textContent = 'Zakaži intervju · ' + Number(p[2]) + '.' + Number(p[1]) + '.';
+      if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+      var first = dlg.querySelector('select, input:not([type=hidden])');
+      if (first) first.focus();
+      return;
+    }
+    if (e.target.closest('[data-dlg-close]') || e.target === dlg) dlg.close();
+  });
+})();

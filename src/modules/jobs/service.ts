@@ -178,7 +178,7 @@ export async function excludeJob(db: D1Database, id: number, reason: string | nu
   const job = await getJob(db, id);
   if (!job) return;
   await db.batch([
-    db.prepare('INSERT INTO excluded (company, title, reason, url) VALUES (?, ?, ?, ?)').bind(job.company, job.title, reason, job.url),
+    db.prepare('INSERT INTO excluded (company, title, reason, url, found_at, job_json) VALUES (?, ?, ?, ?, ?, ?)').bind(job.company, job.title, reason, job.url, job.found_at ?? null, JSON.stringify(job)),
     db.prepare('DELETE FROM jobs WHERE id = ?').bind(id),
   ]);
 }

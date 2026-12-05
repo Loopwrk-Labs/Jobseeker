@@ -1053,3 +1053,124 @@ button.calc-card:hover{border-color:var(--hairline-strong)}
 .jl-tag:hover{color:var(--ink)}
 .jl-dd{flex:0 0 auto}
 .jl-dd>summary{width:auto}
+
+/* Centriran sadržaj sa ograničenom širinom (Kanban zadržava punu širinu) */
+.content{width:100%;max-width:1280px;margin-left:auto;margin-right:auto}
+.content.content-wide{max-width:1560px}
+.content.content-full{max-width:none}
+
+/* Stakleni tooltip */
+html.gtip-js [data-tip]:hover::after,html.gtip-js [data-tip]:focus-visible::after{display:none!important}
+.gtip{position:fixed;z-index:9999;max-width:360px;padding:12px 15px;border-radius:14px;pointer-events:none;
+  font:500 .95rem/1.5 'IBM Plex Sans',system-ui,sans-serif;color:var(--ink);letter-spacing:0;text-transform:none;white-space:normal;
+  background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.02)),color-mix(in srgb,var(--surface-2) 70%,transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 44px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.12);
+  opacity:0;transform:translateY(6px) scale(.97);transition:opacity .16s ease,transform .18s cubic-bezier(.2,.8,.2,1)}
+.gtip.below{transform:translateY(-6px) scale(.97)}
+.gtip.on{opacity:1;transform:none}
+[data-theme=light] .gtip{background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.55)),rgba(255,255,255,.4);border-color:rgba(0,0,0,.08);box-shadow:0 18px 44px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.8)}
+@media (prefers-color-scheme:light){html:not([data-theme=dark]) .gtip{background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.55)),rgba(255,255,255,.4);border-color:rgba(0,0,0,.08);box-shadow:0 18px 44px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.8)}}
+@media (prefers-reduced-motion:reduce){.gtip{transition:none}}
+
+/* ───── Danas ───── */
+.dz{max-width:1180px;gap:22px}
+.dz-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:8px 0 4px}
+.dz-date{font-family:'IBM Plex Mono',monospace;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint)}
+.dz-hero h1{font:800 clamp(1.9rem,3vw,2.6rem)/1.08 'Archivo','IBM Plex Sans',sans-serif;letter-spacing:-.02em;margin:8px 0 10px}
+.dz-lede{font-size:1.05rem;color:var(--ink-dim);max-width:62ch;margin:0}
+.dz-agent{display:inline-flex;align-items:center;gap:10px;padding:8px 14px;border-radius:100px;border:1px solid var(--hairline);font-size:.82rem;color:var(--ink-dim);background:var(--surface)}
+.dz-agent:hover{border-color:var(--hairline-strong);color:var(--ink)}
+.dz-agent b{color:var(--ink);font-weight:600}
+.dz-dot{width:8px;height:8px;border-radius:50%;background:var(--go);box-shadow:0 0 0 4px color-mix(in srgb,var(--go) 22%,transparent);animation:dzPulse 2.4s ease-in-out infinite}
+.dz-agent.stale .dz-dot{background:#f5a524;box-shadow:0 0 0 4px color-mix(in srgb,#f5a524 22%,transparent);animation:none}
+@keyframes dzPulse{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--go) 6%,transparent)}}
+
+.dz-next{--kc:var(--go);position:relative;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;padding:24px 26px;border-radius:18px;overflow:hidden;
+  border:1px solid color-mix(in srgb,var(--kc) 40%,transparent);
+  background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--kc) 22%,transparent),transparent 60%),var(--surface)}
+.dz-next.k-iv{--kc:#4f8cff}.dz-next.k-follow{--kc:#f5a524}.dz-next.k-todo{--kc:#a77bff}.dz-next.k-rej{--kc:var(--bad)}.dz-next.k-review{--kc:#22b8cf}
+.dz-next.urgent{border-color:color-mix(in srgb,var(--bad) 60%,transparent)}
+.dz-next-l{min-width:0;flex:1 1 380px}
+.dz-next-k{font-family:'IBM Plex Mono',monospace;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--kc)}
+.dz-next-t{font:700 1.45rem/1.25 'IBM Plex Sans',system-ui,sans-serif;margin:8px 0 4px}
+.dz-next-s{color:var(--ink-dim);font-size:.92rem}
+.dz-next-a{display:flex;align-items:center;gap:12px}
+.dz-next-a .btn{padding:11px 20px;font-size:.92rem}
+
+.dz-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
+.dz-h{display:flex;align-items:center;gap:8px;font-family:'IBM Plex Mono',monospace;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:12px}
+.dz-n{font-size:.66rem;padding:1px 7px;border-radius:20px;background:var(--glass);color:var(--ink-dim);letter-spacing:0}
+.dz-quiet{color:var(--ink-faint);font-size:.9rem;padding:6px 0}
+.dz-later{margin-top:24px}
+.dz-later-r{display:flex;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:1px solid var(--hairline);font-size:.9rem}
+.dz-later-r:hover span:first-child{text-decoration:underline}
+
+.dz-side{display:flex;flex-direction:column;gap:16px}
+.dz-panel{padding:18px;border-radius:16px;background:var(--surface);border:1px solid var(--hairline)}
+.dz-panel-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:14px;font-weight:600;font-size:.92rem}
+.dz-more{font-size:.78rem;font-weight:400;color:var(--ink-faint)}
+.dz-more:hover{color:var(--ink)}
+.dz-bar{display:flex;gap:3px;height:14px;margin-bottom:14px}
+.dz-bar a{background:var(--pc);border-radius:4px;min-width:6px;transition:filter .15s,transform .15s}
+.dz-bar a:hover{filter:brightness(1.2);transform:scaleY(1.25)}
+.dz-legend{display:flex;flex-direction:column}
+.dz-legend a{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:.88rem;color:var(--ink-dim)}
+.dz-legend a:hover{color:var(--ink)}
+.dz-legend i{width:8px;height:8px;border-radius:3px;background:var(--pc)}
+.dz-legend span{flex:1}
+.dz-legend b{color:var(--ink);font-family:'IBM Plex Mono',monospace;font-weight:600}
+.dz-funnel{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:14px;padding-top:14px;border-top:1px solid var(--hairline)}
+.dz-funnel div{display:flex;flex-direction:column;align-items:center;text-align:center;flex:1}
+.dz-funnel b{font:800 1.4rem 'Archivo','IBM Plex Sans',sans-serif}
+.dz-funnel span{font-size:.7rem;color:var(--ink-faint);line-height:1.3}
+.dz-funnel i{font-style:normal;color:var(--ink-faint)}
+.dz-rej{display:block;margin-top:12px;font-size:.78rem;color:var(--ink-faint)}
+.dz-rej:hover{color:var(--ink)}
+.dz-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dz-stat{display:flex;flex-direction:column;gap:2px;padding:12px;border-radius:12px;background:var(--glass)}
+.dz-stat:hover{background:var(--glass-strong)}
+.dz-stat-l{font-size:.76rem;color:var(--ink-faint)}
+.dz-stat b{font:800 1.6rem/1.1 'Archivo','IBM Plex Sans',sans-serif}
+.dz-d{font-size:.68rem;color:var(--ink-faint);font-family:'IBM Plex Mono',monospace}
+.dz-d.up{color:var(--go-text,#54b948)}
+.dz-d.down{color:#f5a524}
+@media (max-width:980px){.dz-grid{grid-template-columns:1fr}.dz-next{padding:18px}.dz-next-t{font-size:1.2rem}}
+
+/* Kanban: klik na naslov kolone prikazuje samo tu kolonu */
+a.col-head{color:inherit;text-decoration:none;cursor:pointer}
+.col-x{margin-left:auto;font-size:.72rem;color:var(--ink-faint);opacity:0;transition:opacity .15s}
+a.col-head:hover .col-x,.board-focus .col-x{opacity:1}
+a.col-head:hover .t{color:var(--ink)}
+.board-focus .col-head .n{margin-left:8px}
+.board-focus{grid-template-columns:1fr!important}
+.board-focus .col-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;align-items:start}
+.board-focus .card-mini{margin:0}
+.board-focus .card-mini .name{font-size:1.02rem}
+.ci-full{gap:6px}
+.ci-i.est{color:var(--go-text,#54b948);border-color:color-mix(in srgb,var(--go) 40%,transparent)}
+.ci-i.more{cursor:help}
+/* Izbačeni: zeleno Vrati, crveno Obriši trajno */
+.ex-acts{display:flex;gap:6px;justify-content:flex-end}
+.ex-acts form{margin:0}
+.ex-restore{background:color-mix(in srgb,#54b948 16%,transparent);color:#54b948;border:1px solid color-mix(in srgb,#54b948 45%,transparent)}
+.ex-restore:hover{background:#54b948;color:#0c2309}
+.ex-purge{background:color-mix(in srgb,#ff2800 12%,transparent);color:#ff2800;border:1px solid color-mix(in srgb,#ff2800 40%,transparent)}
+.ex-purge:hover,.ex-purge.armed{background:#ff2800;color:#fff}
+/* Zakazivanje intervjua u prozoru */
+.iv-dlg{width:min(640px,calc(100vw - 32px));padding:22px 24px;border-radius:18px;border:1px solid rgba(255,255,255,.14);color:var(--ink);
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0)),var(--surface);box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.iv-dlg::backdrop{background:rgba(0,0,0,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.iv-dlg[open]{animation:dlgIn .2s cubic-bezier(.2,.8,.2,1)}
+@keyframes dlgIn{from{opacity:0;transform:translateY(10px) scale(.98)}}
+.iv-dlg-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.iv-dlg-h h3{margin:0;font-size:1.15rem}
+.iv-dlg-x{all:unset;cursor:pointer;font-size:1.4rem;line-height:1;color:var(--ink-faint);padding:2px 8px;border-radius:8px}
+.iv-dlg-x:hover{color:var(--ink);background:var(--glass)}
+.iv-dlg form{margin:0}
+.calx-add{all:unset;position:absolute;top:6px;right:6px;width:22px;height:22px;display:grid;place-items:center;border-radius:7px;font-size:.95rem;color:var(--ink-faint);opacity:0;cursor:pointer;transition:opacity .12s}
+.calx-day:hover .calx-add,[class*="calx-d"]:hover>.calx-add{opacity:1}
+.calx-add:hover{background:var(--go);color:#0c2309}
+.vz-st{font-size:.72rem;padding:2px 9px;border-radius:20px;border:1px solid var(--hairline-strong);color:var(--ink-faint)}
+.vz-st.on{color:#54b948;border-color:color-mix(in srgb,#54b948 45%,transparent)}
+.calx-day{position:relative}

@@ -122,6 +122,9 @@ export interface ExcludedRow {
   reason: string | null;
   url: string | null;
   created_at: string;
+  found_at: string | null;
+  job_json: string | null;
+  hidden: number;
 }
 
 export interface RunRow {
