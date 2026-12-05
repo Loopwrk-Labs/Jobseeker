@@ -774,6 +774,20 @@ jobRoutes.get('/jobs/:id', async (c) => {
                 <NextSteps raw={job.next_step} due={!!due} />
               </div>
             )}
+            {job.follow_up_text && ['applied', 'interview'].includes(job.status) && (
+              <div class="panel fu-panel" id="followup">
+                <div class="panel-head"><h3>Follow-up poruka</h3><span class="faint mono" style="font-size:.7rem">šalješ ti · kopiraj i nalepi</span></div>
+                {job.follow_up_to && <div class="fu-row"><span class="k">Kome</span><span>{job.follow_up_to}</span></div>}
+                {job.follow_up_subject && <div class="fu-row"><span class="k">Naslov</span><span>{job.follow_up_subject}</span><button type="button" class="btn btn-line btn-sm" data-copy-text={job.follow_up_subject}>Kopiraj</button></div>}
+                <form method="post" action={`/jobs/${id}/follow-up`}>
+                  <textarea name="follow_up_text" id={`fu-${id}`} rows={9}>{job.follow_up_text}</textarea>
+                  <div class="form-actions" style="justify-content:space-between">
+                    <button type="button" class="btn btn-go btn-sm" data-copy={`fu-${id}`}>Kopiraj poruku</button>
+                    <span style="display:flex;gap:8px"><button type="submit" class="btn btn-line btn-sm">Sačuvaj izmene</button><button type="submit" name="sent" value="1" class="btn btn-line btn-sm" data-confirm="Označi kao poslato?">Poslao sam</button></span>
+                  </div>
+                </form>
+              </div>
+            )}
 
             <nav class="tabs">
               {TABS.map(([k, l]) => (
@@ -1176,6 +1190,23 @@ jobRoutes.post('/jobs/:id/trust', async (c) => {
   if (!r.meta.changes) return c.redirect('/jobs');
   await addEvent(c.env.DB, id, user.name, `Legitimnost: ${t ? { ok: 'firma proverena', caution: 'oprez', scam: 'verovatno prevara' }[t] : 'nije provereno'} (ručno).`);
   return c.redirect(`/jobs/${id}?ok=trust#legitimnost`);
+});
+
+jobRoutes.post('/jobs/:id/follow-up', async (c) => {
+  const id = Number(c.req.param('id'));
+  const b = await c.req.parseBody();
+  const user = c.get('user') as SessionUser;
+  const text = String(b.follow_up_text ?? '').trim().slice(0, 6000);
+  if (b.sent === '1') {
+    const next = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    await c.env.DB.batch([
+      c.env.DB.prepare("UPDATE jobs SET follow_up_text = NULL, follow_up_subject = NULL, follow_up_to = NULL, follow_up_on = ?, updated_at = datetime('now') WHERE id = ?").bind(next, id),
+      c.env.DB.prepare('INSERT INTO job_events (job_id, actor, body) VALUES (?, ?, ?)').bind(id, user.name, `Follow-up poslat. Sledeća provera ${next.split('-').reverse().join('.')}.`),
+    ]);
+    return c.redirect(`/jobs/${id}`);
+  }
+  await c.env.DB.prepare("UPDATE jobs SET follow_up_text = ?, updated_at = datetime('now') WHERE id = ?").bind(text || null, id).run();
+  return c.redirect(`/jobs/${id}#followup`);
 });
 
 jobRoutes.post('/jobs/:id/status', async (c) => {

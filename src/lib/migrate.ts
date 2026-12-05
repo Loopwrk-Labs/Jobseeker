@@ -17,6 +17,7 @@ import m13 from '../../migrations/0014_process.sql';
 import m14 from '../../migrations/0015_market.sql';
 import m15 from '../../migrations/0016_excluded_more.sql';
 import m16 from '../../migrations/0017_tenants.sql';
+import m17 from '../../migrations/0018_follow_up_text.sql';
 
 const MIGRATIONS: [string, string][] = [
   ['0001_init.sql', m0],
@@ -36,6 +37,7 @@ const MIGRATIONS: [string, string][] = [
   ['0015_market.sql', m14],
   ['0016_excluded_more.sql', m15],
   ['0017_tenants.sql', m16],
+  ['0018_follow_up_text.sql', m17],
 ];
 
 /** Split a migration file into statements (no triggers in this project, so ';' at line end is safe). */
