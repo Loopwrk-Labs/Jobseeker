@@ -113,6 +113,7 @@ export function CalcPanel({ fx, offer, mode: modeIn = 'emp', compact = false, in
           <span id="hoursWrap" class="calc-ask-sub" hidden>
             <input id="hours" class="calc-hrs" inputmode="decimal" value="40" aria-label="Sati nedeljno" /> h nedeljno
           </span>
+          <label class="calc-ask-sub calc-u40"><input type="checkbox" id="under40" /> imam manje od 40 godina<span class="calc-i" data-tip="Za godišnji porez na dohodak: ko 31.12. ima manje od 40 godina ima duplo veći prag (oko 10,9 mil. RSD umesto 5,4 mil.).">i</span></label>
           {offer && !offer.estimate && (
             <span class="calc-ask-sub">
               <input id="markup" class="calc-hrs" inputmode="decimal" aria-label="Iznad oglasa, %" /> % iznad {offer.estimate ? 'gornje granice tržišta' : 'oglasa'}

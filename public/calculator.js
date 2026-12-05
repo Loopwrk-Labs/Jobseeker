@@ -24,9 +24,10 @@
 
   // Gruba procena godišnjeg poreza na dohodak za zaposlene (ZPDG čl. 87–88):
   // osnovica = godišnji neto − prag; lični odbitak 40% prosečne godišnje zarade (najviše 50% osnovice);
-  // 10% do 6 prosečnih godišnjih zarada, 15% iznad. Bez olakšice za mlađe od 40 i izdržavane članove.
-  function annualTax(monthlyNet) {
-    var base = monthlyNet * 12 - P.annualThreshold;
+  // 10% do 6 prosečnih godišnjih zarada, 15% iznad. Mlađima od 40 (na dan 31.12.) osnovica se dodatno
+  // umanjuje za još tri prosečne godišnje zarade. Bez odbitka za izdržavane članove.
+  function annualTax(monthlyNet, under40) {
+    var base = monthlyNet * 12 - P.annualThreshold * (under40 ? 2 : 1);
     if (base <= 0) return 0;
     var taxable = base - Math.min(0.4 * P.avgAnnual, 0.5 * base);
     var band = 6 * P.avgAnnual; // 10% na oporezivi dohodak do 6 prosečnih godišnjih zarada, 15% iznad (ZPDG čl. 88)
@@ -182,13 +183,14 @@
   var LS_KEY = "jobseeker.calc.v3";
   var DEFAULTS = {
     platformPct: 0, channelPct: 1, atmPerMonth: 2, hours: 40, markup: 15,
-    pausalMonthly: 60000, accountantPausal: 0,
+    pausalMonthly: 60000,
+    accountantPausal: 6000,
     lzGross: 51297, accountantKnjige: 15000, otherKnjige: 3000,
     dirGross: 88265, accountantDoo: 25000, otherDoo: 5000,
     vatExtra: 8000
   };
   var KEYS = Object.keys(DEFAULTS);
-  var CHECKS = ["vatKnjige", "vatDoo", "insuredElsewhere"];
+  var CHECKS = ["vatKnjige", "vatDoo", "insuredElsewhere", "under40"];
   var FALLBACK_RATES = { EUR: 117.2, USD: 101, GBP: 134 };
   var CONTR = ["pausal", "knjige", "doo", "frilenser"];
 
@@ -198,10 +200,13 @@
     if (!s || typeof s !== "object") s = {};
     // prenesi stara podešavanja (v2)
     try { var old = JSON.parse(localStorage.getItem("jobseeker.calc.v2") || "{}"); if (s.pausalMonthly == null && old.pausalMonthly != null) { s.pausalMonthly = old.pausalMonthly; s.markup = old.markup; s.hours = old.hours; } } catch (e) { /* ignore */ }
+    // Ranije je knjigovođa za paušal bio 0; zameni tu staru podrazumevanu vrednost procenom.
+    if (s.acctV !== 2 && s.accountantPausal === 0) delete s.accountantPausal;
     var out = Object.assign({}, DEFAULTS);
     KEYS.forEach(function (k) { if (typeof s[k] === "number" && isFinite(s[k])) out[k] = s[k]; });
     CHECKS.forEach(function (k) { out[k] = !!s[k]; });
     out.channel = CHANNELS[s.channel] ? s.channel : "bank";
+    out.acctV = 2;
     return out;
   }
   function save(st) { try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch (e) { /* radi i bez storage-a */ } }
@@ -446,8 +451,9 @@
       if (sel === "frilenser") notes.push("Prijava i plaćanje kvartalno preko portala Frilenseri. Isplata preko Payoneera, PayPala ili Wise-a ne menja poresku obavezu.");
       if ((sel === "knjige" && $("vatKnjige").checked) || (sel === "doo" && $("vatDoo").checked)) notes.push("PDV: za usluge stranoj firmi mesto prometa je u inostranstvu, pa na fakturu ne ide PDV. Ulazak u PDV donosi uglavnom skuplju knjigovodstvenu uslugu.");
       if (mine.profit != null && mine.profit < 0) notes.unshift("!Troškovi firme i plata su veći od prihoda: gubitak od " + fmt(-mine.profit, "RSD") + " mesečno.");
-      var at = sel === "emp" || sel === "knjige" || sel === "frilenser" ? annualTax(mine.net) : 0;
-      if (at > 0) notes.push("Godišnji porez na dohodak (plaćaš sam, do 15. maja): ≈ " + fmt(at / 12 / ro, other) + " mesečno manje od iznosa iznad. Bez olakšica; prag je za 2025.");
+      var at = sel === "emp" || sel === "knjige" || sel === "frilenser" ? annualTax(mine.net, $("under40") && $("under40").checked) : 0;
+      if (at > 0) notes.push("Godišnji porez na dohodak (plaćaš sam, do 15. maja): ≈ " + fmt(at / 12 / ro, other) + " mesečno manje od iznosa iznad" + ($("under40") && $("under40").checked ? ", sa olakšicom za mlađe od 40" : "; ako imaš manje od 40 godina, štikliraj to gore") + ". Prag i odbici su za 2025.");
+      else if ((sel === "emp" || sel === "knjige" || sel === "frilenser") && mine.net * 12 > P.annualThreshold) notes.push("Godišnji porez na dohodak: ne plaćaš ga, jer si ispod praga" + ($("under40") && $("under40").checked ? " za mlađe od 40" : "") + ".");
       $("calcOut").innerHTML = html.join("");
       $("calcNotes").innerHTML = notes.map(function (n) { return n.charAt(0) === "!" ? '<li class="calc-warn">' + esc(n.slice(1)) + "</li>" : "<li>" + esc(n) + "</li>"; }).join("");
 
