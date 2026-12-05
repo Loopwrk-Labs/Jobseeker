@@ -1310,3 +1310,5 @@ a.col-head:hover .t{color:var(--ink)}
 .fu-row{display:flex;align-items:center;gap:12px;margin:0 0 8px;font-size:.9rem}
 .fu-row .k{font-family:'IBM Plex Mono',monospace;font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);min-width:64px}
 .fu-panel textarea{width:100%;font:inherit;font-size:.92rem;line-height:1.5;margin-top:4px}
+@media (max-width:700px){.content>.page-head{padding-left:0}.content>.page-head>.ph-ic{display:none}}
+@media (max-width:700px){.calx-head{flex-wrap:wrap;row-gap:8px}}
