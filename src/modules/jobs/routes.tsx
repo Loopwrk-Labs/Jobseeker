@@ -210,6 +210,9 @@ export function calcLink(j: JobRow): string {
   return `/calculator?${q}`;
 }
 
+const GRP_TITLE = { head: 'Head/Senior', mid: 'Mid', junior: 'Junior ops/admin' } as const;
+const SORT_LABEL = { fit: 'Po oceni', found: 'Najnoviji', updated: 'Izmenjeni', company: 'Firma A–Z' } as const;
+
 function dueTag(j: JobRow) {
   if (j.status !== 'applied' || !j.follow_up_on) return null;
   const t = todayISO();
@@ -245,7 +248,9 @@ jobRoutes.get('/jobs', async (c) => {
   // Kanban (Tabla) is the default; the table is opt-in with ?view=grid.
   const view = c.req.query('view') === 'grid' ? 'grid' : 'board';
   const q = (c.req.query('q') ?? '').trim();
-  const level = isLevel(c.req.query('level')) ? (c.req.query('level') as 'head' | 'mid') : undefined;
+  // Nivo se bira u meniju levo (Svi oglasi → Head/Senior, Mid, Junior ops/admin). Stari ?level= i dalje radi.
+  const grpQ = c.req.query('grp') ?? c.req.query('level');
+  const grp = grpQ === 'head' || grpQ === 'mid' || grpQ === 'junior' ? grpQ : undefined;
   const sortQ = c.req.query('sort');
   const sort = sortQ === 'found' || sortQ === 'updated' || sortQ === 'company' ? sortQ : 'fit';
   const stQ = c.req.queries('status') ?? [];
@@ -256,7 +261,7 @@ jobRoutes.get('/jobs', async (c) => {
     ? (await c.env.DB.prepare('SELECT name FROM platforms WHERE id = ?').bind(platformQ).first<{ name: string }>())?.name ?? null
     : null;
   const platform = platformName ? platformQ : undefined;
-  const jobs = await listJobs(c.env.DB, { status: active, level, q: q || undefined, sort, platform });
+  const jobs = await listJobs(c.env.DB, { status: active, group: grp, q: q || undefined, sort, platform });
   const nextIv = new Map<number, string>();
   const mailInfo = new Map<number, { n: number; waiting: boolean }>();
   const hasPkg = new Set<number>();
@@ -274,7 +279,7 @@ jobRoutes.get('/jobs', async (c) => {
 
   const link = (over: Record<string, string | string[] | undefined>) => {
     const p = new URLSearchParams();
-    const merged: Record<string, string | string[] | undefined> = { view: view === 'grid' ? 'grid' : undefined, q: q || undefined, level, sort: sort === 'fit' ? undefined : sort, status: statusSel, platform: platform ? String(platform) : undefined, ...over };
+    const merged: Record<string, string | string[] | undefined> = { view: view === 'grid' ? 'grid' : undefined, q: q || undefined, grp, sort: sort === 'fit' ? undefined : sort, status: statusSel, platform: platform ? String(platform) : undefined, ...over };
     for (const [k, v] of Object.entries(merged)) {
       if (Array.isArray(v)) v.forEach((x) => p.append(k, x));
       else if (v) p.set(k, v);
@@ -294,49 +299,38 @@ jobRoutes.get('/jobs', async (c) => {
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
         <div class="page-head">
           <div>
-            <h1>Oglasi</h1>
+            <h1>{grp ? GRP_TITLE[grp] : 'Svi oglasi'}</h1>
             <div class="sub">
               {jobs.length} {statusSel.length ? 'u izabranim statusima' : view === 'board' ? 'ukupno' : 'aktivnih (bez odbijenih)'}
               {q ? ` · pretraga „${q}"` : ''}
             </div>
           </div>
+          <div class="jl-tools">
+            {platformName && <a href={link({ platform: undefined })} class="jl-tag" data-tip="Ukloni filter">{platformName} ×</a>}
+            <details class="dd jl-dd">
+              <summary>{statusSel.length ? `Status · ${statusSel.length}` : 'Status'}<span class="jl-car">▾</span></summary>
+              <div class="dd-menu">
+                {STATUSES.map((st) => (
+                  <a href={toggleStatus(st)} class="dd-opt"><span class="d" style={`--pc:${STATUS_COLOR[st]}`}></span>{STATUS_LABEL[st]}{statusSel.includes(st) && <span class="jl-chk">✓</span>}</a>
+                ))}
+                {statusSel.length > 0 && <a href={link({ status: [] })} class="dd-opt faint">Prikaži sve</a>}
+              </div>
+            </details>
+            {view === 'grid' && (
+              <details class="dd jl-dd">
+                <summary>{SORT_LABEL[sort]}<span class="jl-car">▾</span></summary>
+                <div class="dd-menu">
+                  {(['fit', 'found', 'updated', 'company'] as const).map((k) => (
+                    <a href={link({ sort: k === 'fit' ? undefined : k })} class="dd-opt">{SORT_LABEL[k]}{sort === k && <span class="jl-chk">✓</span>}</a>
+                  ))}
+                </div>
+              </details>
+            )}
+          </div>
           <div class="view-toggle">
             <a href={link({ view: undefined })} class={view === 'board' ? 'active' : ''}>Tabla</a>
             <a href={link({ view: 'grid' })} class={view === 'grid' ? 'active' : ''}>Tabela</a>
           </div>
-        </div>
-
-        <div class="toolbar">
-          {STATUSES.map((s) => (
-            <a href={toggleStatus(s)} class="chip" style={statusSel.includes(s) ? `border-color:${STATUS_COLOR[s]};color:var(--ink)` : ''}>
-              {STATUS_LABEL[s]}
-            </a>
-          ))}
-          <span class="faint mono" style="font-size:.7rem">|</span>
-          {platformName && (
-            <>
-              <a href={link({ platform: undefined })} class="chip" style="border-color:var(--ink);color:var(--ink)" title="Ukloni filter">Platforma: {platformName} ×</a>
-              <span class="faint mono" style="font-size:.7rem">|</span>
-            </>
-          )}
-          <a href={link({ level: undefined })} class="chip" style={!level ? 'border-color:var(--ink);color:var(--ink)' : ''}>Svi nivoi</a>
-          <a href={link({ level: 'head' })} class="chip" style={level === 'head' ? 'border-color:var(--ink);color:var(--ink)' : ''}>Head/Senior</a>
-          <a href={link({ level: 'mid' })} class="chip" style={level === 'mid' ? 'border-color:var(--ink);color:var(--ink)' : ''}>Mid</a>
-          {view === 'grid' && (
-            <>
-              <span class="faint mono" style="font-size:.7rem">|</span>
-              {(
-                [
-                  ['fit', 'Fit'],
-                  ['found', 'Najnoviji'],
-                  ['updated', 'Izmenjeni'],
-                  ['company', 'Firma A–Z'],
-                ] as const
-              ).map(([k, l]) => (
-                <a href={link({ sort: k === 'fit' ? undefined : k })} class="chip" style={sort === k ? 'border-color:var(--ink);color:var(--ink)' : ''}>{l}</a>
-              ))}
-            </>
-          )}
         </div>
 
         {jobs.length === 0 ? (

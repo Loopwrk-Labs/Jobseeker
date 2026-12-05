@@ -78,11 +78,16 @@
 // Sidebar: highlight the current page inside the active section (longest matching path wins).
 (function () {
   function markSub() {
-    var path = location.pathname, best = null, len = -1;
+    var path = location.pathname, grp = new URLSearchParams(location.search).get('grp') || new URLSearchParams(location.search).get('level') || '';
+    var best = null, len = -1;
     document.querySelectorAll('.subnav a[data-sub]').forEach(function (a) {
-      var h = a.getAttribute('data-sub');
-      if ((path === h || path.indexOf(h + '/') === 0) && h.length > len) { best = a; len = h.length; }
       a.classList.remove('on');
+      var h = a.getAttribute('data-sub'), i = h.indexOf('?');
+      var hp = i < 0 ? h : h.slice(0, i), hg = i < 0 ? '' : new URLSearchParams(h.slice(i)).get('grp') || '';
+      if (!(path === hp || path.indexOf(hp + '/') === 0)) return;
+      if (path === '/jobs' && hg !== grp) return; // nivo mora da se poklopi
+      var score = hp.length + (hg ? 100 : 0);
+      if (score > len) { best = a; len = score; }
     });
     if (best) best.classList.add('on');
   }

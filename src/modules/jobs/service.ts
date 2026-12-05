@@ -5,6 +5,8 @@ import { addDaysISO, todayISO } from '../../lib/format';
 export interface JobFilter {
   status?: JobStatus[];
   level?: JobLevel;
+  /** Search pillar: head = Head/Senior, mid = Mid (bez juniora), junior = Junior ops/admin (risks „Grupa: Junior“). */
+  group?: 'head' | 'mid' | 'junior';
   q?: string;
   sort?: 'fit' | 'found' | 'updated' | 'company';
   platform?: number;
@@ -21,6 +23,9 @@ export async function listJobs(db: D1Database, f: JobFilter = {}): Promise<JobRo
     where.push('level = ?');
     args.push(f.level);
   }
+  if (f.group === 'head') where.push("level = 'head'");
+  if (f.group === 'mid') where.push("level = 'mid' AND COALESCE(risks, '') NOT LIKE '%Grupa: Junior%'");
+  if (f.group === 'junior') where.push("COALESCE(risks, '') LIKE '%Grupa: Junior%'");
   if (f.platform) {
     where.push('platform_id = ?');
     args.push(f.platform);
