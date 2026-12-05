@@ -184,17 +184,24 @@
       if (/competenc|skills|ve[sš]tine/.test(t) && body.filter(Boolean).every((l) => /^[-*•]\s/.test(l))) {
         sectionHead(sec.title, first);
         const items = body.filter(Boolean).map((l) => l.replace(/^[-*•]\s+/, ''));
-        // Original 3 columns. If an item is too long for its column, the grid switches to 2 wider
-        // columns (same font) instead of wrapping or shrinking text.
-        const fit3 = items.every((it, k) => F.r.widthOfTextAtSize(plain(it), TS) <= [179, 164, 570 - (L + 359.5)][k % 3]);
-        const n = fit3 ? 3 : 2;
-        const cols = fit3 ? [L, L + 187.1, L + 359.5] : [L, L + (R - L) / 2 + 6];
-        const cw = fit3 ? [179, 164, 570 - (L + 359.5)] : [(R - L) / 2 - 6, (R - L) / 2 - 6];
-        for (let i = 0; i < items.length; i += n) {
-          const cells = cols.map((_, c) => (i + c < items.length ? wrap(inline(items[i + c]), F.r, TS, cw[c]) : []));
+        // Always 3 columns, like the original. If items are too long for the original column positions,
+        // the columns are re-spaced to the content and, if needed, the font of the grid gets smaller
+        // (one size for the whole grid) so every item stays on one line.
+        const base = [179, 164, 570 - (L + 359.5)];
+        const need = [0, 1, 2].map((c) => Math.max(0, ...items.filter((_, k) => k % 3 === c).map((it) => F.r.widthOfTextAtSize(plain(it), TS))));
+        let cols = [L, L + 187.1, L + 359.5], cw = base, fs = TS;
+        if (need.some((n, c) => n > base[c])) {
+          const gap = 12, avail = 558 - L - 2 * gap, sum = need[0] + need[1] + need[2];
+          fs = sum > avail ? Math.max(7.5, (TS * avail) / sum) : TS;
+          const k = fs / TS, n2 = need.map((n) => n * k), extra = Math.max(0, avail - (n2[0] + n2[1] + n2[2]) - (558 - R)) / 3;
+          cw = n2.map((n) => n + extra);
+          cols = [L, L + cw[0] + gap, L + cw[0] + cw[1] + 2 * gap];
+        }
+        for (let i = 0; i < items.length; i += 3) {
+          const cells = cols.map((_, c) => (i + c < items.length ? wrap(inline(items[i + c]), F.r, fs, cw[c] + 1) : []));
           const rows = Math.max(1, ...cells.map((x) => x.length));
           ensure(LH * rows);
-          cells.forEach((lines, c) => lines.forEach((ln, k) => drawLine(ln, cols[c], y + k * LH, TS, K_ROBOTO, false)));
+          cells.forEach((lines, c) => lines.forEach((ln, k) => drawLine(ln, cols[c], y + k * LH, fs, K_ROBOTO, false)));
           y += LH * rows;
         }
         return;
