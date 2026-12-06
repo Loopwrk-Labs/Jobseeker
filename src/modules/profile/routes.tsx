@@ -69,7 +69,109 @@ function settingPage(key: 'profile' | 'procedure') {
   };
 }
 
-profileRoutes.get('/profile', settingPage('profile'));
+/** Profile as a page about you: hero, result cards, sections as cards. Raw text stays behind "Izmeni". */
+function splitSections(md: string) {
+  const lines = md.replace(/\r/g, '').split('\n');
+  const name = (lines.find((l) => /^#\s/.test(l)) ?? '').replace(/^#\s+/, '').trim();
+  const intro: string[] = [];
+  const secs: { title: string; body: string }[] = [];
+  let cur: { title: string; body: string } | null = null;
+  for (const l of lines) {
+    if (/^#\s/.test(l)) continue;
+    if (/^##\s/.test(l)) { cur = { title: l.replace(/^##\s+/, '').trim(), body: '' }; secs.push(cur); continue; }
+    if (cur) cur.body += l + '\n'; else intro.push(l);
+  }
+  return { name, intro: intro.join('\n').trim(), secs };
+}
+const bullets = (b: string) => b.split('\n').filter((l) => /^\s*[-*]\s/.test(l) && !/^\s{2,}/.test(l)).map((l) => l.replace(/^\s*[-*]\s+/, '').trim());
+const strip = (t: string) => t.replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+function bigOf(t: string): string | null {
+  const m = t.match(/(\d+\s*%|more than \d+ points|\d+\+?\s*(people|employees|members|apps|teams|years)|0 to \d+\+?)/i);
+  if (!m) return null;
+  return m[1].replace(/more than (\d+) points/i, '+$1 poena').replace(/0 to (\d+\+?)/i, '0 → $1');
+}
+
+profileRoutes.get('/profile', async (c) => {
+  const user = c.get('user') as SessionUser;
+  if (c.req.query('edit') === 'profile') return settingPage('profile')(c);
+  const [data, cv] = await Promise.all([
+    getSetting(c.env.DB, 'profile'),
+    c.env.DB.prepare('SELECT name, updated_at FROM cv_versions ORDER BY is_default DESC, updated_at DESC LIMIT 1').first<{ name: string; updated_at: string }>(),
+  ]);
+  const ok = c.req.query('ok');
+  const md = data?.value ?? '';
+  const { name, intro, secs } = splitSections(md);
+  const get = (re: RegExp) => secs.find((x) => re.test(x.title));
+  const headline = strip(get(/^headline/i)?.body.trim() ?? '');
+  const summary = strip(get(/^summary/i)?.body.trim() ?? '');
+  const results = bullets(get(/^results?|rezultat/i)?.body ?? '').map(strip);
+  const comps = (get(/competenc|kompeten/i)?.body ?? '').split(/[;\n]/).map((x) => strip(x).replace(/^[-*]\s*/, '').trim()).filter(Boolean);
+  const tools = (get(/^tools|alati/i)?.body ?? '').split(/[,\n·]/).map((x) => strip(x).replace(/^(AI|[A-Za-z ]{2,12}):\s*/, '').trim()).filter((x) => x && x.length < 40);
+  const shown = /^(headline|summary|results?|rezultat|key competencies|competencies|kompetencije|tools|alati)/i;
+  const rest = secs.filter((x) => !shown.test(x.title) && x.body.trim());
+  const stale = cv && data && Date.parse(cv.updated_at.replace(' ', 'T') + 'Z') > Date.parse(data.updated_at.replace(' ', 'T') + 'Z');
+  return c.html(
+    <Layout title="Profil" active="profile" user={user}>
+      <Topbar crumb={<><a href="/profile">Ja</a> / <b>Profil</b></>} />
+      {raw(`<script>if(location.hash==='#procedure')location.replace('/procedure')</script>`)}
+      <div class="content dz mt pf">
+        {ok && <Flash>Sačuvano. Agent koristi novu verziju od sledećeg pokretanja.</Flash>}
+        <header class="dz-hero">
+          <div class="dz-hero-t">
+            <div class="dz-date">Ja · Profil{intro ? ` · ${strip(intro.split('\n')[0])}` : ''}</div>
+            <h1>{name || user.name}</h1>
+            <p class="dz-lede">{headline || 'Dodaj naslov (## Headline) u profil.'}</p>
+          </div>
+          <span class="pf-head-a">
+            {data && <span class="faint mono" style="font-size:.7rem">izmenjeno {fmtDateTime(data.updated_at)}</span>}
+            <a href="/profile?edit=profile#profile" class="btn btn-line btn-sm">Izmeni tekst</a>
+          </span>
+        </header>
+        {stale && (
+          <section class="dz-next k-follow">
+            <div class="dz-next-l">
+              <span class="dz-next-k">Prvo ovo · Profil</span>
+              <div class="dz-next-t">CV „{cv!.name}“ je noviji od profila</div>
+              <div class="dz-next-s">Agent piše prijave iz profila, a ne iz CV-a. Proveri da li je u profilu sve što je novo u CV-u.</div>
+            </div>
+            <div class="dz-next-a"><a href="/profile?edit=profile#profile" class="btn btn-go">Ažuriraj profil →</a></div>
+          </section>
+        )}
+        {results.length > 0 && (
+          <section class="pf-results">
+            {results.slice(0, 6).map((r) => {
+              const big = bigOf(r);
+              return <div class="pf-res">{big && <b>{big}</b>}<span>{r}</span></div>;
+            })}
+          </section>
+        )}
+        {summary && <div class="panel pf-sum"><div class="dz-h">Ukratko</div><p>{summary}</p></div>}
+        <div class="pf-grid">
+          {rest.map((x) => (
+            <div class="panel pf-card">
+              <div class="dz-h">{x.title}</div>
+              <div class="prose" style="padding:0">{raw(renderMarkdown(x.body))}</div>
+            </div>
+          ))}
+          {comps.length > 0 && (
+            <div class="panel pf-card">
+              <div class="dz-h">Ključne kompetencije</div>
+              <div class="pf-chips">{comps.map((t) => <span>{t}</span>)}</div>
+            </div>
+          )}
+          {tools.length > 0 && (
+            <div class="panel pf-card">
+              <div class="dz-h">Alati</div>
+              <div class="pf-chips sm">{tools.map((t) => <span>{t}</span>)}</div>
+            </div>
+          )}
+        </div>
+        {!md && <div class="panel faint">Profil je prazan. Klikni „Izmeni tekst“ ili ga popuni iz CV-a na stranici CV i materijali.</div>}
+        <p class="faint" style="font-size:.82rem;margin:0">Agent pre svakog rada čita ovaj profil i iz njega piše cover lettere, odgovore i prilagođene CV-eve. Ništa što ovde ne piše ne sme da izmisli.</p>
+      </div>
+    </Layout>,
+  );
+});
 profileRoutes.get('/procedure', settingPage('procedure'));
 
 profileRoutes.post('/profile/:key', async (c) => {

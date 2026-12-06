@@ -181,7 +181,6 @@ statsRoutes.get('/stats', async (c) => {
   const tot = aggregate(jobs, () => 'Sve')[0] ?? { key: '', total: 0, applied: 0, responded: 0, interviews: 0, offers: 0 };
   const rejectedAfter = jobs.filter((j) => applied(j) && j.status === 'rejected').length;
 
-  const tab = (['pregled', 'grafikoni', 'tabele'] as const).find((t) => t === c.req.query('tab')) ?? 'pregled';
 
   // Applications per week, last 12 weeks, stacked by outcome.
   const outcome = (j: J) => (j.status === 'offer' || interviewed(j) ? 'iv' : j.status === 'rejected' ? 'rej' : 'wait');
@@ -211,86 +210,101 @@ statsRoutes.get('/stats', async (c) => {
     ['Ponuda', tot.offers, 'var(--go)'],
   ] as const;
 
-  const TABS: [string, string][] = [['pregled', 'Pregled'], ['grafikoni', 'Grafikoni'], ['tabele', 'Tabele']];
+  const rated = (rows: Agg[]) => rows.filter((r) => r.applied >= 3 && r.key !== 'Nepoznato').map((r) => ({ ...r, rate: pct(r.responded, r.applied) })).sort((a, b) => b.rate - a.rate || b.applied - a.applied);
+  const srcR = rated(aggregate(jobs, platform));
+  const grpR = rated(byGroup);
+  const best = srcR[0], worst = srcR.length > 1 ? srcR[srcR.length - 1] : null;
+  const bestG = grpR[0];
+  const respRate = pct(tot.responded, tot.applied);
+  const ivRate = pct(tot.interviews, tot.applied);
+  const lede = tot.applied
+    ? `Odgovor stiže na ${respRate}% prijava, a do intervjua dolazi ${ivRate}%. ${bestG ? `Najbolje ti ide grupa ${bestG.key} (${bestG.rate}% odgovora).` : ''} Tišina se ne računa kao odgovor.`
+    : 'Kad pošalješ prve prijave, ovde se vidi šta donosi odgovore, a šta ne.';
+  const RateList = ({ rows }: { rows: (Agg & { rate: number })[] }) => (
+    <div class="sx-rates">
+      {rows.slice(0, 7).map((r) => (
+        <div class="sx-rate">
+          <span class="l">{r.key}</span>
+          <span class="bar"><i style={`width:${Math.max(r.rate, 2)}%`}></i></span>
+          <b>{r.rate}%</b>
+          <span class="n faint">{r.responded}/{r.applied}</span>
+        </div>
+      ))}
+      {rows.length === 0 && <div class="faint" style="font-size:.86rem">Treba bar 3 prijave po grupi da bi poređenje imalo smisla.</div>}
+    </div>
+  );
 
   return c.html(
     <Layout title="Statistika" active="stats" user={user}>
       <Topbar crumb={<><a href="/profile">Ja</a> / <b>Statistika</b></>} />
-      <div class="content" style="max-width:1140px">
-        <div class="page-head">
-          <div>
-            <h1>Statistika</h1>
-            <div class="sub">Odgovor = intervju, ponuda ili odbijenica posle prijave. Tišina se ne računa kao odgovor.</div>
+      <div class="content dz mt">
+        <header class="dz-hero">
+          <div class="dz-hero-t">
+            <div class="dz-date">Ja · Statistika</div>
+            <h1>{tot.applied} {tot.applied === 1 ? 'prijava' : 'prijava'} → {tot.interviews} {tot.interviews === 1 ? 'intervju' : 'intervjua'}{tot.offers ? ` → ${tot.offers} ${tot.offers === 1 ? 'ponuda' : 'ponude'}` : ''}</h1>
+            <p class="dz-lede">{lede}</p>
           </div>
-        </div>
-        <nav class="tabs st-tabs">{TABS.map(([k, l]) => <a href={`/stats?tab=${k}`} class={tab === k ? 'on' : ''}>{l}</a>)}</nav>
-
-        {tab === 'pregled' && (
-          <>
-            <div class="tiles six-m st-tiles">
-              {[
-                ['Pronađeno', tot.total, null, 'var(--stage-new)'],
-                ['Poslato', tot.applied, tot.total ? `${pct(tot.applied, tot.total)}% pronađenih` : null, 'var(--stage-contacted)'],
-                ['Odgovorili', tot.responded, tot.applied ? `${pct(tot.responded, tot.applied)}% od poslatih` : null, '#f5a524'],
-                ['Intervju', tot.interviews, tot.applied ? `${pct(tot.interviews, tot.applied)}% od poslatih` : null, '#4f8cff'],
-                ['Odbijeno', rejectedAfter, tot.applied ? `${pct(rejectedAfter, tot.applied)}% od poslatih` : null, 'var(--bad)'],
-                ['Ponuda', tot.offers, null, 'var(--go)'],
-              ].map(([l, n, sub, col]) => (
-                <div class="tile st-tile" style={`--tc:${col}`}><div class="num">{n}</div><div class="lbl">{l}</div>{sub && <div class="st-sub">{sub}</div>}</div>
-              ))}
+        </header>
+        {best && (
+          <section class="dz-next k-review">
+            <div class="dz-next-l">
+              <span class="dz-next-k">Šta radi</span>
+              <div class="dz-next-t">Najviše odgovora donosi {best.key}: {best.rate}% od {best.applied} prijava</div>
+              <div class="dz-next-s">{worst && worst.key !== best.key ? `Najslabije: ${worst.key}, ${worst.rate}% od ${worst.applied}. ` : ''}Računaju se izvori sa bar 3 prijave.</div>
             </div>
-            <div class="st-grid">
-              <div class="panel">
-                <div class="panel-head"><h3>Levak: od pronađenog do ponude</h3></div>
-                <div class="st-funnel">
-                  {funnel.map(([l, n, col]) => (
-                    <div class="st-frow"><span class="l">{l}</span><span class="bar"><i style={`width:${tot.total ? Math.max((n / tot.total) * 100, n ? 1.5 : 0) : 0}%;background:${col}`}></i></span><b>{n}</b></div>
-                  ))}
-                </div>
-              </div>
-              <div class="panel">
-                <div class="panel-head"><h3>Oglasi po fazama</h3></div>
-                <Donut parts={statusN.map((x) => ({ label: STATUS_LABEL[x.st], n: x.n, color: STATUS_COLOR[x.st] }))} />
-              </div>
-            </div>
-            <div class="panel">
-              <div class="panel-head"><h3>Odbijenice</h3></div>
-              <div class="st-kpis">
-                <div><b>{rejList.length}</b><span>ukupno</span></div>
-                <div><b>{rejGeneric}</b><span>generičkih</span></div>
-                <div><b>{rejList.length - rejGeneric}</b><span>konkretnih</span></div>
-                <div><b>{rejOpen}</b><span>bez tvog odgovora</span></div>
-              </div>
-            </div>
-          </>
+            <div class="dz-next-a"><a href="/platforms" class="btn btn-line">Platforme →</a></div>
+          </section>
         )}
-
-        {tab === 'grafikoni' && (
-          <>
-            <div class="legend st-legend"><i style="background:#4f8cff"></i>intervju ili ponuda <i style="background:var(--bad)"></i>odbijeno <i style="background:#f5a524"></i>čeka odgovor</div>
+        <div class="as-kpi sx-kpi">
+          {[
+            ['Poslato', tot.applied, `od ${tot.total} pronađenih`, 'var(--stage-contacted)'],
+            ['Odgovorili', tot.responded, `${respRate}% od poslatih`, '#f5a524'],
+            ['Intervju', tot.interviews, `${ivRate}% od poslatih`, '#4f8cff'],
+            ['Odbijeno', rejectedAfter, `${pct(rejectedAfter, tot.applied)}% od poslatih`, 'var(--bad)'],
+            ['Ponuda', tot.offers, tot.offers ? `${pct(tot.offers, tot.applied)}% od poslatih` : 'još nema', 'var(--go)'],
+          ].map(([l, n, sub, col]) => <div style={`--tc:${col}`}><b>{n}</b><span>{l} · {sub}</span></div>)}
+        </div>
+        <div class="dz-grid">
+          <div class="sx-main">
             <div class="panel">
-              <div class="panel-head"><h3>Prijave po mesecima, {year}.</h3></div>
-              <Stacked cols={months.map((m) => ({ label: MN[m.m], iv: m.iv, rej: m.rej, wait: m.wait, note: m.found ? `${m.found} pronađeno` : '' }))} />
-            </div>
-            <div class="panel">
-              <div class="panel-head"><h3>Prijave po nedeljama (poslednjih 12)</h3></div>
+              <div class="panel-head"><h3>Prijave po nedeljama</h3><span class="legend"><i style="background:#4f8cff"></i>intervju <i style="background:var(--bad)"></i>odbijeno <i style="background:#f5a524"></i>čeka</span></div>
               <Stacked cols={weeks.map((w) => ({ label: `${w.w.slice(8, 10)}.${w.w.slice(5, 7)}.`, iv: w.iv, rej: w.rej, wait: w.wait, note: '' }))} />
             </div>
-            <div class="st-grid">
-              <div class="panel">
-                <div class="panel-head"><h3>Poslato po izvoru</h3></div>
-                <HBars rows={bySource.map((r) => ({ label: r.key, a: r.applied, b: r.responded }))} />
-              </div>
-              <div class="panel">
-                <div class="panel-head"><h3>Poslato po grupi uloga</h3></div>
-                <HBars rows={byGroup.map((r) => ({ label: r.key, a: r.applied, b: r.responded }))} />
+            <div class="sx-two">
+              <div class="panel"><div class="panel-head"><h3>Stopa odgovora po izvoru</h3></div><RateList rows={srcR} /></div>
+              <div class="panel"><div class="panel-head"><h3>Stopa odgovora po grupi uloga</h3></div><RateList rows={grpR} /></div>
+            </div>
+          </div>
+          <aside class="dz-side">
+            <div class="dz-panel">
+              <div class="dz-panel-h">Levak</div>
+              <div class="st-funnel">
+                {funnel.map(([l, n, col]) => (
+                  <div class="st-frow"><span class="l">{l}</span><span class="bar"><i style={`width:${tot.total ? Math.max((n / tot.total) * 100, n ? 1.5 : 0) : 0}%;background:${col}`}></i></span><b>{n}</b></div>
+                ))}
               </div>
             </div>
-          </>
-        )}
-
-        {tab === 'tabele' && (
-          <>
+            <div class="dz-panel">
+              <div class="dz-panel-h">Oglasi po fazama</div>
+              <Donut parts={statusN.map((x) => ({ label: STATUS_LABEL[x.st], n: x.n, color: STATUS_COLOR[x.st] }))} />
+            </div>
+            <div class="dz-panel">
+              <div class="dz-panel-h">Odbijenice</div>
+              <div class="dz-stats">
+                <div class="dz-stat"><span class="dz-stat-l">ukupno</span><b>{rejList.length}</b></div>
+                <div class="dz-stat"><span class="dz-stat-l">generičkih</span><b>{rejGeneric}</b></div>
+                <div class="dz-stat"><span class="dz-stat-l">konkretnih</span><b>{rejList.length - rejGeneric}</b></div>
+                <div class="dz-stat"><span class="dz-stat-l">bez tvog odgovora</span><b>{rejOpen}</b></div>
+              </div>
+            </div>
+          </aside>
+        </div>
+        <details class="mt-add sx-more">
+          <summary class="mt-add-s">Sve tabele: meseci, odbijenice, iskustvo sa intervjuima, izvori, grupe, ugovori</summary>
+          <div class="panel">
+            <div class="panel-head"><h3>Prijave po mesecima, {year}.</h3></div>
+            <Stacked cols={months.map((m) => ({ label: MN[m.m], iv: m.iv, rej: m.rej, wait: m.wait, note: m.found ? `${m.found} pronađeno` : '' }))} />
+          </div>
         {rejList.length > 0 && (
           <div class="panel flush table-wrap" style="margin-bottom:16px">
             <div class="panel-head" style="padding:16px 16px 0"><h3>Odbijenice: {rejList.length} · generičkih {rejGeneric} · bez odgovora {rejOpen}</h3></div>
@@ -332,14 +346,12 @@ statsRoutes.get('/stats', async (c) => {
           </div>
         )}
 
-        <div class="legend" style="margin:0 0 10px"><i class="t-sent"></i>poslato <i class="t-resp"></i>odgovorili</div>
         <div class="stack">
           <Breakdown title="Po izvoru (platforma / ATS)" rows={aggregate(jobs, platform)} />
           <Breakdown title="Po grupi uloga" rows={aggregate(jobs, group)} />
           <Breakdown title="Po tipu ugovora" rows={aggregate(jobs, contract)} />
         </div>
-          </>
-        )}
+        </details>
       </div>
     </Layout>,
   );

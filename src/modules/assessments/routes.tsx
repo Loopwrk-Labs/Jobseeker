@@ -148,45 +148,76 @@ function TestForm({ r, jobs, back, jobId }: { r?: AssessmentRow; jobs: { id: num
 
 assessmentRoutes.get('/tests', async (c) => {
   const user = c.get('user') as SessionUser;
-  const kind = c.req.query('kind') ?? '';
   const job = Number(c.req.query('job') || 0) || undefined;
   const [{ results }, jobsRes] = await Promise.all([
-    c.env.DB.prepare(`SELECT ${COLS} FROM assessments a LEFT JOIN jobs j ON j.id = a.job_id ${kind && KINDS[kind] ? 'WHERE a.kind = ?' : ''} ORDER BY a.status = 'invited' DESC, COALESCE(a.taken_at, a.due_at, a.created_at) DESC`)
-      .bind(...(kind && KINDS[kind] ? [kind] : [])).all<AssessmentRow>(),
+    c.env.DB.prepare(`SELECT ${COLS} FROM assessments a LEFT JOIN jobs j ON j.id = a.job_id ORDER BY COALESCE(a.taken_at, a.due_at, a.created_at) DESC`).all<AssessmentRow>(),
     c.env.DB.prepare("SELECT id, company, title FROM jobs WHERE status <> 'rejected' OR id = ? ORDER BY company").bind(job ?? 0).all<{ id: number; company: string; title: string }>(),
   ]);
   const rows = results ?? [];
-  const all = kind ? (await c.env.DB.prepare('SELECT kind, status, percentile, reusable FROM assessments').all<{ kind: string; status: string; percentile: number | null; reusable: number }>()).results ?? [] : rows;
-  const done = all.filter((r) => r.status !== 'invited');
+  const invited = rows.filter((r) => r.status === 'invited').sort((a, b) => (a.due_at ?? '9999').localeCompare(b.due_at ?? '9999'));
+  const done = rows.filter((r) => r.status !== 'invited');
   const pct = done.filter((r) => r.percentile != null).map((r) => r.percentile!);
-  const invited = all.filter((r) => r.status === 'invited').length;
   const ok = c.req.query('ok');
+  const today = new Date().toISOString().slice(0, 10);
+  const daysTo = (d: string) => Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
+  const first = invited[0];
+  const byKind = Object.entries(KINDS).map(([k, label]) => {
+    const list = rows.filter((r) => r.kind === k);
+    const best = list.filter((r) => r.percentile != null).sort((a, b) => b.percentile! - a.percentile!)[0];
+    const withRes = list.filter((r) => r.score || r.result || r.percentile != null).length;
+    return { k, label, list, best, withRes };
+  }).filter((x) => x.list.length);
+  const lede = rows.length
+    ? `${done.length} ${done.length === 1 ? 'urađen test' : 'urađenih testova'}${invited.length ? `, ${invited.length} ${invited.length === 1 ? 'čeka' : 'čekaju'} tebe` : ''}. ${pct.length ? `Prosečan percentil ${Math.round(pct.reduce((a, b) => a + b, 0) / pct.length)}.` : 'Većina alata ne šalje rezultat kandidatu; dodaj screenshot kad ga dobiješ.'}`
+    : 'Ovde se skupljaju kognitivni, bihejvioralni i ostali testovi iz prijava, sa rezultatom i dokazom. Agent dodaje pozive na testove iz Gmail-a.';
   return c.html(
     <Layout title="Testovi" active="me" user={user}>
       <Topbar crumb={<><a href="/profile">Ja</a> / <b>Testovi</b></>} />
-      <div class="content">
+      <div class="content dz mt">
         {ok && <Flash>{ok === 'del' ? 'Test je obrisan.' : ok === 'big' ? 'Sačuvano, ali dokaz je veći od 1,5 MB pa nije dodat.' : 'Test je sačuvan.'}</Flash>}
-        <div class="page-head">
-          <div>
-            <h1>Testovi</h1>
-            <div class="sub">Kognitivni, bihejvioralni i ostali testovi iz prijava, sa rezultatom i dokazom da su urađeni. Agent dodaje pozive na testove iz Gmail-a.</div>
+        <header class="dz-hero">
+          <div class="dz-hero-t">
+            <div class="dz-date">Ja · Testovi</div>
+            <h1>{invited.length ? `${invited.length} ${invited.length === 1 ? 'test te čeka' : 'testa te čekaju'}` : 'Testovi i rezultati'}</h1>
+            <p class="dz-lede">{lede}</p>
           </div>
-        </div>
-        <div class="as-kpi">
-          <div><b>{done.length}</b><span>urađeno</span></div>
-          <div><b>{invited}</b><span>čeka (pozvan)</span></div>
-          <div><b>{pct.length ? Math.round(pct.reduce((a, b) => a + b, 0) / pct.length) : '—'}</b><span>prosečan percentil</span></div>
-          <div><b>{all.filter((r) => r.reusable).length}</b><span>može ponovo da se koristi</span></div>
-        </div>
-        <details class="panel" open={!!job || rows.length === 0}>
-          <summary class="panel-sum">+ Dodaj test</summary>
-          <div style="margin-top:12px"><TestForm jobs={jobsRes.results ?? []} back={job ? `/jobs/${job}?tab=intervjui` : '/tests'} jobId={job} /></div>
+        </header>
+        {first && (
+          <section class={`dz-next k-${first.due_at && daysTo(first.due_at) <= 2 ? 'follow' : 'todo'}${first.due_at && daysTo(first.due_at) < 0 ? ' urgent' : ''}`}>
+            <div class="dz-next-l">
+              <span class="dz-next-k">Prvo ovo · {KINDS[first.kind] ?? 'Test'}</span>
+              <div class="dz-next-t">{first.provider} · {first.company || first.job_company || 'bez firme'}</div>
+              <div class="dz-next-s">{first.due_at ? (daysTo(first.due_at) < 0 ? `Rok je prošao ${fmtDate(first.due_at)}.` : daysTo(first.due_at) === 0 ? 'Rok je danas.' : `Rok ${fmtDate(first.due_at)}, za ${daysTo(first.due_at)} ${daysTo(first.due_at) === 1 ? 'dan' : 'dana'}.`) : 'Bez roka.'} Kad ga uradiš, prebaci status na „urađen“.</div>
+            </div>
+            <div class="dz-next-a">
+              {first.link && safeUrl(first.link) && <a href={safeUrl(first.link)!} target="_blank" rel="noopener noreferrer" class="btn btn-go">Otvori test →</a>}
+              <a href={`/tests/${first.id}?back=/tests`} class={`btn ${first.link ? 'btn-line' : 'btn-go'}`}>Označi urađen</a>
+            </div>
+          </section>
+        )}
+        {byKind.length > 0 && (
+          <nav class="mt-tiles as-tiles" aria-label="Vrste testova">
+            {byKind.map((x) => (
+              <a href={`#k-${x.k}`} class="mt-tile">
+                <span class="mt-tile-b">
+                  <span class="mt-tile-t">{x.label}</span>
+                  <b>{x.list.length}</b>
+                  <span class="mt-tile-s">{x.best ? `najbolje ${x.best.percentile}. percentil (${x.best.provider})` : x.withRes ? `${x.withRes} sa rezultatom` : 'bez rezultata'}</span>
+                </span>
+              </a>
+            ))}
+          </nav>
+        )}
+        <details class="mt-add" open={!!job || rows.length === 0}>
+          <summary class="mt-add-s">+ Dodaj test</summary>
+          <TestForm jobs={jobsRes.results ?? []} back={job ? `/jobs/${job}?tab=intervjui` : '/tests'} jobId={job} />
         </details>
-        <div class="as-filter">
-          <a href="/tests" class={!kind ? 'on' : ''}>Svi</a>
-          {Object.entries(KINDS).map(([k, v]) => <a href={`/tests?kind=${k}`} class={kind === k ? 'on' : ''}>{v}</a>)}
-        </div>
-        <div class="panel"><AssessmentList rows={rows} back="/tests" /></div>
+        {byKind.map((x) => (
+          <section class="as-sec" id={`k-${x.k}`}>
+            <div class="mt-sec-h"><h2>{x.label}</h2><span class="faint">{x.list.length}</span></div>
+            <div class="panel"><AssessmentList rows={x.list} back="/tests" /></div>
+          </section>
+        ))}
       </div>
     </Layout>,
   );
