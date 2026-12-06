@@ -337,6 +337,7 @@ calendarRoutes.get('/calendar', async (c) => {
   const from = new Date(Date.UTC(gy, gm - 1, -7)).toISOString();
   const to = new Date(Date.UTC(gy, gm, 8)).toISOString();
   type JRow = { id: number; company: string; title: string; status: JobStatus };
+  const tsM = await c.env.DB.prepare("SELECT a.id, a.job_id, a.provider, a.due_at, COALESCE(a.company, j.company) AS company, j.status FROM assessments a LEFT JOIN jobs j ON j.id = a.job_id WHERE a.status = 'invited' AND a.due_at BETWEEN ? AND ?").bind(from.slice(0, 10), to.slice(0, 10)).all<{ id: number; job_id: number | null; provider: string; due_at: string; company: string | null; status: JobStatus | null }>().catch(() => ({ results: [] as { id: number; job_id: number | null; provider: string; due_at: string; company: string | null; status: JobStatus | null }[] }));
   const [ivM, fuM, apM, foM] = await Promise.all([
     c.env.DB.prepare('SELECT i.id, i.job_id, i.title, i.starts_at, i.with_whom, j.company, j.title AS job_title, j.status FROM interviews i LEFT JOIN jobs j ON j.id = i.job_id WHERE i.starts_at BETWEEN ? AND ?').bind(from, to).all<{ id: number; job_id: number | null; title: string | null; starts_at: string; with_whom: string | null; company: string | null; job_title: string | null; status: JobStatus | null }>(),
     c.env.DB.prepare("SELECT id, company, title, status, follow_up_on FROM jobs WHERE status = 'applied' AND follow_up_on BETWEEN ? AND ?").bind(from.slice(0, 10), to.slice(0, 10)).all<JRow & { follow_up_on: string }>(),
@@ -346,6 +347,7 @@ calendarRoutes.get('/calendar', async (c) => {
   const calEvents: CalEvent[] = [
     ...(ivM.results ?? []).map((r) => ({ day: dayKey(r.starts_at), kind: 'iv' as const, status: r.status ?? 'interview', time: hhmm(r.starts_at), label: r.company ?? r.title ?? 'Intervju', sub: [r.title, r.with_whom].filter(Boolean).join(' · ') || 'Intervju', href: r.job_id ? `/jobs/${r.job_id}?tab=intervjui#fb-${r.id}` : `/calendar?d=${dayKey(r.starts_at)}` })),
     ...(fuM.results ?? []).map((r) => ({ day: r.follow_up_on.slice(0, 10), kind: 'fu' as const, status: r.status, label: r.company, sub: r.title, href: `/jobs/${r.id}` })),
+    ...(tsM.results ?? []).map((r) => ({ day: r.due_at.slice(0, 10), kind: 'fu' as const, status: r.status ?? 'applied', label: r.company ?? r.provider, sub: `Rok za test: ${r.provider}`, href: r.job_id ? `/jobs/${r.job_id}?tab=intervjui#as-${r.id}` : `/tests/${r.id}` })),
     ...(apM.results ?? []).map((r) => ({ day: r.applied_at.slice(0, 10), kind: 'applied' as const, status: r.status, label: r.company, sub: r.title, href: `/jobs/${r.id}` })),
     ...(foM.results ?? []).map((r) => ({ day: r.found_at.slice(0, 10), kind: 'found' as const, status: r.status, label: r.company, sub: r.title, href: `/jobs/${r.id}` })),
   ];

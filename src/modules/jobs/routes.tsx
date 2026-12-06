@@ -9,6 +9,7 @@ import { CalcPanel, type CalcOffer } from '../calculator/view';
 import { parseRisks, parseHours, type Fact } from './facts';
 import { importFromUrl } from './import';
 import { JobDescription } from '../../views/jd';
+import { AssessmentList, assessmentsForJob } from '../assessments/routes';
 import { jobInterviews, extrasFor } from '../calendar/service';
 import { InterviewItem, InterviewForm } from '../calendar/routes';
 import { jobContacts, ContactChip, ContactForm } from '../contacts/routes';
@@ -712,6 +713,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
   const signals = scamSignals(job, people);
   const trustTop = job.trust === 'scam' || job.trust === 'caution' || signals.some((x) => x.level === 'red');
   const ivx = tab === 'intervjui' ? await extrasFor(c.env.DB, ivs.map((x) => x.id)) : { fb: new Map(), rec: new Map() };
+  const tests = tab === 'intervjui' ? await assessmentsForJob(c.env.DB, id) : [];
   const nextIv = ivs.find((x) => new Date(x.starts_at).getTime() > Date.now() - 2 * 3600e3);
   const ok = c.req.query('ok');
   const edit = c.req.query('edit') === '1';
@@ -970,6 +972,10 @@ jobRoutes.get('/jobs/:id', async (c) => {
 
                 {tab === 'intervjui' && (
                   <>
+                    <div class="panel" id="testovi">
+                      <div class="panel-head"><h3>Testovi</h3><a class="btn btn-line btn-sm" href={`/tests?job=${id}`}>+ Dodaj test</a></div>
+                      <AssessmentList rows={tests} compact back={`/jobs/${id}?tab=intervjui`} />
+                    </div>
                     <div class="panel">
                       <div class="panel-head"><h3>Intervjui</h3><AskClaude prompt={PROMPTS.prep(id, job.company, job.title)} label="Pripremi me za intervju" /></div>
                       {ivs.length === 0 && <div class="faint" style="font-size:.88rem;margin-bottom:10px">Nema zakazanih intervjua. Kad agent nađe poziv u mejlu, upisaće ga ovde.</div>}

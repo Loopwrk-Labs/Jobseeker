@@ -26,6 +26,7 @@ import { mailSyncRoutes } from './modules/emails/sync';
 import { notFoundPage } from './views/notfound';
 import { i18n } from './lib/i18n';
 import { userRoutes } from './modules/users/routes';
+import { assessmentRoutes } from './modules/assessments/routes';
 import { onboardingRoutes, onboardingDone } from './modules/onboarding/routes';
 import { dbFor, allDbs } from './lib/tenant';
 
@@ -123,6 +124,7 @@ app.route('/', profileRoutes);
 app.route('/', settingsRoutes);
 app.route('/', calculatorRoutes);
 app.route('/', materialsRoutes);
+app.route('/', assessmentRoutes);
 app.route('/', calendarRoutes);
 app.route('/', contactRoutes);
 app.route('/', statsRoutes);

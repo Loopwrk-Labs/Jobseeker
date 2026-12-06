@@ -11,7 +11,7 @@ const NAV_ITEMS = [
   { href: '/', key: 'dashboard', label: 'Danas', also: [] as string[], sub: [] as [string, string][] },
   { href: '/jobs', key: 'jobs', label: 'Oglasi', also: ['excluded'], sub: [['/jobs', 'Svi oglasi'], ['/jobs?grp=head', 'Head/Senior'], ['/jobs?grp=mid', 'Mid'], ['/jobs?grp=junior', 'Junior ops'], ['/jobs/new', 'Dodaj oglas'], ['/excluded', 'Izbačeni']] as [string, string][] },
   { href: '/calendar', key: 'calendar', label: 'Kalendar', also: ['contacts'], sub: [] as [string, string][] },
-  { href: '/profile', key: 'me', label: 'Ja', also: ['profile', 'materials', 'calculator', 'stats'], sub: [['/profile', 'Profil i postupak'], ['/materials', 'CV i materijali'], ['/calculator', 'Kalkulator plate'], ['/stats', 'Statistika']] as [string, string][] },
+  { href: '/profile', key: 'me', label: 'Ja', also: ['profile', 'materials', 'tests', 'calculator', 'stats'], sub: [['/profile', 'Profil i postupak'], ['/materials', 'CV i materijali'], ['/tests', 'Testovi'], ['/calculator', 'Kalkulator plate'], ['/stats', 'Statistika']] as [string, string][] },
   { href: '/agent', key: 'agent', label: 'Agent', also: ['search', 'platforms', 'gmail'], sub: [['/agent', 'Pokretanje'], ['/agent/log', 'Dnevnik'], ['/search', 'Pretraga po stubovima'], ['/platforms', 'Platforme'], ['/veze', 'Veze']] as [string, string][] },
 ] as const;
 
