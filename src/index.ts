@@ -27,6 +27,8 @@ import { notFoundPage } from './views/notfound';
 import { i18n } from './lib/i18n';
 import { userRoutes } from './modules/users/routes';
 import { assessmentRoutes } from './modules/assessments/routes';
+import { mlRoutes } from './modules/ml/routes';
+import { mlTick } from './lib/ml';
 import { onboardingRoutes, onboardingDone } from './modules/onboarding/routes';
 import { dbFor, allDbs } from './lib/tenant';
 
@@ -125,6 +127,7 @@ app.route('/', settingsRoutes);
 app.route('/', calculatorRoutes);
 app.route('/', materialsRoutes);
 app.route('/', assessmentRoutes);
+app.route('/', mlRoutes);
 app.route('/', calendarRoutes);
 app.route('/', contactRoutes);
 app.route('/', statsRoutes);
@@ -148,5 +151,7 @@ export default {
       ctx.waitUntil(runNotifications(db).catch(() => null));
       ctx.waitUntil(maybeRunHealth(db).catch(() => null));
     }
+    // learned "taste" model: owner database only (testers have no Workers AI)
+    ctx.waitUntil(mlTick(env.DB, env.AI).catch(() => null));
   },
 } satisfies ExportedHandler<Env>;

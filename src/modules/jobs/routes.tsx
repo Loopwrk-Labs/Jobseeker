@@ -251,6 +251,7 @@ function CardIcons({ job, x, full = false }: { job: JobRow; x: CardExtra; full?:
     const cur = x.est.cur;
     items.push(['est', `≈ ${fmtMoney(x.est.target, cur)}`, `Procena tržišta: ${x.est.min != null ? `${fmtMoney(x.est.min, cur)}–${fmtMoney(x.est.max ?? x.est.min, cur)}` : ''}. Tvoja meta ${fmtMoney(x.est.target, cur)}${x.est.conf ? ` · pouzdanost: ${x.est.conf === 'high' ? 'visoka' : x.est.conf === 'low' ? 'niska' : 'srednja'}` : ''}.`]);
   }
+  if (job.ml_score != null && !job.applied_at) items.push([job.ml_score >= 65 ? 'mlhi' : 'ml', `♥ ${job.ml_score}%`, `Model ukusa: ${job.ml_score}% liči na oglase na koje se prijavljuješ.\n${job.ml_explain ?? ''}`]);
   const prijava = riskLine(job, 'Prijava');
   if (prijava) items.push(['ap', `Prijava: ${prijava.split(/[\s,;(]/)[0]}`, `Prijava: ${prijava}`]);
   if (remote) items.push(['rem', 'Remote', job.location ?? 'Remote']);
@@ -740,6 +741,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
             <div class="job-meta">
               <LevelTag level={job.level} />
               <FitBadge fit={job.fit} />
+              {job.ml_score != null && !job.applied_at && <a href="/ml" class={`ml-score ${job.ml_score >= 65 ? 'hi' : job.ml_score >= 40 ? 'mid' : 'lo'}`} data-tip={`Model ukusa: koliko liči na oglase na koje se prijavljuješ.\n${job.ml_explain ?? ''}`}>♥ {job.ml_score}%</a>}
               {ats && <a href={`/jobs/${id}?tab=prijava#ats`} class={`chip-s ats-chip ats-${atsTone(ats.score)}`} title="Poklapanje CV-a sa ključnim rečima iz oglasa">ATS {ats.score}%</a>}
               {salary && <SalaryTag job={job} />}
               <a href="#legitimnost" class="trust-link"><TrustBadge trust={job.trust} /></a>

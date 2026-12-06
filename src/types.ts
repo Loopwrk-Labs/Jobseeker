@@ -87,6 +87,8 @@ export interface JobRow {
   follow_up_to?: string | null;
   follow_up_subject?: string | null;
   follow_up_text?: string | null;
+  ml_score?: number | null;
+  ml_explain?: string | null;
   salary_min: number | null;
   salary_max: number | null;
   salary_currency: string | null; // EUR | USD | GBP | RSD
