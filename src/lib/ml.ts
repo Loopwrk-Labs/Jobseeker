@@ -13,7 +13,7 @@ const K = 12;
 const TEMP = 0.04;
 
 /** Dismissals that are hard filters, not taste. */
-const NOT_TASTE = /zatvoren|no longer|closed|private|prevar|scam|upwork filter|nije remote|relokacij|hibrid|ne primaju|samo za|onsite|on-site|not remote|istekao|uklonjen/i;
+const NOT_TASTE = /zatvoren|no longer|closed|private|prevar|scam|upwork filter|nije remote|relokacij|hibrid|ne primaju|ne prima srbiju|samo za|onsite|on-site|not remote|istekao|uklonjen/i;
 
 export interface Example { key: string; kind: 'job' | 'ex'; id: number; title: string; company: string; label: 0 | 1 | null; text: string }
 

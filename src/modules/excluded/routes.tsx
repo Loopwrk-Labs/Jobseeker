@@ -24,6 +24,7 @@ excludedRoutes.get('/excluded', async (c) => {
             <h1>Izbačeni</h1>
             <div class="sub">{rows.length} na listi. Agent čita ovu listu pre svakog upisa i preskače sve što je ovde.</div>
           </div>
+          {rows.some((r) => r.title && !(r.reason ?? '').trim()) && <a href="/excluded/reasons" class="btn btn-line btn-sm">Dopuni razloge ({rows.filter((r) => r.title && !(r.reason ?? '').trim()).length})</a>}
         </div>
         <form method="post" action="/excluded" class="panel">
           <div class="form-grid three">

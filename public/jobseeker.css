@@ -1355,3 +1355,16 @@ a.col-head:hover .t{color:var(--ink)}
 .ml-score.mid{background:color-mix(in srgb,#f59e0b 16%,transparent);color:#b45309}
 .ml-score.lo{background:var(--surface-2);color:var(--ink-faint)}
 .ci-i.mlhi{color:#be185d;font-weight:600}
+/* Razlozi izbacivanja */
+.rs-card{max-width:900px}
+.rs-title{font-size:1.25rem;font-weight:600}
+.rs-co{margin-top:4px;color:var(--ink-soft)}
+.rs-desc{margin-top:10px;font-size:.86rem;color:var(--ink-soft);line-height:1.5}
+.rs-h{font-family:'IBM Plex Mono',monospace;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin:18px 0 8px}
+.rs-chips{display:flex;flex-wrap:wrap;gap:8px}
+.rs-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--hairline-strong);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:.88rem;cursor:pointer}
+.rs-chip:hover{border-color:#db2777;background:color-mix(in srgb,#db2777 8%,transparent)}
+.rs-chip.hard:hover{border-color:var(--ink-faint);background:var(--surface-2)}
+.rs-chip kbd{font-family:'IBM Plex Mono',monospace;font-size:.68rem;color:var(--ink-faint)}
+.rs-own{display:flex;gap:8px;align-items:center;margin-top:18px}
+.rs-own input{flex:1;max-width:420px}

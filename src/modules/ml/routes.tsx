@@ -14,11 +14,12 @@ mlRoutes.get('/ml', async (c) => {
   const user = c.get('user') as SessionUser;
   if (!isOwner(user)) return c.redirect('/');
   const db = c.env.DB;
-  const [ex, nVec, last, open] = await Promise.all([
+  const [ex, nVec, last, open, noReason] = await Promise.all([
     examples(db),
     db.prepare('SELECT COUNT(*) n FROM ml_vectors').first<{ n: number }>(),
     db.prepare("SELECT value FROM app_settings WHERE key = 'ml_last_run'").first<{ value: string }>(),
     db.prepare("SELECT id, company, title, status, fit, ml_score, ml_explain FROM jobs WHERE ml_score IS NOT NULL AND applied_at IS NULL AND status IN ('review','ready') ORDER BY ml_score DESC").all<{ id: number; company: string; title: string; status: string; fit: number | null; ml_score: number; ml_explain: string | null }>(),
+    db.prepare("SELECT COUNT(*) n FROM excluded WHERE title IS NOT NULL AND title <> '' AND (reason IS NULL OR trim(reason) = '')").first<{ n: number }>(),
   ]);
   const pos = ex.filter((e) => e.label === 1).length;
   const neg = ex.filter((e) => e.label === 0).length;
@@ -33,7 +34,7 @@ mlRoutes.get('/ml', async (c) => {
             <h1>Model ukusa</h1>
             <div class="sub">Mali machine learning model koji uči iz tvojih odluka: na šta si se prijavio, a šta si izbacio. Svaki novi oglas dobija ocenu koliko liči na ono što ti biraš. Osvežava se sam svakog sata.</div>
           </div>
-          <form method="post" action="/ml/refresh" data-full><button class="btn btn-go btn-sm" type="submit" data-busy="Učim…">Osveži sada</button></form>
+          <span style="display:flex;gap:8px"><a class="btn btn-line btn-sm" href="/excluded/reasons">Dopuni razloge izbacivanja{noReason?.n ? ` (${noReason.n})` : ''}</a><form method="post" action="/ml/refresh" data-full><button class="btn btn-go btn-sm" type="submit" data-busy="Učim…">Osveži sada</button></form></span>
         </div>
         <div class="as-kpi">
           <div><b>{pos}</b><span>prijavio (pozitivni primeri)</span></div>
