@@ -37,7 +37,7 @@ strong{font-weight:600}
 @media (max-width:820px){.sheet{margin:0;padding:22px 18px;min-height:0;box-shadow:none}}
 ` + CV_DESIGN_CSS;
 
-function CvPage({ title, md, bar }: { title: string; md: string; bar?: any }) {
+export function CvPage({ title, md, bar }: { title: string; md: string; bar?: any }) {
   return (
     <html lang="en">
       <head>

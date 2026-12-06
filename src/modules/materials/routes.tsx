@@ -6,6 +6,8 @@ import { AskClaude, PROMPTS } from '../../lib/claude';
 import { raw } from 'hono/html';
 import { renderMarkdown } from '../../lib/markdown';
 import { safeBack } from '../../lib/safe';
+import { cvHtml, CV_DESIGN_CSS } from '../cv/view';
+import { CvPage } from '../cv/routes';
 
 type Vars = { user: SessionUser | null };
 export const materialsRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -103,336 +105,306 @@ function tagList(t: string | null): string[] {
   return (t ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 }
 
+const gaps = (...v: (string | null | undefined)[]) => v.reduce((n, x) => n + ((x ?? '').match(/\[[^\]]{3,}\]/g)?.length ?? 0), 0);
+const IC = {
+  cv: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 16.5h6M10 9.5h2"/>',
+  stories: '<path d="M5 5h14v10H9l-4 4z"/><path d="M9 9h6M9 12h4"/>',
+  answers: '<path d="M4 6h16M4 12h10M4 18h7"/><path d="M17 15l2 2 3-4"/>',
+};
+const Ico = ({ k }: { k: keyof typeof IC }) => raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`);
+
 materialsRoutes.get('/materials', async (c) => {
   const user = c.get('user') as SessionUser;
-  const q = c.req.query('tab');
-  const search0 = (c.req.query('q') ?? '').trim();
-  const like0 = `%${search0}%`;
-  const counts: Record<Tab, number> | null = search0
-    ? await (async () => {
-        const r = await c.env.DB.prepare(
-          `SELECT (SELECT count(*) FROM cv_versions WHERE name LIKE ?1 OR focus LIKE ?1 OR content LIKE ?1) AS cv,
-                  (SELECT count(*) FROM stories WHERE title LIKE ?1 OR tags LIKE ?1 OR situation LIKE ?1 OR task LIKE ?1 OR action LIKE ?1 OR result LIKE ?1) AS stories,
-                  (SELECT count(*) FROM answers WHERE question LIKE ?1 OR answer LIKE ?1 OR tags LIKE ?1 OR company LIKE ?1) AS answers`,
-        ).bind(like0).first<Record<Tab, number>>();
-        return r ?? { cv: 0, stories: 0, answers: 0 };
-      })()
-    : null;
-  const explicit = TABS.find(([k]) => k === q)?.[0] as Tab | undefined;
-  const tab: Tab = explicit ?? (counts ? ((TABS.find(([k]) => counts[k] > 0)?.[0] as Tab) ?? 'answers') : 'cv');
-  const has = (...vals: (string | null | undefined)[]) => vals.some((v) => (v ?? '').toLowerCase().includes(search0.toLowerCase()));
+  const db = c.env.DB;
+  const tab: Tab = (TABS.find(([k]) => k === c.req.query('tab'))?.[0] as Tab) ?? 'cv';
   const ok = c.req.query('ok');
   const edit = Number(c.req.query('edit') || 0);
-  const search = (c.req.query('q') ?? '').trim();
-  const tag = (c.req.query('tag') ?? '').trim();
+  const isNew = c.req.query('new') === '1';
+  const search = tab === 'answers' ? (c.req.query('q') ?? '').trim() : '';
 
-  let ansCount = 0;
-  let bodyCv: any = null;
-  let bodyStories: any = null;
-  let bodyAnswers: any = null;
+  const [cvs, storiesRes, ansRes] = await Promise.all([
+    listCvs(db),
+    db.prepare('SELECT * FROM stories ORDER BY updated_at DESC, id DESC').all<StoryRow>(),
+    db.prepare(search ? 'SELECT * FROM answers WHERE question LIKE ?1 OR answer LIKE ?1 OR tags LIKE ?1 OR company LIKE ?1 ORDER BY updated_at DESC LIMIT 300' : 'SELECT * FROM answers ORDER BY updated_at DESC LIMIT 300')
+      .bind(...(search ? [`%${search}%`] : [])).all<AnswerRow>(),
+  ]);
+  const allStories = storiesRes.results ?? [];
+  const stories = allStories.filter((x) => x.status !== 'draft');
+  const drafts = allStories.filter((x) => x.status === 'draft');
+  const answers = ansRes.results ?? [];
+  const ansTotal = search ? ((await db.prepare('SELECT COUNT(*) n FROM answers').first<{ n: number }>())?.n ?? answers.length) : answers.length;
+  const def = cvs.find((x) => x.is_default) ?? cvs[0];
+  const storyGaps = stories.map((st) => ({ st, g: gaps(st.situation, st.task, st.action, st.result) }));
+  const ready = storyGaps.filter((x) => x.g === 0).length;
+  const withGaps = storyGaps.filter((x) => x.g > 0);
+  const groups = ANS_CATS.map(([k, label]) => ({ k, label, items: answers.filter((r) => ansCat(r) === k) })).filter((g) => g.items.length);
 
-  {
-    const allCvs = await listCvs(c.env.DB);
-    const cvs = search0 ? allCvs.filter((x) => has(x.name, x.focus, x.content)) : allCvs;
-    const editing = tab === 'cv' ? allCvs.find((x) => x.id === edit) : undefined;
-    bodyCv = (
-      <>
-        {!search0 && <div class="panel">
+  // "Prvo ovo": the single most useful thing to do here
+  type Next = { kind: string; k: string; title: string; sub: string; cta: string; href?: string; ask?: string };
+  const next: Next | null = !cvs.length
+    ? { kind: 'cv', k: 'CV', title: 'Dodaj svoj CV', sub: 'Bez CV-a agent ne može da pravi prilagođene CV-eve ni pakete.', cta: 'Dodaj CV', href: '/materials?new=1#cvForm' }
+    : drafts.length
+      ? { kind: 'voice', k: 'Glasovne beleške', title: `${drafts.length} ${drafts.length === 1 ? 'beleška čeka' : 'beleške čekaju'} da postanu STAR priče`, sub: 'Sređuju se i same pri sledećem pokretanju agenta, ili odmah sa Claude-om.', cta: 'Sredi sa Claude-om', ask: PROMPTS.storyDrafts() }
+      : withGaps.length
+        ? { kind: 'gap', k: 'STAR priče', title: `${withGaps.length} ${withGaps.length === 1 ? 'priča ima' : 'priče imaju'} praznine u [zagradama]`, sub: `Popuni stvarne detalje, pa agent sme da ih koristi u odgovorima. Prva: „${withGaps[0].st.title}“.`, cta: 'Popuni', href: `/materials?tab=stories&edit=${withGaps[0].st.id}#storyForm` }
+        : null;
+
+  const tiles: { k: Tab; title: string; big: string; sub: string }[] = [
+    { k: 'cv', title: 'CV verzije', big: String(cvs.length), sub: def ? `Glavni: ${def.name}` : 'Još nema CV-a' },
+    { k: 'stories', title: 'STAR priče', big: String(stories.length), sub: stories.length ? `${ready} spremno${withGaps.length ? ` · ${withGaps.length} sa prazninama` : ''}${drafts.length ? ` · ${drafts.length} na čekanju` : ''}` : drafts.length ? `${drafts.length} beleški na čekanju` : 'Još nema priča' },
+    { k: 'answers', title: 'Odgovori', big: String(ansTotal), sub: ansTotal ? `${groups.length} ${groups.length === 1 ? 'tema' : 'teme'} · za forme i intervjue` : 'Biblioteka je prazna' },
+  ];
+  const lede = !cvs.length
+    ? 'Ovde je sve od čega agent pravi tvoje prijave. Kreni od CV-a.'
+    : `Agent iz ovoga pravi prilagođene CV-eve, pakete i odgovore. ${ready} ${ready === 1 ? 'priča je spremna' : 'priča je spremno'} za intervju, ${ansTotal} ${ansTotal === 1 ? 'odgovor' : 'odgovora'} je u biblioteci.`;
+
+  // ---------------- CV
+  const editingCv = tab === 'cv' ? cvs.find((x) => x.id === edit) : undefined;
+  const cvForm = (
+    <details class="mt-add" id="cvAdd" open={!!editingCv || (tab === 'cv' && isNew) || cvs.length === 0}>
+      <summary class="mt-add-s">{editingCv ? `Izmeni: ${editingCv.name}` : '+ Nova CV verzija'}</summary>
+      <form method="post" action={editingCv ? `/materials/cv/${editingCv.id}` : '/materials/cv'} enctype="multipart/form-data" id="cvForm" data-full>
+        <div class="form-grid">
+          <div class="field"><label>Naziv *</label><input name="name" required placeholder="npr. Head of Delivery, Mid PM, Quickbase" value={editingCv?.name ?? ''} /></div>
+          <div class="field"><label>Kada je koristiti (agent čita ovo)</label><input name="focus" placeholder="npr. head/senior delivery i implementation uloge" value={editingCv?.focus ?? ''} /></div>
+        </div>
+        <div class="field">
+          <label>PDF {editingCv?.has_file ? '(prazno = zadrži postojeći)' : ''}</label>
+          <input type="file" name="file" accept="application/pdf,.pdf" id="cvFile" />
+          <div class="faint" id="cvStatus" style="font-size:.8rem;margin-top:4px">Tekst iz PDF-a se izvuče automatski u polje ispod.</div>
+        </div>
+        <div class="cv-editor">
+          <div class="field"><label>CV (Markdown: # ime, ## sekcija, ### uloga — datumi, - stavka)</label><textarea name="content" id="cvText" rows={18} class="mono-ta">{editingCv?.content ?? ''}</textarea></div>
+          <div class="field"><label>Pregled</label><div id="cvPreview" class="cv-doc prose"></div></div>
+        </div>
+        <label class="check"><input type="checkbox" name="is_default" value="1" checked={!!editingCv?.is_default || (!editingCv && cvs.length === 0)} /> Glavna verzija (agent je koristi kad ne zna koju)</label>
+        <div class="form-actions">
+          {editingCv && <a href="/materials" class="btn btn-line btn-sm">Otkaži</a>}
+          <button type="submit" class="btn btn-go btn-sm">Sačuvaj</button>
+        </div>
+      </form>
+    </details>
+  );
+  const bodyCv = (
+    <>
+      <div class="mt-cvs">
+        {cvs.map((cv) => (
+          <article class={`mt-cv${cv.is_default ? ' main' : ''}`}>
+            <div class="mt-paper">
+              {cv.content ? <div class="mt-paper-in">{raw(cvHtml(cv.content).replace(/<a\b[^>]*>|<\/a>/g, ''))}</div> : <div class="mt-paper-empty">Nema teksta.<br />Dodaj PDF ili tekst.</div>}
+              {cv.content && <a class="mt-paper-a" href={`/materials/cv/${cv.id}/view`} target="_blank" rel="noopener" data-tip="Otvori CV u punoj veličini" aria-label="Otvori CV"></a>}
+            </div>
+            <div class="mt-cv-b">
+              <div class="mt-cv-k">{cv.is_default ? 'Glavni CV' : 'CV verzija'}</div>
+              <h3 class="mt-cv-t">{cv.name}</h3>
+              <p class="mt-cv-f">{cv.focus ?? 'Nije navedeno kada se koristi. Dodaj to u „Izmeni“, da agent zna kad da je izabere.'}</p>
+              <div class="mt-facts">
+                <span class={cv.has_file ? 'ok' : 'warn'}>{cv.has_file ? 'PDF original sačuvan' : 'Nema PDF originala'}</span>
+                <span class={cv.content ? 'ok' : 'warn'}>{cv.content ? `${Math.round(cv.content.length / 100) / 10}k znakova teksta` : 'Nema teksta za agenta'}</span>
+                <span>Izmenjen {fmtDate(cv.updated_at)}</span>
+              </div>
+              <div class="mt-acts">
+                {cv.has_file ? <a href={`/materials/cv/${cv.id}/file`} class="btn btn-go btn-sm">Preuzmi PDF</a> : null}
+                <a href={`/materials?edit=${cv.id}#cvAdd`} class="btn btn-line btn-sm">Izmeni</a>
+                <AskClaude prompt={PROMPTS.cvFormat(cv.id)} label="Sredi sa Claude-om" />
+                <AskClaude prompt={PROMPTS.cv(cv.id)} label="Popuni profil iz CV-a" />
+                <form method="post" action={`/materials/cv/${cv.id}/delete`} data-full><button class="btn btn-line btn-sm ex-purge" type="submit" data-confirm="Obriši ovu CV verziju?">Obriši</button></form>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+      {cvForm}
+      <script type="module" src="/cv-upload.js"></script>
+    </>
+  );
+
+  // ---------------- STAR
+  const editingSt = tab === 'stories' ? allStories.find((x) => x.id === edit) : undefined;
+  const bodyStories = (
+    <>
+      <div class="mt-two">
+        <div class="panel voice" id="voice">
           <div class="panel-head">
-            <h3>{editing ? `Izmeni: ${editing.name}` : 'Nova CV verzija'}</h3>
+            <h3>Ispričaj priču glasom</h3>
+            <select id="voiceLang" class="voice-lang" aria-label="Jezik"><option value="sr">Srpski</option><option value="en">English</option><option value="">Auto</option></select>
           </div>
-          <form method="post" action={editing ? `/materials/cv/${editing.id}` : '/materials/cv'} enctype="multipart/form-data" id="cvForm">
-            <div class="form-grid">
-              <div class="field"><label>Naziv *</label><input name="name" required placeholder="npr. Head of Delivery, Mid PM, Quickbase" value={editing?.name ?? ''} /></div>
-              <div class="field"><label>Kada je koristiti (agent čita ovo)</label><input name="focus" placeholder="npr. head/senior delivery i implementation uloge" value={editing?.focus ?? ''} /></div>
+          <div class="voice-row">
+            <button type="button" class="voice-btn" id="voiceBtn" aria-label="Počni snimanje"><span class="voice-dot"></span><span id="voiceLabel">Snimi</span></button>
+            <div class="voice-info">
+              <div class="mono voice-time" id="voiceTime">0:00</div>
+              <div class="faint" id="voiceStatus">Pričaj kao na intervjuu: situacija, šta si ti uradio, kako se završilo. Claude posle napravi STAR na engleskom.</div>
             </div>
-            <div class="field">
-              <label>PDF {editing?.has_file ? '(prazno = zadrži postojeći)' : ''}</label>
-              <input type="file" name="file" accept="application/pdf,.pdf" id="cvFile" />
-              <div class="faint" id="cvStatus" style="font-size:.8rem;margin-top:4px">Tekst iz PDF-a se izvuče automatski u polje ispod.</div>
-            </div>
-            <div class="cv-editor">
-              <div class="field">
-                <label>CV (Markdown: # ime, ## sekcija, ### firma — datumi, - stavka)</label>
-                <textarea name="content" id="cvText" rows={18} class="mono-ta">{editing?.content ?? ''}</textarea>
-              </div>
-              <div class="field">
-                <label>Pregled</label>
-                <div id="cvPreview" class="cv-doc prose"></div>
-              </div>
-            </div>
-            <label class="check"><input type="checkbox" name="is_default" value="1" checked={!!editing?.is_default || (!editing && cvs.length === 0)} /> Podrazumevana verzija</label>
-            <div class="form-actions">
-              {editing && <a href="/materials" class="btn btn-line btn-sm">Otkaži</a>}
-              <button type="submit" class="btn btn-solid btn-sm">Sačuvaj</button>
-            </div>
-          </form>
-        </div>}
-        {cvs.length === 0 ? (
-          <div class="panel"><div class="faint">{search0 ? 'Nijedna CV verzija ne odgovara pretrazi.' : 'Još nema CV verzija. Dodaj PDF iznad; agent posle bira pravu verziju za svaki oglas.'}</div></div>
-        ) : (
-          <div class="mat-grid cvs">
-            {cvs.map((cv) => (
-              <div class="panel mat-card">
-                <div class="mat-top">
-                  <div>
-                    <div class="mat-title">{cv.name} {cv.is_default ? <span class="tag-default">podrazumevani</span> : null}</div>
-                    <div class="faint" style="font-size:.84rem">{cv.focus ?? 'Bez opisa kada se koristi'}</div>
-                  </div>
-                </div>
-                <div class="mat-meta mono">
-                  {cv.has_file ? <a href={`/materials/cv/${cv.id}/file`}>{cv.file_name ?? 'CV.pdf'} ↓</a> : <span>bez PDF-a</span>}
-                  <span>{cv.content ? `${cv.content.length.toLocaleString('sr-RS')} znakova teksta` : 'bez teksta'}</span>
-                  <span>izmenjen {fmtDate(cv.updated_at)}</span>
-                </div>
-                {cv.content && (
-                  <details class="cv-view">
-                    <summary class="panel-sum">Pregled CV-a</summary>
-                    <div class="cv-doc prose">{raw(renderMarkdown(cv.content))}</div>
-                  </details>
-                )}
-                <div class="mat-actions">
-                  <AskClaude prompt={PROMPTS.cvFormat(cv.id)} label="Sredi sa Claude-om" />
-                  <AskClaude prompt={PROMPTS.cv(cv.id)} label="Popuni profil iz CV-a" />
-                  <a href={`/materials?edit=${cv.id}`} class="btn btn-line btn-sm">Izmeni</a>
-                  <form method="post" action={`/materials/cv/${cv.id}/delete`} onsubmit="return confirm('Obrisati ovu CV verziju?')">
-                    <button class="btn btn-line btn-sm" type="submit">Obriši</button>
-                  </form>
-                </div>
-              </div>
-            ))}
           </div>
-        )}
-        <script type="module" src="/cv-upload.js"></script>
-      </>
-    );
-  }
-
-  {
-    const { results } = await c.env.DB.prepare('SELECT * FROM stories ORDER BY updated_at DESC, id DESC').all<StoryRow>();
-    const all = results ?? [];
-    const tags = [...new Set(all.flatMap((x) => tagList(x.tags)))].sort();
-    const rows = (tag ? all.filter((x) => tagList(x.tags).includes(tag)) : all).filter((x) => (search0 ? has(x.title, x.tags, x.situation, x.task, x.action, x.result, x.raw) : x.status !== 'draft'));
-    const editing = tab === 'stories' ? all.find((x) => x.id === edit) : undefined;
-    const drafts = all.filter((x) => x.status === 'draft');
-    bodyStories = (
-      <>
-        {!search0 && !editing && (
-          <div class="panel voice" id="voice">
-            <div class="panel-head">
-              <h3>Snimi priču glasom</h3>
-              <select id="voiceLang" class="voice-lang" aria-label="Jezik">
-                <option value="sr">Srpski</option>
-                <option value="en">English</option>
-                <option value="">Auto</option>
-              </select>
-            </div>
-            <div class="voice-row">
-              <button type="button" class="voice-btn" id="voiceBtn" aria-label="Počni snimanje"><span class="voice-dot"></span><span id="voiceLabel">Snimi</span></button>
-              <div class="voice-info">
-                <div class="mono voice-time" id="voiceTime">0:00</div>
-                <div class="faint" id="voiceStatus">Ispričaj priču kao da si na intervjuu: šta je bila situacija, šta si ti uradio i kako se završilo. Claude je posle sredi u STAR format na engleskom.</div>
-              </div>
-            </div>
+          <details class="mt-dict">
+            <summary>Ili izdiktiraj / nalepi tekst</summary>
             <form method="post" action="/materials/stories/dictate" class="voice-dictate">
-              <label for="dictateText" class="k">Ili izdiktiraj ovde (FluidVoice na Macu, diktiranje na telefonu) ili nalepi tekst</label>
               <textarea id="dictateText" name="raw" rows={4} placeholder="Klikni ovde, pa pritisni prečicu za FluidVoice i pričaj…" required></textarea>
               <div class="form-actions"><button type="submit" class="btn btn-solid btn-sm">Sačuvaj za sređivanje</button></div>
             </form>
-          </div>
-        )}
-        {!search0 && drafts.length > 0 && !editing && (
-          <div class="panel voice-drafts">
-            <div class="panel-head">
-              <h3>Čeka sređivanje ({drafts.length})</h3>
-              <AskClaude prompt={PROMPTS.storyDrafts()} label="Sredi sa Claude-om" />
-            </div>
-            <div class="faint" style="font-size:.82rem;margin:-4px 0 10px">Sređuju se i same pri sledećem pokretanju agenta ili provere mejla.</div>
-            {drafts.map((d) => (
-              <div class="voice-draft">
-                <div class="mat-top">
-                  <div class="mat-title">{d.title}</div>
-                  <div class="mat-actions">
-                    <a href={`/materials?tab=stories&edit=${d.id}`} class="btn btn-line btn-sm">Uredi</a>
-                    <form method="post" action={`/materials/stories/${d.id}/delete`} onsubmit="return confirm('Obrisati snimak?')"><button class="btn btn-line btn-sm" type="submit">Obriši</button></form>
-                  </div>
-                </div>
-                <div class="voice-raw">{d.raw}</div>
-              </div>
-            ))}
-          </div>
-        )}
-        <script src="/voice.js" defer></script>
-        {!search0 && <div class="panel">
+          </details>
+        </div>
+        <div class="panel voice-drafts">
           <div class="panel-head">
-            <h3>{editing ? 'Izmeni priču' : 'Nova STAR priča'}</h3>
-            {!editing && <AskClaude prompt={PROMPTS.stories()} label="Neka Claude predloži priče" />}
+            <h3>Čeka sređivanje{drafts.length ? <span class="dz-n" style="margin-left:8px">{drafts.length}</span> : null}</h3>
+            {drafts.length > 0 && <AskClaude prompt={PROMPTS.storyDrafts()} label="Sredi sa Claude-om" />}
           </div>
-          <form method="post" action={editing ? `/materials/stories/${editing.id}` : '/materials/stories'}>
-            <div class="form-grid">
-              <div class="field"><label>Naslov *</label><input name="title" required placeholder="npr. Go-live pod pritiskom za US lanac" value={editing?.title ?? ''} /></div>
-              <div class="field"><label>Tagovi (zarezom)</label><input name="tags" placeholder="liderstvo, konflikt, isporuka" value={editing?.tags ?? ''} /></div>
-            </div>
-            <div class="form-grid">
-              <div class="field"><label>S – Situacija</label><textarea name="situation" rows={3}>{editing?.situation ?? ''}</textarea></div>
-              <div class="field"><label>T – Zadatak</label><textarea name="task" rows={3}>{editing?.task ?? ''}</textarea></div>
-            </div>
-            <div class="form-grid">
-              <div class="field"><label>A – Akcija</label><textarea name="action" rows={4}>{editing?.action ?? ''}</textarea></div>
-              <div class="field"><label>R – Rezultat</label><textarea name="result" rows={4}>{editing?.result ?? ''}</textarea></div>
-            </div>
-            {editing?.raw && (
-              <div class="field"><label>Transkript glasovne beleške</label><textarea name="raw" rows={4}>{editing.raw}</textarea></div>
-            )}
-            <div class="form-actions">
-              {editing && <a href="/materials?tab=stories" class="btn btn-line btn-sm">Otkaži</a>}
-              <button type="submit" class="btn btn-solid btn-sm">Sačuvaj</button>
-            </div>
-          </form>
-        </div>}
-        {tags.length > 0 && (
-          <div class="chips" style="margin-bottom:12px">
-            <a href="/materials?tab=stories" class="chip" style={!tag ? 'border-color:var(--ink);color:var(--ink)' : ''}>Sve ({all.length})</a>
-            {tags.map((t) => <a href={`/materials?tab=stories&tag=${encodeURIComponent(t)}${search0 ? `&q=${encodeURIComponent(search0)}` : ''}`} class="chip" style={tag === t ? 'border-color:var(--ink);color:var(--ink)' : ''}>{t}</a>)}
-          </div>
-        )}
-        {rows.length === 0 && <div class="panel"><div class="faint">{search0 ? 'Nijedna priča ne odgovara pretrazi.' : 'Još nema priča. Dodaj ručno ili pusti Claude da predloži iz tvog profila.'}</div></div>}
-        <div class="stack">
-          {rows.map((st) => {
-            const text = `${st.title}\n\nSituation: ${st.situation ?? ''}\nTask: ${st.task ?? ''}\nAction: ${st.action ?? ''}\nResult: ${st.result ?? ''}`;
-            return (
-              <div class="panel story">
-                <div class="mat-top">
-                  <div>
-                    <div class="mat-title">{st.title}</div>
-                    <div class="story-tags">{tagList(st.tags).map((t) => <span class="chip-s">{t}</span>)}{st.source === 'agent' && <span class="chip-s faint">Claude</span>}</div>
-                  </div>
-                  <div class="mat-actions">
-                    <button type="button" class="btn btn-line btn-sm" data-copy-text={text}>Kopiraj</button>
-                    <a href={`/materials?tab=stories&edit=${st.id}`} class="btn btn-line btn-sm">Izmeni</a>
-                    <form method="post" action={`/materials/stories/${st.id}/delete`} onsubmit="return confirm('Obrisati priču?')"><button class="btn btn-line btn-sm" type="submit">Obriši</button></form>
-                  </div>
+          {drafts.length === 0 && <div class="faint" style="font-size:.88rem">Nema beleški na čekanju. Snimi priču levo, pa je Claude pretvori u STAR.</div>}
+          {drafts.map((d) => (
+            <div class="voice-draft">
+              <div class="mat-top">
+                <div class="mat-title">{d.title}</div>
+                <div class="mat-actions">
+                  <a href={`/materials?tab=stories&edit=${d.id}#storyForm`} class="btn btn-line btn-sm">Uredi</a>
+                  <form method="post" action={`/materials/stories/${d.id}/delete`} data-full><button class="btn btn-line btn-sm" type="submit" data-confirm="Obriši?">Obriši</button></form>
                 </div>
+              </div>
+              <div class="voice-raw">{d.raw}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <script src="/voice.js" defer></script>
+      <div class="mt-sec-h"><h2>Tvoje priče</h2><span class="faint">{stories.length ? `${ready} od ${stories.length} spremno za intervju` : ''}</span><span style="margin-left:auto;display:flex;gap:8px"><AskClaude prompt={PROMPTS.stories()} label="Neka Claude predloži priče" /><a href="/materials?tab=stories&new=1#storyForm" class="btn btn-go btn-sm">+ Nova priča</a></span></div>
+      {stories.length === 0 && <div class="panel faint">Još nema priča. Snimi jednu glasom ili pusti Claude da predloži iz tvog profila.</div>}
+      <div class="mt-stories">
+        {storyGaps.map(({ st, g }) => {
+          const text = `${st.title}\n\nSituation: ${st.situation ?? ''}\nTask: ${st.task ?? ''}\nAction: ${st.action ?? ''}\nResult: ${st.result ?? ''}`;
+          return (
+            <article class={`mt-story${g ? ' gap' : ''}`}>
+              <div class="mt-story-top">
+                <span class={`mt-pill ${g ? 'warn' : 'ok'}`}>{g ? `${g} ${g === 1 ? 'praznina' : 'praznine'}` : 'Spremna'}</span>
+                <span class="mt-tags">{[...tagList(st.tags), st.source === 'agent' ? 'Claude' : ''].filter(Boolean).join(' · ')}</span>
+              </div>
+              <h3>{st.title}</h3>
+              <div class="mt-result"><span class="k">Rezultat</span>{st.result ?? <span class="faint">—</span>}</div>
+              <details class="mt-star">
+                <summary>Cela priča (S · T · A · R)</summary>
                 <div class="star">
                   {(['situation', 'task', 'action', 'result'] as const).map((k, i) => (
                     <div><div class="k">{'STAR'[i]} · {['Situacija', 'Zadatak', 'Akcija', 'Rezultat'][i]}</div><div class="v">{st[k] ?? <span class="faint">—</span>}</div></div>
                   ))}
                 </div>
+              </details>
+              <div class="mt-acts">
+                <button type="button" class="btn btn-line btn-sm" data-copy-text={text}>Kopiraj</button>
+                <a href={`/materials?tab=stories&edit=${st.id}#storyForm`} class="btn btn-line btn-sm">{g ? 'Popuni' : 'Izmeni'}</a>
+                <form method="post" action={`/materials/stories/${st.id}/delete`} data-full><button class="btn btn-line btn-sm ex-purge" type="submit" data-confirm="Obriši priču?">Obriši</button></form>
               </div>
-            );
-          })}
+            </article>
+          );
+        })}
+      </div>
+      {(editingSt || isNew) && (
+        <div class="panel mt-form" id="storyForm">
+          <div class="panel-head"><h3>{editingSt ? (editingSt.status === 'draft' ? 'Sredi belešku u STAR' : 'Izmeni priču') : 'Nova STAR priča'}</h3></div>
+          <form method="post" action={editingSt ? `/materials/stories/${editingSt.id}` : '/materials/stories'}>
+            <div class="form-grid">
+              <div class="field"><label>Naslov *</label><input name="title" required placeholder="npr. Go-live pod pritiskom za US lanac" value={editingSt?.title ?? ''} /></div>
+              <div class="field"><label>Tagovi (zarezom)</label><input name="tags" placeholder="liderstvo, konflikt, isporuka" value={editingSt?.tags ?? ''} /></div>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label>S – Situacija</label><textarea name="situation" rows={3}>{editingSt?.situation ?? ''}</textarea></div>
+              <div class="field"><label>T – Zadatak</label><textarea name="task" rows={3}>{editingSt?.task ?? ''}</textarea></div>
+            </div>
+            <div class="form-grid">
+              <div class="field"><label>A – Akcija</label><textarea name="action" rows={5}>{editingSt?.action ?? ''}</textarea></div>
+              <div class="field"><label>R – Rezultat</label><textarea name="result" rows={5}>{editingSt?.result ?? ''}</textarea></div>
+            </div>
+            {editingSt?.raw && <div class="field"><label>Transkript glasovne beleške</label><textarea name="raw" rows={4}>{editingSt.raw}</textarea></div>}
+            <div class="form-actions">
+              <a href="/materials?tab=stories" class="btn btn-line btn-sm">Otkaži</a>
+              <button type="submit" class="btn btn-go btn-sm">Sačuvaj</button>
+            </div>
+          </form>
         </div>
-      </>
-    );
-  }
+      )}
+    </>
+  );
 
-  {
-    const like = `%${search}%`;
-    const { results } = await c.env.DB
-      .prepare(
-        search
-          ? 'SELECT * FROM answers WHERE question LIKE ?1 OR answer LIKE ?1 OR tags LIKE ?1 OR company LIKE ?1 ORDER BY updated_at DESC LIMIT 200'
-          : 'SELECT * FROM answers ORDER BY updated_at DESC LIMIT 200',
-      )
-      .bind(...(search ? [like] : []))
-      .all<AnswerRow>();
-    const rows = results ?? [];
-    const editing = tab === 'answers' && edit ? rows.find((x) => x.id === edit) ?? (await c.env.DB.prepare('SELECT * FROM answers WHERE id = ?').bind(edit).first<AnswerRow>()) : null;
-    const showForm = !!editing || (tab === 'answers' && c.req.query('new') === '1');
-    const groups = ANS_CATS.map(([k, label]) => ({ k, label, items: rows.filter((r) => ansCat(r) === k) })).filter((g) => g.items.length);
-    ansCount = rows.length;
-    bodyAnswers = (
-      <>
-        <div class="ans-bar">
-          <div class="ans-chips">
-            {groups.map((g) => <a href={`#cat-${g.k}`} class="chip-s">{g.label} <b>{g.items.length}</b></a>)}
-          </div>
-          {!showForm && <a href="/materials?tab=answers&new=1" class="btn btn-go btn-sm">+ Novi odgovor</a>}
+  // ---------------- Odgovori
+  const editingAns = tab === 'answers' && edit ? answers.find((x) => x.id === edit) ?? (await db.prepare('SELECT * FROM answers WHERE id = ?').bind(edit).first<AnswerRow>()) : null;
+  const showAnsForm = !!editingAns || (tab === 'answers' && isNew);
+  const bodyAnswers = (
+    <>
+      <div class="mt-sec-h">
+        <h2>Biblioteka odgovora</h2>
+        <form method="get" action="/materials" class="mt-find" role="search">
+          <input type="hidden" name="tab" value="answers" />
+          <input type="search" name="q" value={search} placeholder="Nađi odgovor, npr. remote, plata, conflict…" autocomplete="off" />
+          {search && <a href="/materials?tab=answers" class="faint" style="font-size:.8rem">očisti</a>}
+        </form>
+        <span style="margin-left:auto;display:flex;gap:8px"><AskClaude prompt={PROMPTS.answersImport()} label="Uvezi iz paketa" /><a href="/materials?tab=answers&new=1#ansForm" class="btn btn-go btn-sm">+ Novi odgovor</a></span>
+      </div>
+      {showAnsForm && (
+        <div class="panel ans-form" id="ansForm">
+          <div class="panel-head"><h3>{editingAns ? 'Izmeni odgovor' : 'Novi odgovor'}</h3></div>
+          <form method="post" action={editingAns ? `/materials/answers/${editingAns.id}` : '/materials/answers'}>
+            <div class="field"><label>Pitanje *</label><input name="question" required placeholder="npr. Tell us about a time you managed a complex calendar" value={editingAns?.question ?? ''} /></div>
+            <div class="field"><label>Odgovor *</label><textarea name="answer" required rows={editingAns ? 10 : 6}>{editingAns?.answer ?? ''}</textarea></div>
+            <div class="form-grid">
+              <div class="field"><label>Tagovi (zarezom; npr. „plata“ određuje temu)</label><input name="tags" placeholder="motivacija, remote, plata" value={editingAns?.tags ?? ''} /></div>
+              <div class="field"><label>Firma (opciono)</label><input name="company" value={editingAns?.company ?? ''} /></div>
+            </div>
+            <div class="form-actions"><a href="/materials?tab=answers" class="btn btn-line btn-sm">Otkaži</a><button type="submit" class="btn btn-go btn-sm">Sačuvaj</button></div>
+          </form>
         </div>
-        {showForm && (
-          <div class="panel ans-form">
-            <div class="panel-head">
-              <h3>{editing ? 'Izmeni odgovor' : 'Novi odgovor'}</h3>
-              {!editing && <AskClaude prompt={PROMPTS.answersImport()} label="Uvezi iz paketa za prijavu" />}
-            </div>
-            <form method="post" action={editing ? `/materials/answers/${editing.id}` : '/materials/answers'}>
-              <div class="field"><label>Pitanje *</label><input name="question" required placeholder="npr. Tell us about a time you managed a complex calendar" value={editing?.question ?? ''} /></div>
-              <div class="field"><label>Odgovor *</label><textarea name="answer" required rows={editing ? 10 : 6}>{editing?.answer ?? ''}</textarea></div>
-              <div class="form-grid">
-                <div class="field"><label>Tagovi (zarezom; kategoriju možeš i ovde da zadaš, npr. „plata“)</label><input name="tags" placeholder="motivacija, remote, plata" value={editing?.tags ?? ''} /></div>
-                <div class="field"><label>Firma (opciono)</label><input name="company" value={editing?.company ?? ''} /></div>
-              </div>
-              <div class="form-actions">
-                <a href="/materials?tab=answers" class="btn btn-line btn-sm">Otkaži</a>
-                <button type="submit" class="btn btn-go btn-sm">Sačuvaj</button>
-              </div>
-            </form>
-          </div>
-        )}
-        {rows.length === 0 && <div class="panel"><div class="faint">{search ? 'Ništa ne odgovara pretrazi.' : 'Biblioteka je prazna. Odgovori koje pišemo za forme se čuvaju ovde.'}</div></div>}
+      )}
+      {answers.length === 0 && <div class="panel faint">{search ? `Ništa za „${search}“.` : 'Biblioteka je prazna. Odgovori koje pišemo za forme se čuvaju ovde, pa ih sledeći put samo kopiraš.'}</div>}
+      <div class="mt-ans">
         {groups.map((g) => (
-          <section class="ans-cat" id={`cat-${g.k}`}>
+          <section class="mt-ans-col">
             <div class="ans-cat-h"><span class={`ans-dot c-${g.k}`}></span>{g.label}<span class="faint">{g.items.length}</span></div>
-            <div class="ans-grid">
-              {g.items.map((a) => (
-                <details class={`ans-card c-${g.k}`} open={!!search0}>
-                  <summary>
-                    <span class="q">{a.question}</span>
-                    <span class="meta">{[a.company, ...tagList(a.tags)].filter(Boolean).join(' · ')}</span>
-                  </summary>
-                  <div class="prewrap ans-text">{a.answer}</div>
-                  <div class="mat-actions">
-                    <button type="button" class="btn btn-go btn-sm" data-copy-text={a.answer}>Kopiraj</button>
-                    {a.job_id && <a href={`/jobs/${a.job_id}`} class="btn btn-line btn-sm">Oglas</a>}
-                    <a href={`/materials?tab=answers&edit=${a.id}`} class="btn btn-line btn-sm">Izmeni</a>
-                    <form method="post" action={`/materials/answers/${a.id}/delete`} onsubmit="return confirm('Obrisati odgovor?')"><button class="btn btn-line btn-sm" type="submit">Obriši</button></form>
-                  </div>
-                </details>
-              ))}
-            </div>
+            {g.items.map((a) => (
+              <details class={`ans-card c-${g.k}`} open={!!search}>
+                <summary><span class="q">{a.question}</span><span class="meta">{[a.company, ...tagList(a.tags)].filter(Boolean).join(' · ')}</span></summary>
+                <div class="prewrap ans-text">{a.answer}</div>
+                <div class="mat-actions">
+                  <button type="button" class="btn btn-go btn-sm" data-copy-text={a.answer}>Kopiraj</button>
+                  {a.job_id && <a href={`/jobs/${a.job_id}`} class="btn btn-line btn-sm">Oglas</a>}
+                  <a href={`/materials?tab=answers&edit=${a.id}#ansForm`} class="btn btn-line btn-sm">Izmeni</a>
+                  <form method="post" action={`/materials/answers/${a.id}/delete`} data-full><button class="btn btn-line btn-sm" type="submit" data-confirm="Obriši odgovor?">Obriši</button></form>
+                </div>
+              </details>
+            ))}
           </section>
         ))}
-      </>
-    );
-  }
+      </div>
+    </>
+  );
 
   return c.html(
-    <Layout title="Materijali" active="materials" user={user}>
+    <Layout title="CV i materijali" active="materials" user={user}>
       <Topbar crumb={<><a href="/profile">Ja</a> / <b>CV i materijali</b></>} />
-      <div class="content" style="max-width:1100px">
+      <style>{raw(CV_DESIGN_CSS.replace(/\.sheet/g, '.mt-paper-in'))}</style>
+      <div class="content dz mt">
         {ok && OK[ok] && <Flash kind={ok === 'big' ? 'warn' : 'ok'}>{OK[ok]}</Flash>}
-        <div class="page-head">
-          <div>
-            <h1>Materijali</h1>
-            <div class="sub">CV verzije, STAR priče i odgovori koje si već dao. Agent ih koristi kad pravi pakete.</div>
+        <header class="dz-hero">
+          <div class="dz-hero-t">
+            <div class="dz-date">Ja · CV i materijali</div>
+            <h1>Tvoj materijal za prijave</h1>
+            <p class="dz-lede">{lede}</p>
           </div>
-        </div>
-        <form method="get" action="/materials" class="mat-search" role="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
-          <input type="search" name="q" value={search0} placeholder="Pretraži CV verzije, STAR priče i odgovore…" autocomplete="off" id="matQ" />
-          {explicit && <input type="hidden" name="tab" value={explicit} />}
-          {search0 && <a href={explicit && explicit !== 'cv' ? `/materials?tab=${explicit}` : '/materials'} class="mat-clear" title="Očisti pretragu">✕</a>}
-          <button class="btn btn-solid btn-sm" type="submit">Traži</button>
-        </form>
-        <nav class="mat-nav">
-          {TABS.map(([k, l]) => (
-            <a href={`#mat-${k}`} class={`mat-chip m-${k}`}>{l}{counts && <span class={`tab-n ${counts[k] ? 'hit' : ''}`}>{counts[k]}</span>}</a>
+        </header>
+        {next && (
+          <section class={`dz-next mt-next k-${next.kind}`}>
+            <div class="dz-next-l">
+              <span class="dz-next-k">Prvo ovo · {next.k}</span>
+              <div class="dz-next-t">{next.title}</div>
+              <div class="dz-next-s">{next.sub}</div>
+            </div>
+            <div class="dz-next-a">{next.ask ? <AskClaude prompt={next.ask} label={next.cta} /> : <a href={next.href} class="btn btn-go">{next.cta} →</a>}</div>
+          </section>
+        )}
+        <nav class="mt-tiles" aria-label="Delovi">
+          {tiles.map((t) => (
+            <a href={`/materials?tab=${t.k}`} class={`mt-tile t-${t.k}${tab === t.k ? ' on' : ''}`} aria-current={tab === t.k ? 'page' : undefined}>
+              <span class="mt-ic"><Ico k={t.k} /></span>
+              <span class="mt-tile-b"><span class="mt-tile-t">{t.title}</span><b>{t.big}</b><span class="mt-tile-s">{t.sub}</span></span>
+            </a>
           ))}
         </nav>
-        {search0 && <div class="faint" style="font-size:.84rem;margin:-6px 0 12px">Rezultati za „{search0}“. Forme za dodavanje su sakrivene dok pretražuješ.</div>}
-        <section class="mat-sec m-cv" id="mat-cv">
-          <div class="mat-sec-h"><span class="mat-dot"></span><h2>CV verzije</h2><span class="faint">Osnova za svaki prilagođen CV</span></div>
-          {bodyCv}
-        </section>
-        <section class="mat-sec m-stories" id="mat-stories">
-          <div class="mat-sec-h"><span class="mat-dot"></span><h2>STAR priče</h2><span class="faint">Primeri za intervjue i odgovore</span></div>
-          {bodyStories}
-        </section>
-        <section class="mat-sec m-answers" id="mat-answers">
-          <div class="mat-sec-h"><span class="mat-dot"></span><h2>Biblioteka odgovora</h2><span class="faint">{ansCount} odgovora iz formi</span></div>
-          {bodyAnswers}
-        </section>
-        {explicit && raw(`<script>document.getElementById('mat-${explicit}')?.scrollIntoView({block:'start'})</script>`)}
+        <section class="mt-body">{tab === 'cv' ? bodyCv : tab === 'stories' ? bodyStories : bodyAnswers}</section>
       </div>
     </Layout>,
   );
@@ -472,6 +444,12 @@ materialsRoutes.post('/materials/cv/:id/delete', async (c) => {
   await c.env.DB.prepare('DELETE FROM cv_versions WHERE id = ?').bind(Number(c.req.param('id'))).run();
   return c.redirect('/materials?ok=cvdel');
 });
+materialsRoutes.get('/materials/cv/:id/view', async (c) => {
+  const row = await c.env.DB.prepare('SELECT name, content FROM cv_versions WHERE id = ?').bind(Number(c.req.param('id'))).first<{ name: string; content: string | null }>();
+  if (!row?.content) return c.redirect('/materials');
+  return c.html(<CvPage title={row.name} md={row.content} bar={<div class="bar"><a href="/materials">← Materijali</a></div>} />);
+});
+
 materialsRoutes.get('/materials/cv/:id/file', async (c) => {
   const row = await c.env.DB.prepare('SELECT file_name, file_type, file_data FROM cv_versions WHERE id = ?').bind(Number(c.req.param('id'))).first<{ file_name: string; file_type: string; file_data: ArrayBuffer | number[] }>();
   if (!row?.file_data) return c.text('Nema fajla.', 404);
