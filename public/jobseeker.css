@@ -867,7 +867,7 @@ a.next-step{display:block;color:inherit;text-decoration:none}
 .st-h .bar i.b{background:var(--green)}
 @media (max-width:900px){.st-grid{grid-template-columns:1fr}}
 
-/* Pretraga po stubovima */
+/* Grupe pretrage */
 .pl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .pl-card{position:relative;display:flex;flex-direction:column;gap:10px;padding:18px 20px 16px;background:var(--surface);border:1px solid var(--hairline);border-top:3px solid var(--pc);border-radius:var(--radius-m);min-height:170px}
 .pl-card:hover{border-color:var(--pc)}
@@ -1200,7 +1200,7 @@ a.col-head:hover .t{color:var(--ink)}
 .calx-tools #calReset{justify-content:center;border-top:1px solid var(--hairline);border-radius:0;margin-top:4px;padding-top:10px}
 .calx-head{display:flex;align-items:center}
 .calx-tools #calReset{text-decoration:none!important;opacity:1!important;color:var(--ink-faint)}.calx-tools #calReset:hover{color:var(--ink)}
-/* Pretraga: zajedničko preko cele širine, iznad stubova */
+/* Pretraga: zajedničko preko cele širine, iznad grupa pretrage */
 .pl-grid .pl-card.common{grid-column:1 / -1}
 /* Dnevnik: filter po datumu */
 .lg-filter{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0}

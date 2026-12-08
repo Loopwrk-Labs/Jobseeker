@@ -65,13 +65,13 @@ interface Step { k: string; t: string; when: string; agent: Item[]; you: Item[];
 
 const STEPS: Step[] = [
   { k: 'start', t: 'Prijava i podešavanje', when: 'Jednom, na početku', c: '#64748b',
-    agent: [['invite', 'Pozivnica otvara tvoj nalog sa tvojom, odvojenom bazom: niko drugi ne vidi tvoje oglase.'], ['file', 'Iz CV-a koji dodaš izvuče iskustvo, rezultate i veštine i predloži ih u sledećem koraku.'], ['list', 'Iz tvojih odgovora složi profil, pretragu po stubovima i platforme.']],
+    agent: [['invite', 'Pozivnica otvara tvoj nalog sa tvojom, odvojenom bazom: niko drugi ne vidi tvoje oglase.'], ['file', 'Iz CV-a koji dodaš izvuče iskustvo, rezultate i veštine i predloži ih u sledećem koraku.'], ['list', 'Iz tvojih odgovora složi profil, pretragu po grupama pretrage i platforme.']],
     you: [['user', 'Otvoriš link iz pozivnice, upišeš ime, email i lozinku. Posle se prijavljuješ emailom i lozinkom.'], ['file', 'Uvod u 6 koraka: dodaš CV (PDF ili tekst), proveriš iskustvo i kažeš šta tražiš: uloge, nivo, remote, plata.'], ['globe', 'Izabereš platforme na kojima agent traži.'], ['bot', 'Izabereš svoj AI (Claude ili ChatGPT). Agent radi u tvom nalogu i troši tvoje tokene.'], ['check', 'Na kraju sačuvaš profil i stigneš ovde, na „Kako radi“.']],
-    where: [['Profil', '/profile'], ['Pretraga po stubovima', '/search'], ['Platforme', '/platforms']] },
+    where: [['Profil', '/profile'], ['Grupe pretrage', '/search'], ['Platforme', '/platforms']] },
   { k: 'find', t: 'Agent nađe oglas', when: 'Svako jutro radnim danima', c: '#22b8cf',
-    agent: [['search', 'Pretražuje platforme po tvojim stubovima (Head/Senior, Mid, Junior ops).'], ['shield', 'Otvara original oglasa i proverava da je živ i legitiman. Sumnjive označi kao „Oprez“ ili „Prevara“, sa razlogom.'], ['filter', 'Izbacuje sve što ne prolazi tvrde filtere (nije remote, ne prima Srbiju, zatvoren…) i sve sa liste Izbačeni.'], ['star', 'Daje ocenu 1–10 i upisuje zašto i koje su rizike.'], ['money', 'Upisuje platu iz oglasa ili procenu tržišta, ako je oglas ne navodi.']],
+    agent: [['search', 'Pretražuje platforme po tvojim grupama pretrage (Head/Senior, Mid, Junior ops).'], ['shield', 'Otvara original oglasa i proverava da je živ i legitiman. Sumnjive označi kao „Oprez“ ili „Prevara“, sa razlogom.'], ['filter', 'Izbacuje sve što ne prolazi tvrde filtere (nije remote, ne prima Srbiju, zatvoren…) i sve sa liste Izbačeni.'], ['star', 'Daje ocenu 1–10 i upisuje zašto i koje su rizike.'], ['money', 'Upisuje platu iz oglasa ili procenu tržišta, ako je oglas ne navodi.']],
     you: [['link', 'Ništa. Ili nalepiš link oglasa koji si sam našao, a agent ga pročita i popuni ostalo.']],
-    where: [['Pretraga po stubovima', '/search'], ['Platforme', '/platforms'], ['Dodaj oglas', '/jobs/new']] },
+    where: [['Grupe pretrage', '/search'], ['Platforme', '/platforms'], ['Dodaj oglas', '/jobs/new']] },
   { k: 'review', t: 'Ti pregledaš', when: 'Kad stigneš, najbolje ujutru', c: '#4f8cff',
     agent: [['sun', 'Na Danas stranici ti pokaže šta je novo i šta je prvo na redu.'], ['brain', 'Model ukusa označi koliko oglas liči na ono što ti biraš.']],
     you: [['board', 'Na tabli (Kanban) prevučeš oglas u „Spremno za slanje“ ako ti se sviđa.'], ['x', 'Izbaciš ga ako ne, po mogućstvu sa razlogom: to uči model. Razloge možeš da dopuniš brzo, tasterima 1–9.'], ['note', 'Dodaš belešku ili zadatak sa rokom na oglas.']],
@@ -106,7 +106,7 @@ const STEPS: Step[] = [
 const TOOLS: [string, string, string, string, boolean?][] = [
   ['user', 'Profil', 'Tvoje iskustvo i rezultati. Agent piše samo iz ovoga.', '/profile'],
   ['list', 'Postupak', 'Pravila koja agent prati svako jutro.', '/procedure'],
-  ['layers', 'Pretraga po stubovima', 'Koje uloge traži i šta je tvrdi filter.', '/search'],
+  ['layers', 'Grupe pretrage', 'Koje uloge traži i šta je tvrdi filter.', '/search'],
   ['globe', 'Platforme', 'Gde agent traži i koje su uključene.', '/platforms'],
   ['bot', 'Agent', 'Pokreni ga ručno i vidi šta je radio, dan po dan.', '/agent'],
   ['plug', 'Veze', 'Gmail, Google Calendar i Fathom na jednom mestu.', '/veze'],

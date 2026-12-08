@@ -13,7 +13,7 @@ const NAV_ITEMS = [
   { href: '/calendar', key: 'calendar', label: 'Kalendar', also: ['contacts'], sub: [] as [string, string][] },
   { href: '/profile', key: 'me', label: 'Ja', also: ['profile', 'materials', 'tests', 'calculator', 'stats'], sub: [['/profile', 'Profil'], ['/materials', 'CV i materijali'], ['/tests', 'Testovi'], ['/calculator', 'Kalkulator plate'], ['/stats', 'Statistika']] as [string, string][] },
   { href: '/how', key: 'how', label: 'Kako radi', also: [] as string[], sub: [] as [string, string][] },
-  { href: '/agent', key: 'agent', label: 'Agent', also: ['search', 'procedure', 'ml', 'platforms', 'gmail'], sub: [['/agent', 'Pokretanje'], ['/agent/log', 'Dnevnik'], ['/search', 'Pretraga po stubovima'], ['/procedure', 'Postupak'], ['/platforms', 'Platforme'], ['/veze', 'Veze']] as [string, string][] },
+  { href: '/agent', key: 'agent', label: 'Agent', also: ['search', 'procedure', 'ml', 'platforms', 'gmail'], sub: [['/agent', 'Pokretanje'], ['/agent/log', 'Dnevnik'], ['/search', 'Grupe pretrage'], ['/procedure', 'Postupak'], ['/platforms', 'Platforme'], ['/veze', 'Veze']] as [string, string][] },
 ] as const;
 
 function NavIcon({ name }: { name: string }) {

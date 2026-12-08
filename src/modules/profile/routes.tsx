@@ -16,7 +16,7 @@ const SECTIONS = [
 
 const PAGES = {
   profile: { path: '/profile', active: 'profile', title: 'Profil', crumb: <><a href="/profile">Ja</a> / <b>Profil</b></>, sub: 'Ko si: iskustvo, rezultati, alati i sertifikati. Agent pre svakog rada čita profil iz baze i iz njega piše prijave.' },
-  procedure: { path: '/procedure', active: 'procedure', title: 'Postupak agenta', crumb: <><a href="/agent">Agent</a> / <b>Postupak</b></>, sub: 'Pravila rada agenta. Šta agent traži i šta ulazi u tracker je u Pretrazi po stubovima.' },
+  procedure: { path: '/procedure', active: 'procedure', title: 'Postupak agenta', crumb: <><a href="/agent">Agent</a> / <b>Postupak</b></>, sub: 'Pravila rada agenta. Šta agent traži i šta ulazi u tracker je u Pretrazi po grupama pretrage.' },
 } as const;
 
 function settingPage(key: 'profile' | 'procedure') {
@@ -38,7 +38,7 @@ function settingPage(key: 'profile' | 'procedure') {
               <div class="sub">{pg.sub}</div>
             </div>
           </div>
-          {key === 'procedure' && <a href="/search" class="panel pl-link"><b>Pretraga po stubovima →</b><span class="faint">Head/Senior, Mid, Junior ops/admin i zajednička pravila. Šta agent traži i šta ulazi u tracker.</span></a>}
+          {key === 'procedure' && <a href="/search" class="panel pl-link"><b>Grupe pretrage →</b><span class="faint">Head/Senior, Mid, Junior ops/admin i zajednička pravila. Šta agent traži i šta ulazi u tracker.</span></a>}
           {key === 'profile' && raw(`<script>if(location.hash==='#procedure')location.replace('/procedure')</script>`)}
           <div class="panel" id={key}>
             <div class="panel-head">

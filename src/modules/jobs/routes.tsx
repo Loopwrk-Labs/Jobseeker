@@ -436,7 +436,7 @@ jobRoutes.get('/jobs', async (c) => {
                 <tr>
                   <th data-k="0">Firma</th>
                   <th data-k="1">Pozicija</th>
-                  <th data-k="2">Stub</th>
+                  <th data-k="2">Grupa</th>
                   <th data-k="3">Status</th>
                   <th data-k="4" data-num>Fit</th>
                   <th data-k="5">Lokacija · ugovor</th>

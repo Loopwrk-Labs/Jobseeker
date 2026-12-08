@@ -1,4 +1,4 @@
-// "Pretraga po stubovima": three pillars (Head/Senior, Mid, Junior ops) plus the
+// "Grupe pretrage": three pillars (Head/Senior, Mid, Junior ops) plus the
 // shared rules. Each lives in its own app_settings key; the agent reads criteria%.
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
@@ -17,7 +17,7 @@ type Vars = { user: SessionUser | null };
 export const searchRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 const PILLARS = [
-  { id: 'common', key: 'criteria', title: 'Zajedničko za sve', color: 'var(--ink-faint)', blurb: 'Važi za sva tri stuba: tvrdi filteri, opšta ocena, firme, izvori, protokol protiv blokade i rezime.', seed: commonMd },
+  { id: 'common', key: 'criteria', title: 'Zajedničko za sve', color: 'var(--ink-faint)', blurb: 'Važi za sve tri grupe pretrage: tvrdi filteri, opšta ocena, firme, izvori, protokol protiv blokade i rezime.', seed: commonMd },
   { id: 'head', key: 'criteria_head', title: 'Head/Senior', color: '#4f8cff', blurb: 'Head i Director uloge, AI transformacija, fractional i interim.', seed: headMd },
   { id: 'mid', key: 'criteria_mid', title: 'Mid', color: 'var(--go)', blurb: 'PM, delivery, implementation, Quickbase/low-code, Upwork.', seed: midMd },
   { id: 'junior', key: 'criteria_junior', title: 'Junior ops/admin', color: '#f5a524', blurb: 'Operations i admin uloge, CRM, data, paralelni prihod.', seed: juniorMd },
@@ -51,12 +51,12 @@ searchRoutes.get('/search', async (c) => {
   const active: Record<string, number> = { head: 0, mid: 0, junior: 0 };
   for (const j of results ?? []) active[pillarOf(j.risks, j.level)]++;
   return c.html(
-    <Layout title="Pretraga po stubovima" active="search" user={user}>
+    <Layout title="Grupe pretrage" active="search" user={user}>
       <Topbar crumb={<><a href="/agent">Agent</a> / <b>Pretraga</b></>} />
       <div class="content" style="max-width:1100px">
         <div class="page-head">
           <div>
-            <h1>Pretraga po stubovima</h1>
+            <h1>Grupe pretrage</h1>
             <div class="sub">Svaki stub ima svoje uloge, ocenu, upite i izvore. Agent čita sve četiri kartice pre svake pretrage.</div>
           </div>
         </div>
@@ -93,7 +93,7 @@ searchRoutes.get('/search/:id', async (c) => {
         {c.req.query('ok') && <Flash>Sačuvano. Agent koristi novu verziju od sledećeg pokretanja.</Flash>}
         <div class="page-head">
           <div>
-            <div class="eyebrow" style={`color:${p.color}`}>Stub</div>
+            <div class="eyebrow" style={`color:${p.color}`}>Grupa</div>
             <h1>{p.title}</h1>
             <div class="sub">{p.blurb}</div>
           </div>

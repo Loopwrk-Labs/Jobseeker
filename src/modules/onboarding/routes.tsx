@@ -242,8 +242,8 @@ Platforme iz tabele platforms (in_search = 1), prvo API i RSS, browser poslednji
   for (const [k, [title, level, blurb]] of Object.entries(LEVEL_TEXT)) {
     const on = (d.levels ?? []).includes(k);
     out[`criteria_${k}`] = on
-      ? `# Stub: ${title} (level '${level}'${k === 'junior' ? ', u risks „Grupa: Junior ops/admin“' : ''})\n${blurb}\n\n## Uloge\n${bullets(d.roles)}\n\n## Upiti\nNapravi 6–10 upita iz uloga iznad (engleski), uz „remote“ gde platforma to podržava. Najmanje 6 upita po pokretanju.`
-      : `# Stub: ${title}\nOvaj stub nije uključen u onboardingu. Agent ga preskače dok ga ne popuniš.`;
+      ? `# Grupa: ${title} (level '${level}'${k === 'junior' ? ', u risks „Grupa: Junior ops/admin“' : ''})\n${blurb}\n\n## Uloge\n${bullets(d.roles)}\n\n## Upiti\nNapravi 6–10 upita iz uloga iznad (engleski), uz „remote“ gde platforma to podržava. Najmanje 6 upita po pokretanju.`
+      : `# Grupa: ${title}\nOva grupa nije uključena u onboardingu. Agent je preskače dok ga ne popuniš.`;
   }
   return out;
 }
@@ -337,7 +337,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
       <Shell user={user} step="cilj">
         <div class="ob-kicker">Korak 3 od 6</div>
         <h1 class="ob-h">Šta tražiš?</h1>
-        <p class="ob-lede">Ovo agent koristi kao filter. Sve kasnije možeš da promeniš u Agent → Pretraga po stubovima.</p>
+        <p class="ob-lede">Ovo agent koristi kao filter. Sve kasnije možeš da promeniš u Agent → Grupe pretrage.</p>
         <form method="post" action="/onboarding/cilj" class="ob-form">
           <div class="field"><label>Uloge koje te zanimaju (jedna po redu)</label><textarea name="roles" rows={5} placeholder={'Project Manager\nDelivery Manager\nOperations Manager'}>{d.roles ?? ''}</textarea></div>
           <div class="ob-group"><div class="ob-gl">Nivo</div>

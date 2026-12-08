@@ -1,12 +1,12 @@
-# Stub 2: Mid (level 'mid')
+# Grupa 2: Mid (level 'mid')
 
 ## Uloge
-- Project, Program, Delivery, Implementation, Onboarding ili Operations Manager; Technical PM (i developerski); Delivery Coordinator; Integration Account Manager; PMO Analyst; i sve ostale senior uloge van stuba Head/Senior (npr. Senior Project Manager).
+- Project, Program, Delivery, Implementation, Onboarding ili Operations Manager; Technical PM (i developerski); Delivery Coordinator; Integration Account Manager; PMO Analyst; i sve ostale senior uloge van grupe Head/Senior (npr. Senior Project Manager).
 - **AI na mid nivou:** AI Implementation Manager, AI Project/Program Manager, AI Automation Consultant ili AI Operations Manager bez lead/head nivoa.
 - **Quickbase / low-code:** Quickbase developer, consultant, builder, admin, PM; low-code PM ili konsultant (Power Apps, Airtable, Smartsheet, monday.com, Zoho Creator); traži i kod Quickbase partnera. (Lead i architect idu u Head/Senior.)
 - Cilj: 2–3 ovakva posla istovremeno, velikim delom automatizovana kroz Claude.
 
-## Ocena: bonusi ovog stuba (ukupno najviše +2)
+## Ocena: bonusi ove grupe (ukupno najviše +2)
 - Quickbase ili low-code +1.
 - Async rad, fleksibilno vreme ili malo sastanaka +1.
 - Hospitality, restaurant/travel tech, POS, payments ili fintech +1.

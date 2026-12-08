@@ -15,7 +15,7 @@ const PINNED: Record<string, string> = {
   'Sledeći korak': 'Next step', 'Detalji oglasa': 'Job details', Prepiska: 'Correspondence', 'Moje beleške': 'My notes', 'Tekst oglasa': 'Job description',
   'Da li vredi': 'Is it worth it', 'Uslovi rada': 'Working conditions', Plata: 'Salary', Ljudi: 'People', Istorija: 'History',
   'Dobro jutro': 'Good morning', 'Dobar dan': 'Good afternoon', 'Dobro veče': 'Good evening', Statistika: 'Statistics', Platforme: 'Platforms',
-  'Preuzmi PDF': 'Download PDF', 'Učitaj mejlove': 'Load emails', 'Napravi prilagođen CV': 'Create tailored CV', Kopiraj: 'Copy',
+  'Preuzmi PDF': 'Download PDF', 'Grupe pretrage': 'Search groups', 'Učitaj mejlove': 'Load emails', 'Napravi prilagođen CV': 'Create tailored CV', Kopiraj: 'Copy',
 };
 
 const SR = /[čćšžđČĆŠŽĐ]|\b(je|i|na|za|se|da|od|po|u|sa|ili|nije|nema|još|sve|kad|samo|ovde|oglas\w*|posao|posla|prijav\w*|izmeni|sačuvaj|obriši|otkaži|pregled\w*|dodaj|nazad|nov[aieo]?|dana|nedelj\w*|mesec\w*|firma|firme|tvoj\w*|agent\w*|klikni|ako|koji|koja|koje|ovaj|ova|ovo|kao|pri|bez|već|treba|može|mogu|sledeć\w*)\b/i;

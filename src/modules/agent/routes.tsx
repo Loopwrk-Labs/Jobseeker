@@ -113,7 +113,7 @@ agentRoutes.get('/agent', async (c) => {
           {[
             ['Gmail', 'Čita mejlove i ažurira statuse, intervjue, testove, kontakte i prepisku.'],
             ['Provera', 'Ponovo proverava otvorene oglase i izbacuje zatvorene.'],
-            ['Pretraga', 'Traži nove oglase po stubovima i upisuje samo žive i proverene.'],
+            ['Pretraga', 'Traži nove oglase po grupama pretrage i upisuje samo žive i proverene.'],
             ['Paketi', 'Za oglase sa ocenom 7+ pravi paket i prilagođen CV, a CV i na tvoj zahtev.'],
             ['Draftovi', 'Piše follow-up poruke i Gmail draftove za odgovore na odbijenice.'],
           ].map(([k, d]) => <div class="ag-do"><b>{k}</b><span>{d}</span></div>)}

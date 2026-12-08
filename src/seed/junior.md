@@ -1,4 +1,4 @@
-# Stub 3: Junior ops/admin (level 'mid', u risks „Grupa: Junior ops/admin“)
+# Grupa 3: Junior ops/admin (level 'mid', u risks „Grupa: Junior ops/admin“)
 
 ## Uloge
 Operations ili back-office koordinator/asistent, admin, executive ili virtual asistent, CRM admin (Salesforce, HubSpot, Zoho, Pipedrive), Airtable ili no-code admin, data entry i data operations, junior reporting/data analyst, support ops, onboarding/order/account coordinator, recruiting coordinator, finance/billing admin (bez knjigovodstvene licence).
@@ -6,7 +6,7 @@ Operations ili back-office koordinator/asistent, admin, executive ili virtual as
 - Cilj: dodatni paralelni prihod od posla koji se može automatizovati.
 - Za ove oglase Alex često traži prilagođen CV dugmetom; agent ga pravi po Postupku („Prilagođen CV na zahtev“).
 
-## Ocena: bonusi ovog stuba (ukupno najviše +2)
+## Ocena: bonusi ove grupe (ukupno najviše +2)
 - Async rad, fleksibilno vreme ili malo sastanaka +1.
 - Ponavljajući posao plaćen po isporuci (projekat, fiksna cena, retainer) +1.
 - Hospitality, restaurant/travel tech, POS, payments ili fintech +1.
