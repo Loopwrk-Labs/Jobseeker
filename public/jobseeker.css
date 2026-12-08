@@ -1508,7 +1508,7 @@ a.col-head:hover .t{color:var(--ink)}
 .hw-legend{display:flex;gap:18px;font-size:.8rem;color:var(--ink-dim)}
 .hw-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .hw-legend i.a{background:#22b8cf}.hw-legend i.y{background:#f5a524}
-.hw-flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0;position:relative}
+.hw-flow{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:0;position:relative}
 .hw-flow::before{content:'';position:absolute;left:4%;right:4%;top:27px;height:2px;background:var(--hairline-strong)}
 .hw-flow li{position:relative;display:flex;justify-content:center}
 .hw-node{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 4px;background:none;border:0;cursor:pointer;color:var(--ink);font:inherit;text-align:center}
@@ -1538,7 +1538,7 @@ a.col-head:hover .t{color:var(--ink)}
 a.hw-tool:hover{border-color:var(--hairline-strong)}
 .hw-where{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
 .hw-nav{display:flex;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--hairline)}
-@media (max-width:980px){.hw-flow{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:18px}.hw-flow::before{display:none}.hw-cols{grid-template-columns:1fr}}
+@media (max-width:980px){.hw-flow{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:18px}.hw-flow::before{display:none}.hw-cols{grid-template-columns:1fr}}
 
 /* ---- Šta tržište traži (market keyword suggestions) ---- */
 .mk-panel{margin:28px 0 8px;padding:18px 20px;border:1px solid var(--hairline-strong);border-radius:16px;background:var(--surface)}

@@ -64,6 +64,10 @@ type Item = [string, string];
 interface Step { k: string; t: string; when: string; agent: Item[]; you: Item[]; where: [string, string][]; c: string }
 
 const STEPS: Step[] = [
+  { k: 'start', t: 'Prijava i podešavanje', when: 'Jednom, na početku', c: '#64748b',
+    agent: [['invite', 'Pozivnica otvara tvoj nalog sa tvojom, odvojenom bazom: niko drugi ne vidi tvoje oglase.'], ['file', 'Iz CV-a koji dodaš izvuče iskustvo, rezultate i veštine i predloži ih u sledećem koraku.'], ['list', 'Iz tvojih odgovora složi profil, pretragu po stubovima i platforme.']],
+    you: [['user', 'Otvoriš link iz pozivnice, upišeš ime, email i lozinku. Posle se prijavljuješ emailom i lozinkom.'], ['file', 'Uvod u 6 koraka: dodaš CV (PDF ili tekst), proveriš iskustvo i kažeš šta tražiš: uloge, nivo, remote, plata.'], ['globe', 'Izabereš platforme na kojima agent traži.'], ['bot', 'Izabereš svoj AI (Claude ili ChatGPT). Agent radi u tvom nalogu i troši tvoje tokene.'], ['check', 'Na kraju sačuvaš profil i stigneš ovde, na „Kako radi“.']],
+    where: [['Profil', '/profile'], ['Pretraga po stubovima', '/search'], ['Platforme', '/platforms']] },
   { k: 'find', t: 'Agent nađe oglas', when: 'Svako jutro radnim danima', c: '#22b8cf',
     agent: [['search', 'Pretražuje platforme po tvojim stubovima (Head/Senior, Mid, Junior ops).'], ['shield', 'Otvara original oglasa i proverava da je živ i legitiman. Sumnjive označi kao „Oprez“ ili „Prevara“, sa razlogom.'], ['filter', 'Izbacuje sve što ne prolazi tvrde filtere (nije remote, ne prima Srbiju, zatvoren…) i sve sa liste Izbačeni.'], ['star', 'Daje ocenu 1–10 i upisuje zašto i koje su rizike.'], ['money', 'Upisuje platu iz oglasa ili procenu tržišta, ako je oglas ne navodi.']],
     you: [['link', 'Ništa. Ili nalepiš link oglasa koji si sam našao, a agent ga pročita i popuni ostalo.']],
@@ -124,7 +128,7 @@ howRoutes.get('/how', (c) => {
         <header class="dz-hero">
           <div class="dz-hero-t">
             <div class="dz-date">Kako radi</div>
-            <h1>Od oglasa do ponude, u 8 koraka</h1>
+            <h1>Od prijave do ponude, u 9 koraka</h1>
             <p class="dz-lede">Agent radi ono što se ponavlja: traži, proverava, piše i prati mejl. Ti odlučuješ i šalješ. Klikni na korak da vidiš ko šta radi i gde je to u aplikaciji.</p>
           </div>
         </header>
