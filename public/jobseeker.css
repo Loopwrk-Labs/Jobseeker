@@ -1041,7 +1041,8 @@ button.calc-card:hover{border-color:var(--hairline-strong)}
 .foot-gear[data-tip]:hover::after{bottom:calc(100% + 8px)}
 /* Nivoi ispod „Svi oglasi“ */
 .sidebar .subnav a.sub2{padding:4px 10px 4px 22px;font-size:.8rem;position:relative}
-.sidebar .subnav a.sub2::before{content:'';position:absolute;left:10px;top:50%;width:6px;height:1px;background:var(--hairline-strong)}
+.sidebar .subnav a.sub2::before{content:'';position:absolute;left:11px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:var(--hairline-strong)}
+.sidebar .subnav a.sub2.active::before,.sidebar .subnav a.sub2[aria-current]::before{background:currentColor}
 /* Diskretni filteri na listi oglasa */
 .jl-tools{display:flex;align-items:center;gap:6px;margin-left:auto;margin-right:10px}
 .jl-dd>summary{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;font-size:.8rem;color:var(--ink-faint);border:1px solid transparent}
