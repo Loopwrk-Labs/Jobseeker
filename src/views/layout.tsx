@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { href: '/jobs', key: 'jobs', label: 'Oglasi', also: ['excluded'], sub: [['/jobs', 'Svi oglasi'], ['/jobs?grp=head', 'Head/Senior'], ['/jobs?grp=mid', 'Mid'], ['/jobs?grp=junior', 'Junior ops'], ['/jobs/new', 'Dodaj oglas'], ['/excluded', 'Izbačeni']] as [string, string][] },
   { href: '/calendar', key: 'calendar', label: 'Kalendar', also: ['contacts'], sub: [] as [string, string][] },
   { href: '/profile', key: 'me', label: 'Ja', also: ['profile', 'materials', 'tests', 'calculator', 'stats'], sub: [['/profile', 'Profil'], ['/materials', 'CV i materijali'], ['/tests', 'Testovi'], ['/calculator', 'Kalkulator plate'], ['/stats', 'Statistika']] as [string, string][] },
+  { href: '/how', key: 'how', label: 'Kako radi', also: [] as string[], sub: [] as [string, string][] },
   { href: '/agent', key: 'agent', label: 'Agent', also: ['search', 'procedure', 'ml', 'platforms', 'gmail'], sub: [['/agent', 'Pokretanje'], ['/agent/log', 'Dnevnik'], ['/search', 'Pretraga po stubovima'], ['/procedure', 'Postupak'], ['/platforms', 'Platforme'], ['/veze', 'Veze']] as [string, string][] },
 ] as const;
 
@@ -38,6 +39,13 @@ function NavIcon({ name }: { name: string }) {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
           <circle cx="12" cy="8" r="4"></circle>
           <path d="M4 21c1-4.2 4.1-6.5 8-6.5s7 2.3 8 6.5"></path>
+        </svg>
+      );
+    case 'how':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="5" cy="6" r="2"></circle><circle cx="19" cy="6" r="2"></circle><circle cx="12" cy="18" r="2"></circle>
+          <path d="M7 6h10M6.2 7.7l4.6 8.6M17.8 7.7l-4.6 8.6"></path>
         </svg>
       );
     case 'agent':

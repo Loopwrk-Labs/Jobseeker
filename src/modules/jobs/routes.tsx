@@ -242,8 +242,9 @@ function CardIcons({ job, x, full = false }: { job: JobRow; x: CardExtra; full?:
   const host = job.url ? hostOf(job.url)?.replace(/^(www|jobs|careers|apply|boards)\./, '').split('.')[0] : null;
   const remote = /remote|daljin/i.test(`${job.location ?? ''} ${job.contract_type ?? ''}`);
   const items: [string, string, string][] = [];
-  if (job.cv_tailored) items.push(['cv', 'CV', 'Prilagođen CV je spreman']);
-  else if (job.cv_requested_at) items.push(['wait', 'CV…', 'Agent pravi prilagođen CV']);
+  const cvQueued = !!job.cv_requested_at && (!job.cv_tailored_at || job.cv_requested_at > job.cv_tailored_at);
+  if (cvQueued) items.push(['cvq', 'CV', `Agent je primio zahtev (${fmtDate(job.cv_requested_at!.slice(0, 10))}) i napraviće prilagođen CV pri sledećem pokretanju.`]);
+  else if (job.cv_tailored) items.push(['cv', 'CV', 'Prilagođen CV je spreman']);
   if (x.pkg) items.push(['pkg', 'Paket', 'Cover letter i odgovori su spremni']);
   if (job.ats_keywords) items.push(['ats', 'ATS', 'Ima ključne reči iz oglasa za ATS']);
   if (x.mail) items.push([x.mail.waiting ? 'mailin' : 'mail', `✉ ${x.mail.n}`, x.mail.waiting ? 'Poslednji mejl je od njih: možda čeka tvoj odgovor' : `${x.mail.n} mejlova u prepisci`]);

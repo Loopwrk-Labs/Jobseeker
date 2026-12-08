@@ -437,7 +437,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
     <Shell user={user} step="kraj">
       <div class="ob-kicker">Korak 6 od 6</div>
       <h1 class="ob-h">Spremno, {first}.</h1>
-      <p class="ob-lede">Ovo je tvoj profil. Kad klikneš „Sačuvaj“, pravi se tvoj Jobseeker i vodi te na Danas stranicu.</p>
+      <p class="ob-lede">Ovo je tvoj profil. Kad klikneš „Sačuvaj“, pravi se tvoj Jobseeker, a prvo ti pokažemo kako radi, korak po korak.</p>
       <dl class="ob-sum">
         <div><dt>Pozicija</dt><dd>{d.headline || '—'}{d.location ? ` · ${d.location}` : ''}</dd></div>
         <div><dt>Traži</dt><dd>{(d.roles ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4).join(', ') || '—'}</dd></div>
@@ -515,5 +515,5 @@ onboardingRoutes.post('/onboarding/finish', async (c) => {
   await setSetting(db, 'profile', buildProfile(user.name, d));
   for (const [k, v] of Object.entries(buildCriteria(d))) await setSetting(db, k, v);
   await setSetting(db, 'onboarding_done', new Date().toISOString());
-  return c.redirect('/?welcome=1');
+  return c.redirect('/how?welcome=1');
 });

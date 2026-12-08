@@ -8,6 +8,8 @@ import { renderMarkdown } from '../../lib/markdown';
 import { safeBack } from '../../lib/safe';
 import { cvHtml, CV_DESIGN_CSS } from '../cv/view';
 import { CvPage } from '../cv/routes';
+import { marketDemand } from '../../lib/market';
+import { MarketPanel } from '../../views/market';
 
 type Vars = { user: SessionUser | null };
 export const materialsRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -128,6 +130,7 @@ materialsRoutes.get('/materials', async (c) => {
     db.prepare(search ? 'SELECT * FROM answers WHERE question LIKE ?1 OR answer LIKE ?1 OR tags LIKE ?1 OR company LIKE ?1 ORDER BY updated_at DESC LIMIT 300' : 'SELECT * FROM answers ORDER BY updated_at DESC LIMIT 300')
       .bind(...(search ? [`%${search}%`] : [])).all<AnswerRow>(),
   ]);
+  const market = tab === 'cv' ? await marketDemand(db).catch(() => null) : null;
   const allStories = storiesRes.results ?? [];
   const stories = allStories.filter((x) => x.status !== 'draft');
   const drafts = allStories.filter((x) => x.status === 'draft');
@@ -214,6 +217,7 @@ materialsRoutes.get('/materials', async (c) => {
           </article>
         ))}
       </div>
+      {market && <MarketPanel {...market} />}
       {cvForm}
       <script type="module" src="/cv-upload.js"></script>
     </>

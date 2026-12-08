@@ -167,3 +167,36 @@ document.addEventListener('click', function (e) {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
   document.addEventListener('js:swapped', run);
 })();
+
+/* "Nazad" on a job page goes back to where you came from (Danas, Kalendar, the same Kanban column…). */
+(function () {
+  var LABELS = { '/': 'Danas', '/calendar': 'Kalendar', '/jobs': 'Svi oglasi', '/excluded': 'Izbačeni', '/tests': 'Testovi', '/stats': 'Statistika', '/agent/log': 'Dnevnik', '/agent': 'Agent', '/ml': 'Model ukusa', '/contacts': 'Kontakti', '/materials': 'Materijali', '/platforms': 'Platforme' };
+  var GRP = { head: 'Head/Senior', mid: 'Mid', junior: 'Junior ops' };
+  function label(u) {
+    var l = LABELS[u.pathname];
+    if (!l) { var t = (document.title || '').split('·')[0].trim(); l = t || 'Nazad'; }
+    if (u.pathname === '/jobs') {
+      var g = u.searchParams.get('grp'), col = u.searchParams.get('col');
+      if (g && GRP[g]) l += ' · ' + GRP[g];
+      if (col) { var h = document.querySelector('.board-focus .col-head .t'); if (h) l += ' · ' + h.textContent.trim(); }
+    }
+    return l;
+  }
+  function run() {
+    var isJob = /^\/jobs\/\d+\/?$/.test(location.pathname);
+    if (!isJob) {
+      if (/^\/(login|logout|onboarding|invite|cv\/)/.test(location.pathname)) return;
+      try { sessionStorage.setItem('js_back', JSON.stringify({ href: location.pathname + location.search, label: label(location) })); } catch (e) {}
+      return;
+    }
+    var crumb = document.querySelector('.crumb'); if (!crumb || crumb.querySelector('.crumb-back')) return;
+    var b = null; try { b = JSON.parse(sessionStorage.getItem('js_back') || 'null'); } catch (e) {}
+    var a = document.createElement('a');
+    a.className = 'crumb-back';
+    a.href = b && b.href ? b.href : '/jobs';
+    a.textContent = '← ' + (b && b.label ? b.label : 'Svi oglasi');
+    crumb.prepend(a);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  document.addEventListener('js:swapped', run);
+})();

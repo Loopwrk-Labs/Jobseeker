@@ -20,6 +20,7 @@ import m16 from '../../migrations/0017_tenants.sql';
 import m17 from '../../migrations/0018_follow_up_text.sql';
 import m18 from '../../migrations/0019_assessments.sql';
 import m19 from '../../migrations/0020_ml.sql';
+import m20 from '../../migrations/0021_excluded_level.sql';
 
 const MIGRATIONS: [string, string][] = [
   ['0001_init.sql', m0],
@@ -42,6 +43,7 @@ const MIGRATIONS: [string, string][] = [
   ['0018_follow_up_text.sql', m17],
   ['0019_assessments.sql', m18],
   ['0020_ml.sql', m19],
+  ['0021_excluded_level.sql', m20],
 ];
 
 /** Split a migration file into statements (no triggers in this project, so ';' at line end is safe). */

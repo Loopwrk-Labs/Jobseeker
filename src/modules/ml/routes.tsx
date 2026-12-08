@@ -5,6 +5,8 @@ import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
 import { Flash, fmtDateTime } from '../../views/helpers';
 import { isOwner } from '../users/routes';
+import { marketDemand } from '../../lib/market';
+import { MarketPanel } from '../../views/market';
 import { examples, refreshVectors, rescore, toVec, ML_MODEL } from '../../lib/ml';
 
 type Vars = { user: SessionUser | null };
@@ -21,6 +23,7 @@ mlRoutes.get('/ml', async (c) => {
     db.prepare("SELECT id, company, title, status, fit, ml_score, ml_explain FROM jobs WHERE ml_score IS NOT NULL AND applied_at IS NULL AND status IN ('review','ready') ORDER BY ml_score DESC").all<{ id: number; company: string; title: string; status: string; fit: number | null; ml_score: number; ml_explain: string | null }>(),
     db.prepare("SELECT COUNT(*) n FROM excluded WHERE title IS NOT NULL AND title <> '' AND (reason IS NULL OR trim(reason) = '')").first<{ n: number }>(),
   ]);
+  const market = await marketDemand(db).catch(() => null);
   const pos = ex.filter((e) => e.label === 1).length;
   const neg = ex.filter((e) => e.label === 0).length;
   const ok = c.req.query('ok');
@@ -88,6 +91,7 @@ mlRoutes.get('/ml', async (c) => {
   }catch(e){document.getElementById('mlAcc').textContent='—';document.getElementById('mlMiss').textContent='Provera nije uspela.';}
 })();
 </script>`)}
+      {market && <MarketPanel {...market} compact />}
     </Layout>,
   );
 });

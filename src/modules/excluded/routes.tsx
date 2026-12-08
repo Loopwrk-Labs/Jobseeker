@@ -27,23 +27,36 @@ excludedRoutes.get('/excluded', async (c) => {
           {rows.some((r) => r.title && !(r.reason ?? '').trim()) && <a href="/excluded/reasons" class="btn btn-line btn-sm">Dopuni razloge ({rows.filter((r) => r.title && !(r.reason ?? '').trim()).length})</a>}
         </div>
         <form method="post" action="/excluded" class="panel">
-          <div class="form-grid three">
+          <div class="form-grid four">
             <div class="field"><label>Firma *</label><input name="company" required /></div>
             <div class="field"><label>Pozicija (prazno = cela firma)</label><input name="title" /></div>
             <div class="field"><label>Razlog</label><input name="reason" /></div>
+            <div class="field"><label>Nivo</label><input name="level" list="xgLevels" placeholder="Head/Senior, Mid…" /></div>
           </div>
           <div class="form-actions"><button type="submit" class="btn btn-solid btn-sm">Dodaj na listu</button></div>
         </form>
+        <div class="xg-bar">
+          <span class="faint" id="xgCount">{rows.length} redova</span>
+          <button type="button" class="btn btn-line btn-sm" id="xgClear" hidden>Poništi filtere</button>
+          <span class="faint xg-hint">Klikni na ćeliju da je izmeniš, čuva se sama. ▾ u zaglavlju filtrira kao u Excelu.</span>
+        </div>
         <div class="panel flush table-wrap">
-          <table class="compact">
-            <thead><tr><th>Firma</th><th>Pozicija</th><th>Razlog</th><th>Link</th><th>Nađen</th><th>Izbačen</th><th></th></tr></thead>
+          <table class="compact xg" id="xg">
+            <thead><tr>
+              <th data-col="company">Firma <button type="button" class="xg-f" aria-label="Filter Firma">▾</button></th>
+              <th data-col="title">Pozicija <button type="button" class="xg-f" aria-label="Filter Pozicija">▾</button></th>
+              <th data-col="level">Nivo <button type="button" class="xg-f" aria-label="Filter Nivo">▾</button></th>
+              <th data-col="reason">Razlog <button type="button" class="xg-f" aria-label="Filter Razlog">▾</button></th>
+              <th>Link</th><th>Nađen</th><th>Izbačen</th><th></th>
+            </tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colspan={7} class="faint">Lista je prazna.</td></tr>}
+              {rows.length === 0 && <tr><td colspan={8} class="faint">Lista je prazna.</td></tr>}
               {rows.map((r) => (
-                <tr>
-                  <td class="job-title">{r.company}</td>
-                  <td>{r.title ?? <span class="faint">cela firma</span>}</td>
-                  <td class="wrap">{r.reason ?? '—'}</td>
+                <tr data-id={r.id}>
+                  <td><input class="xg-c strong" data-field="company" value={r.company} required aria-label="Firma" /></td>
+                  <td><input class="xg-c" data-field="title" value={r.title ?? ''} placeholder="cela firma" aria-label="Pozicija" /></td>
+                  <td><input class="xg-c xg-lvl" data-field="level" value={r.level ?? ''} list="xgLevels" placeholder="—" aria-label="Nivo" /></td>
+                  <td><input class="xg-c" data-field="reason" value={r.reason ?? ''} placeholder="dodaj razlog" aria-label="Razlog" /></td>
                   <td>{safeUrl(r.url) ? <a class="host" href={safeUrl(r.url)!} target="_blank" rel="noopener noreferrer">{hostOf(r.url)} ↗</a> : '—'}</td>
                   <td class="mono" style="font-size:.74rem">{r.found_at ? fmtDate(r.found_at) : <span class="faint">—</span>}</td>
                   <td class="mono" style="font-size:.74rem">{fmtDate(r.created_at)}</td>
@@ -61,7 +74,9 @@ excludedRoutes.get('/excluded', async (c) => {
               ))}
             </tbody>
           </table>
+          <datalist id="xgLevels"><option value="Head/Senior" /><option value="Mid" /><option value="Junior" /></datalist>
         </div>
+        <script src="/exgrid.js"></script>
       </div>
     </Layout>,
   );
@@ -73,9 +88,23 @@ excludedRoutes.post('/excluded', async (c) => {
   if (company) {
     const t = String(b.title ?? '').trim() || null;
     const r = String(b.reason ?? '').trim() || null;
-    await c.env.DB.prepare('INSERT INTO excluded (company, title, reason) VALUES (?, ?, ?)').bind(company, t, r).run();
+    const l = String(b.level ?? '').trim() || null;
+    await c.env.DB.prepare('INSERT INTO excluded (company, title, reason, level) VALUES (?, ?, ?, ?)').bind(company, t, r, l).run();
   }
   return c.redirect('/excluded?ok=added');
+});
+
+// Inline edit from the grid: one cell at a time, autosaved.
+const EDITABLE = new Set(['company', 'title', 'level', 'reason']);
+excludedRoutes.post('/excluded/:id/field', async (c) => {
+  const id = Number(c.req.param('id'));
+  const b = (await c.req.json().catch(() => ({}))) as { field?: string; value?: string };
+  const field = String(b.field ?? '');
+  if (!id || !EDITABLE.has(field)) return c.json({ ok: false, error: 'Nepoznato polje.' }, 400);
+  const value = String(b.value ?? '').trim().slice(0, 500);
+  if (field === 'company' && !value) return c.json({ ok: false, error: 'Firma ne sme biti prazna.' }, 400);
+  await c.env.DB.prepare(`UPDATE excluded SET ${field} = ? WHERE id = ?`).bind(value || null, id).run();
+  return c.json({ ok: true, value });
 });
 
 // Vrati: ako imamo kopiju oglasa, vrati ga u 'review'; u svakom slučaju skini sa liste.

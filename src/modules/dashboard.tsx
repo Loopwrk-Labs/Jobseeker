@@ -33,6 +33,8 @@ const plural = (n: number, one: string, few: string, many: string) => {
   if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
   return many;
 };
+/** Job links open in the side panel, so Esc brings you straight back to Danas. */
+const peek = (href: string, title: string) => (/^\/jobs\/\d+/.test(href) ? { 'data-panel': '.content', 'data-panel-wide': '', 'data-panel-title': title } : {});
 const names = (jobs: JobRow[], max = 3) => jobs.slice(0, max).map((j) => j.company).join(', ') + (jobs.length > max ? ` i još ${jobs.length - max}` : '');
 
 function ActionCard({ a }: { a: Action }) {
@@ -43,7 +45,7 @@ function ActionCard({ a }: { a: Action }) {
         <div class="dn-title">{a.title}</div>
         {a.sub && <div class="dn-sub">{a.sub}</div>}
       </div>
-      <a href={a.href} class={`btn btn-sm ${a.primary ? 'btn-go' : 'btn-line'}`}>{a.cta}</a>
+      <a href={a.href} class={`btn btn-sm ${a.primary ? 'btn-go' : 'btn-line'}`} {...peek(a.href, a.title)}>{a.cta}</a>
       {a.key && (
         <form method="post" action="/danas/done" class="dn-done">
           <input type="hidden" name="key" value={a.key} />
@@ -264,7 +266,7 @@ dashboardRoutes.get('/', async (c) => {
               {next.sub && <div class="dz-next-s">{next.sub}</div>}
             </div>
             <div class="dz-next-a">
-              <a href={next.href} class="btn btn-go">{next.cta} →</a>
+              <a href={next.href} class="btn btn-go" {...peek(next.href, next.title)}>{next.cta} →</a>
               {next.key && (
                 <form method="post" action="/danas/done" class="dn-done">
                   <input type="hidden" name="key" value={next.key} />
@@ -289,7 +291,7 @@ dashboardRoutes.get('/', async (c) => {
               <div class="dz-later">
                 <div class="dz-h">Kasnije</div>
                 {ivs.slice(soon.length, soon.length + 4).map((r) => (
-                  <a href={r.job_id ? `/jobs/${r.job_id}?tab=intervjui` : '/calendar'} class="dz-later-r"><span>{r.company ?? r.title}</span><span class="faint">{fmtWhen(r.starts_at)}</span></a>
+                  <a href={r.job_id ? `/jobs/${r.job_id}?tab=intervjui` : '/calendar'} class="dz-later-r" {...peek(r.job_id ? `/jobs/${r.job_id}` : '', r.company ?? r.title ?? 'Intervju')}><span>{r.company ?? r.title}</span><span class="faint">{fmtWhen(r.starts_at)}</span></a>
                 ))}
               </div>
             )}

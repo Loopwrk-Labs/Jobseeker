@@ -141,6 +141,7 @@ export interface ExcludedRow {
   found_at: string | null;
   job_json: string | null;
   hidden: number;
+  level: string | null;
 }
 
 export interface RunRow {
