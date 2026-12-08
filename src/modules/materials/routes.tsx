@@ -115,6 +115,12 @@ const IC = {
 };
 const Ico = ({ k }: { k: keyof typeof IC }) => raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`);
 
+// "Šta tržište traži" — loaded separately so the CV page never waits on (or dies with) it.
+materialsRoutes.get('/market/panel', async (c) => {
+  const m = await marketDemand(c.env.DB);
+  return c.html(<MarketPanel {...m} compact={c.req.query('compact') === '1'} />);
+});
+
 materialsRoutes.get('/materials', async (c) => {
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
@@ -130,7 +136,6 @@ materialsRoutes.get('/materials', async (c) => {
     db.prepare(search ? 'SELECT * FROM answers WHERE question LIKE ?1 OR answer LIKE ?1 OR tags LIKE ?1 OR company LIKE ?1 ORDER BY updated_at DESC LIMIT 300' : 'SELECT * FROM answers ORDER BY updated_at DESC LIMIT 300')
       .bind(...(search ? [`%${search}%`] : [])).all<AnswerRow>(),
   ]);
-  const market = tab === 'cv' ? await marketDemand(db).catch(() => null) : null;
   const allStories = storiesRes.results ?? [];
   const stories = allStories.filter((x) => x.status !== 'draft');
   const drafts = allStories.filter((x) => x.status === 'draft');
@@ -217,7 +222,8 @@ materialsRoutes.get('/materials', async (c) => {
           </article>
         ))}
       </div>
-      {market && <MarketPanel {...market} />}
+      <div class="mk-lazy" data-src="/market/panel"><p class="faint" style="margin:28px 0 8px">Učitavam „Šta tržište traži“…</p></div>
+      <script>{raw(`(function(){var d=document.querySelector('.mk-lazy');if(!d)return;fetch(d.dataset.src).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(h){d.innerHTML=h}).catch(function(){d.innerHTML='<p class="faint">„Šta tržište traži“ trenutno ne može da se izračuna.</p>'})})();`)}</script>
       {cvForm}
       <script type="module" src="/cv-upload.js"></script>
     </>
