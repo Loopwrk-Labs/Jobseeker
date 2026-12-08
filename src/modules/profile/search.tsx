@@ -57,7 +57,7 @@ searchRoutes.get('/search', async (c) => {
         <div class="page-head">
           <div>
             <h1>Grupe pretrage</h1>
-            <div class="sub">Svaki stub ima svoje uloge, ocenu, upite i izvore. Agent čita sve četiri kartice pre svake pretrage.</div>
+            <div class="sub">Svaka grupa ima svoje uloge, ocenu, upite i izvore. Agent čita sve četiri kartice pre svake pretrage.</div>
           </div>
         </div>
         <div class="pl-grid">
