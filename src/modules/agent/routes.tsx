@@ -40,8 +40,35 @@ const RUN_LINKS = [
   ['Brza Gmail provera', 'https://claude.ai/scheduled-task/trig_018XMfyQUMJarDDQMask9FoQ', 'Samo mejl: statusi, intervjui, kontakti, prepiska. Radi u cloudu, par minuta.'],
 ] as const;
 
+function McpPanel({ link, tester }: { link: string | null; tester: boolean }) {
+  return (
+    <div class="panel mcp-panel" id="mcp">
+      <div class="panel-head"><h3>Veza za AI (MCP)</h3>{link ? <span class="vz-h vz-ok"><span class="vz-i">✓</span>link postoji</span> : <span class="vz-h vz-warn"><span class="vz-i">!</span>nije napravljen</span>}</div>
+      <p class="faint" style="font-size:.88rem;margin-top:0">
+        {tester
+          ? 'Lični link preko kog tvoj AI (Claude) radi sa tvojim Jobseeker-om: čita tvoja pravila, upisuje oglase i vodi dnevnik. Vidi samo tvoje podatke.'
+          : 'Link preko kog agent radi sa Jobseeker-om kroz proverene alate (add_job, update_job, close_job…) umesto da sam piše SQL. Svaki alat vidi samo tvoju bazu i sam proverava tvrde filtere.'}
+        {' '}U Claude-u ga dodaješ kao prilagođeni konektor (custom connector). Čuvaj ga kao lozinku: ko ima link, ima pristup.
+      </p>
+      {link && <div class="share-url"><code>{link}</code><button type="button" class="btn btn-line btn-sm ask-copy" data-copy-text={link}>Kopiraj</button></div>}
+      <form method="post" action="/agent/mcp/new" style="margin-top:10px">
+        <button class="btn btn-line btn-sm" type="submit" {...(link ? { 'data-confirm': 'Stari link prestaje da radi. Sigurno?' } : {})}>{link ? 'Napravi novi link (stari se gasi)' : 'Napravi link'}</button>
+      </form>
+    </div>
+  );
+}
+
+agentRoutes.post('/agent/mcp/new', async (c) => {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  await c.env.DB.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('mcp_token', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(token).run();
+  return c.redirect('/agent#mcp');
+});
+
 agentRoutes.get('/agent', async (c) => {
   const user = c.get('user') as SessionUser;
+  const tok = await c.env.DB.prepare("SELECT value FROM app_settings WHERE key = 'mcp_token'").first<{ value: string }>();
+  const mcpLink = tok ? `${new URL(c.req.url).origin}/mcp/${tok.value}` : null;
   if ((user.db ?? 'DB') !== 'DB') {
     // Tester: agent radi u njegovom AI nalogu (Claude ili ChatGPT), povezivanje stiže u sledećoj fazi.
     return c.html(
@@ -54,6 +81,7 @@ agentRoutes.get('/agent', async (c) => {
             <p class="faint" style="font-size:.9rem">Uskoro ovde dobijaš lični link za vezu i gotovo uputstvo za Claude ili ChatGPT. Tvoj AI će tada sam tražiti oglase po tvojim kriterijumima i upisivati ih ovde. Do tada dodaj oglase ručno (Oglasi → Dodaj oglas); sve ostalo u aplikaciji već radi.</p>
             <div class="inline-actions"><a href="/search" class="btn btn-line btn-sm">Pregledaj kriterijume pretrage →</a><a href="/platforms" class="btn btn-line btn-sm">Platforme →</a></div>
           </div>
+          <McpPanel link={mcpLink} tester />
         </div>
       </Layout>,
     );
@@ -108,6 +136,7 @@ agentRoutes.get('/agent', async (c) => {
           <div><b>{sum('drafts')}</b><span>draftova u Gmail-u</span></div>
           <div><b>{sum('closed')}</b><span>zatvorenih oglasa</span></div>
         </div>
+        <McpPanel link={mcpLink} tester={false} />
         <div class="mt-sec-h"><h2>Šta radi sam</h2></div>
         <div class="ag-does">
           {[

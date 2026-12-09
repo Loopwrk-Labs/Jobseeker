@@ -34,6 +34,7 @@ import { mlTick } from './lib/ml';
 import { onboardingRoutes, onboardingDone } from './modules/onboarding/routes';
 import { dbFor, allDbs } from './lib/tenant';
 import { ensureMigrated } from './lib/migrate';
+import { mcpRoutes } from './modules/mcp/routes';
 
 const app = new Hono<{ Bindings: Env; Variables: { user: SessionUser | null } }>();
 
@@ -93,7 +94,7 @@ app.use('*', i18n);
 const PUBLIC_PATHS = new Set(['/login', '/setup', '/calendar.ics', '/fathom/webhook']);
 app.use('*', async (c, next) => {
   // /cv/<token>: shareable CV links (random 22-char token per link, can be switched off).
-  if (PUBLIC_PATHS.has(c.req.path) || /^\/cv\/[A-Za-z0-9_-]{16,}$/.test(c.req.path) || /^\/invite\/[A-Za-z0-9_-]{16,}$/.test(c.req.path)) return next();
+  if (PUBLIC_PATHS.has(c.req.path) || /^\/mcp\/[A-Za-z0-9_-]{24,}$/.test(c.req.path) || /^\/cv\/[A-Za-z0-9_-]{16,}$/.test(c.req.path) || /^\/invite\/[A-Za-z0-9_-]{16,}$/.test(c.req.path)) return next();
   if (!c.get('user')) {
     // "Podeli → Jobseeker" while signed out: come back to the shared link after sign-in.
     if (c.req.path === '/share') c.header('set-cookie', `js_next=${encodeURIComponent(c.req.path + '?' + new URL(c.req.url).searchParams.toString())}; Path=/; Max-Age=900; SameSite=Lax; Secure; HttpOnly`);
@@ -123,6 +124,7 @@ app.get('/lang/:l', (c) => {
   return c.redirect(to);
 });
 
+app.route('/', mcpRoutes);
 app.route('/', authRoutes);
 app.route('/', userRoutes);
 app.route('/', onboardingRoutes);

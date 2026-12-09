@@ -1,0 +1,484 @@
+/**
+ * Jobseeker MCP server (Faza 2).
+ *
+ * The agent talks to Jobseeker through these tools instead of writing raw SQL into D1
+ * through the Cloudflare connector. Each tool works only on the database that owns the
+ * secret link (owner or tester), checks the hard filters in code, and can never touch
+ * users, sessions, the schema or jobs.notes.
+ *
+ * Transport: MCP Streamable HTTP, stateless JSON responses (no SSE, no Durable Objects),
+ * so every call is one light Worker request (10 ms CPU budget on the Free plan).
+ * URL: POST /mcp/<token>, token = app_settings 'mcp_token' of that database.
+ */
+import { Hono } from 'hono';
+import type { Env } from '../../types';
+import { allDbs } from '../../lib/tenant';
+import { excludeJob } from '../jobs/service';
+
+type Json = Record<string, unknown>;
+type Args = Record<string, any>;
+
+const PROTOCOL = '2025-06-18';
+const STATUSES = ['review', 'ready', 'applied', 'interview', 'offer', 'rejected'];
+const today = () => new Date().toISOString().slice(0, 10);
+const norm = (s: unknown) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+const normUrl = (u: unknown) => String(u ?? '').trim().replace(/#.*$/, '').replace(/[?&](utm_[a-z]+|ref|source|gh_src)=[^&]*/gi, '').replace(/\/+$/, '').toLowerCase();
+const str = (v: unknown, max = 20000): string | null => {
+  const s = v == null ? '' : String(v).trim();
+  return s ? s.slice(0, max) : null;
+};
+const num = (v: unknown): number | null => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+
+class ToolError extends Error {}
+
+// ---------------------------------------------------------------- tool definitions
+
+const TOOLS = [
+  {
+    name: 'read_rules',
+    description:
+      'Pravila iz aplikacije: criteria (zajednička pravila i tvrdi filteri), criteria_head / criteria_mid / criteria_junior (grupe pretrage), procedure (Postupak), profile (profil). Za Postupak možeš tražiti samo neke odeljke (procedure_sections: delovi naslova odeljaka), da ne čitaš ceo. Bez argumenata vraća sve.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        keys: { type: 'array', items: { type: 'string', enum: ['criteria', 'criteria_head', 'criteria_mid', 'criteria_junior', 'procedure', 'profile'] } },
+        procedure_sections: { type: 'array', items: { type: 'string' }, description: 'Npr. ["Gmail", "Odbijenice", "Testovi"]. Vraća samo odeljke Postupka čiji naslov sadrži neku od reči.' },
+        list_procedure_sections: { type: 'boolean', description: 'Vrati samo spisak naslova odeljaka Postupka.' },
+      },
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'list_jobs',
+    description: 'Kratak spisak oglasa u trackeru (bez opisa). Podrazumevano svi osim odbijenih.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        statuses: { type: 'array', items: { type: 'string', enum: STATUSES } },
+        verified_before: { type: 'string', description: 'YYYY-MM-DD: samo oglasi čiji je verified_at stariji (za ponovnu proveru).' },
+        limit: { type: 'number' },
+      },
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'is_known',
+    description:
+      'Brza provera kandidata pre otvaranja oglasa: da li je link ili firma+pozicija već u trackeru, na listi Izbačenih ili je firma izbačena cela. Pošalji sve kandidate odjednom (do 100). Zamena za učitavanje celih tabela jobs i excluded.',
+    inputSchema: {
+      type: 'object',
+      required: ['items'],
+      properties: {
+        items: { type: 'array', items: { type: 'object', properties: { url: { type: 'string' }, company: { type: 'string' }, title: { type: 'string' } } } },
+      },
+    },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'add_job',
+    description:
+      'Upisuje nov oglas koji si pronašao (status review, source agent, found_at i verified_at = danas). Aplikacija sama odbija duplikate, Izbačene, Toptal, prevaru, fit ispod 5 i oglase koji ne prolaze tvrde filtere iz checks. U checks moraš iskreno da potvrdiš tvrde filtere za taj oglas. Vraća id ili razlog odbijanja.',
+    inputSchema: {
+      type: 'object',
+      required: ['company', 'title', 'url', 'level', 'fit', 'group', 'checks'],
+      properties: {
+        company: { type: 'string' },
+        title: { type: 'string' },
+        url: { type: 'string', description: 'Link na ORIGINALNI oglas (poslodavac, ATS ili platforma), ne agregator.' },
+        level: { type: 'string', enum: ['head', 'mid'] },
+        fit: { type: 'number', minimum: 1, maximum: 10 },
+        group: { type: 'string', enum: ['Head/Senior', 'Mid', 'Junior ops/admin'] },
+        location: { type: 'string' },
+        contract_type: { type: 'string' },
+        domain: { type: 'string' },
+        risks: { type: 'string', description: 'Činjenice i rizici (Markdown). „Grupa: …“ dodaje aplikacija sama.' },
+        description: { type: 'string', description: 'Tekst oglasa.' },
+        ats_keywords: { type: 'string', description: 'Ključne reči iz oglasa, zarezom.' },
+        next_step: { type: 'string' },
+        platform: { type: 'string', description: 'Naziv platforme iz tabele platforms gde je oglas nađen.' },
+        salary_min: { type: 'number' },
+        salary_max: { type: 'number' },
+        salary_currency: { type: 'string' },
+        salary_period: { type: 'string', enum: ['year', 'month', 'hour', 'day', 'project'] },
+        salary_kind: { type: 'string' },
+        checks: {
+          type: 'object',
+          required: ['fully_remote', 'serbia', 'fresh', 'original_verified', 'trust'],
+          properties: {
+            fully_remote: { type: 'boolean', description: 'Potpuno remote (ne hibrid, ne on-site, bez relokacije).' },
+            serbia: { type: 'string', enum: ['allowed', 'not_mentioned', 'excluded'], description: 'Da li je Srbija dozvoljena, nije pomenuta ili je izričito isključena.' },
+            fresh: { type: 'boolean', description: 'Otvoren i mlađi od 30 dana (Upwork 7).' },
+            original_verified: { type: 'boolean', description: 'Original oglasa je otvoren i potvrđen.' },
+            trust: { type: 'string', enum: ['ok', 'caution', 'scam'] },
+            indian_market: { type: 'boolean', description: 'Tvrdi filter 7 (indijsko tržište) je ispunjen.' },
+            upwork_ok: { type: 'boolean', description: 'Samo za Upwork: plaćanje verifikovano i manje od 20 proposala.' },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'update_job',
+    description:
+      'Menja postojeći oglas. Dozvoljena polja: status, next_step, stage, todo, todo_due, applied_at, follow_up_on, verified_at, title, level, fit, location, contract_type, domain, risks, description, ats_keywords, trust, trust_notes, trust_checked_at, salary_*, cv_tailored, process, follow_up_to, follow_up_subject, follow_up_text. Nikad notes. updated_at i red u istoriji (event) upisuje aplikacija.',
+    inputSchema: {
+      type: 'object',
+      required: ['job_id', 'set', 'event'],
+      properties: {
+        job_id: { type: 'number' },
+        set: { type: 'object', description: 'Polja i nove vrednosti; null briše vrednost.' },
+        event: { type: 'string', description: 'Kratko, na srpskom: šta je promenjeno i zašto (ide u istoriju oglasa).' },
+      },
+    },
+  },
+  {
+    name: 'close_job',
+    description: 'Oglas je zatvoren ili ne prolazi pravila: prebacuje ga u Izbačene (sa kopijom oglasa) i skida iz trackera. Samo za oglase u statusu review ili ready.',
+    inputSchema: { type: 'object', required: ['job_id', 'reason'], properties: { job_id: { type: 'number' }, reason: { type: 'string' } } },
+  },
+  {
+    name: 'exclude',
+    description: 'Dodaje firmu (title prazan = cela firma) ili firmu+poziciju na listu Izbačenih, sa razlogom. Model ukusa uči iz razloga.',
+    inputSchema: {
+      type: 'object',
+      required: ['company', 'reason'],
+      properties: { company: { type: 'string' }, title: { type: 'string' }, url: { type: 'string' }, reason: { type: 'string' }, level: { type: 'string' } },
+    },
+  },
+  {
+    name: 'platform_checked',
+    description: 'Posle pretrage jedne platforme: upisuje kada je proverena, rezultat i koliko je oglasa nađeno.',
+    inputSchema: {
+      type: 'object',
+      required: ['name', 'result'],
+      properties: {
+        name: { type: 'string' },
+        result: { type: 'string', enum: ['ok', 'empty', 'blocked', 'error', 'login'] },
+        found: { type: 'number' },
+        note: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'log_run',
+    description: 'Na kraju pokretanja: JEDAN red u dnevnik agenta (agent_runs).',
+    inputSchema: {
+      type: 'object',
+      required: ['summary'],
+      properties: {
+        added: { type: 'number' }, closed: { type: 'number' }, updated: { type: 'number' }, drafts: { type: 'number' },
+        unverified: { type: 'string' }, summary: { type: 'string', description: 'Markdown na srpskom, po formatu iz Postupka.' },
+      },
+    },
+  },
+  {
+    name: 'sql',
+    description:
+      'Za sve ostalo što nema poseban alat (emails, interviews, contacts, assessments, rejections, stories, packages…): JEDNA SQL naredba nad tvojom bazom, tekst kroz params (?). Zabranjeno: promena šeme, users/sessions/invites/d1_migrations, kolona jobs.notes, DELETE iz jobs (koristi close_job) i DELETE/UPDATE bez WHERE. Vraća najviše 200 redova.',
+    inputSchema: {
+      type: 'object',
+      required: ['query'],
+      properties: { query: { type: 'string' }, params: { type: 'array', items: {} } },
+    },
+  },
+];
+
+// ---------------------------------------------------------------- tools
+
+async function readRules(db: D1Database, a: Args): Promise<string> {
+  const all = ['criteria', 'criteria_head', 'criteria_mid', 'criteria_junior', 'procedure', 'profile'];
+  const keys: string[] = Array.isArray(a.keys) && a.keys.length ? a.keys.filter((k: string) => all.includes(k)) : all;
+  const { results } = await db.prepare(`SELECT key, value FROM app_settings WHERE key IN (${keys.map(() => '?').join(',')})`).bind(...keys).all<{ key: string; value: string }>();
+  const byKey = new Map((results ?? []).map((r) => [r.key, r.value]));
+  const out: string[] = [];
+  for (const k of keys) {
+    let v = byKey.get(k) ?? '(prazno)';
+    if (k === 'procedure') {
+      const parts = v.split(/\n(?=#{1,3} )/);
+      if (a.list_procedure_sections) {
+        v = parts.map((p) => p.split('\n')[0]).filter((h) => /^#{1,3} /.test(h)).join('\n');
+      } else if (Array.isArray(a.procedure_sections) && a.procedure_sections.length) {
+        const want = a.procedure_sections.map((s: string) => s.toLowerCase());
+        v = parts.filter((p, i) => i === 0 || want.some((w: string) => p.split('\n')[0].toLowerCase().includes(w))).join('\n');
+      }
+    }
+    out.push(`===== ${k} =====\n${v}`);
+  }
+  return out.join('\n\n');
+}
+
+async function listJobs(db: D1Database, a: Args) {
+  const st: string[] = Array.isArray(a.statuses) && a.statuses.length ? a.statuses.filter((s: string) => STATUSES.includes(s)) : STATUSES.filter((s) => s !== 'rejected');
+  const binds: unknown[] = [...st];
+  let where = `status IN (${st.map(() => '?').join(',')})`;
+  if (a.verified_before) { where += ' AND (verified_at IS NULL OR verified_at < ?)'; binds.push(String(a.verified_before)); }
+  const lim = Math.min(Math.max(Number(a.limit) || 200, 1), 300);
+  const { results } = await db
+    .prepare(`SELECT id, company, title, status, level, fit, url, source, found_at, verified_at, applied_at, follow_up_on, trust, stage, todo, todo_due,
+      cv_requested_at > COALESCE(cv_tailored_at, '') AS cv_requested, follow_up_text IS NOT NULL AS has_follow_up FROM jobs WHERE ${where} ORDER BY id DESC LIMIT ${lim}`)
+    .bind(...binds)
+    .all();
+  return { count: results?.length ?? 0, jobs: results ?? [] };
+}
+
+async function isKnown(db: D1Database, a: Args): Promise<Args[]> {
+  const items: Args[] = (Array.isArray(a.items) ? a.items : []).slice(0, 100);
+  const [jobs, exc] = await Promise.all([
+    db.prepare('SELECT id, company, title, url, status FROM jobs').all<{ id: number; company: string; title: string; url: string | null; status: string }>(),
+    db.prepare('SELECT company, title, url, reason FROM excluded').all<{ company: string; title: string | null; url: string | null; reason: string | null }>(),
+  ]);
+  const jByUrl = new Map<string, { id: number; status: string }>();
+  const jByCT = new Map<string, { id: number; status: string }>();
+  for (const j of jobs.results ?? []) {
+    if (j.url) jByUrl.set(normUrl(j.url), { id: j.id, status: j.status });
+    jByCT.set(`${norm(j.company)}|${norm(j.title)}`, { id: j.id, status: j.status });
+  }
+  const eByUrl = new Map<string, string>();
+  const eByCT = new Map<string, string>();
+  const eCompany = new Map<string, string>();
+  for (const e of exc.results ?? []) {
+    const r = e.reason ?? 'bez razloga';
+    if (e.url) eByUrl.set(normUrl(e.url), r);
+    if (e.title) eByCT.set(`${norm(e.company)}|${norm(e.title)}`, r);
+    else eCompany.set(norm(e.company), r);
+  }
+  return items.map((it) => {
+    const u = it.url ? normUrl(it.url) : '';
+    const ct = `${norm(it.company)}|${norm(it.title)}`;
+    if (u && /toptal\.com/.test(u)) return { ...it, known: 'blocked', why: 'Toptal se ne koristi' };
+    const j = (u && jByUrl.get(u)) || (it.company && it.title ? jByCT.get(ct) : undefined);
+    if (j) return { ...it, known: 'tracker', job_id: j.id, status: j.status };
+    const ex = (u && eByUrl.get(u)) || (it.company && it.title ? eByCT.get(ct) : undefined) || (it.company ? eCompany.get(norm(it.company)) : undefined);
+    if (ex) return { ...it, known: 'excluded', why: ex };
+    return { ...it, known: 'new' };
+  });
+}
+
+/** Hard filters that code can check; the rest the agent must confirm in checks. */
+function hardFilter(a: Args): string | null {
+  const c = (a.checks ?? {}) as Args;
+  const title = norm(a.title);
+  if (/\b(intern|internship|trainee|unpaid)\b/.test(title)) return 'Tvrdi filter 1: intern / trainee / unpaid.';
+  if (c.fully_remote !== true) return 'Tvrdi filter 2: nije potpuno remote (hibrid, on-site ili relokacija).';
+  if (c.serbia === 'excluded') return 'Tvrdi filter 2: Srbija je isključena.';
+  if (c.fresh !== true) return 'Tvrdi filter 3: oglas je zatvoren ili stariji od 30 dana (Upwork 7).';
+  if (c.original_verified !== true) return 'Tvrdi filter 3: original nije potvrđen. Takav oglas ide u unverified u log_run, ne u tracker.';
+  if (/toptal\.com/i.test(String(a.url))) return 'Tvrdi filter 4: Toptal se ne koristi.';
+  if (c.trust === 'scam') return 'Tvrdi filter 5: provera legitimnosti je dala scam.';
+  if (/upwork\.com/i.test(String(a.url)) && c.upwork_ok !== true) return 'Tvrdi filter 6: Upwork (plaćanje nije verifikovano ili 20+ proposala).';
+  if (c.indian_market === true) return 'Tvrdi filter 7: indijsko tržište.';
+  if (/^(inr|₹)$/i.test(String(a.salary_currency ?? '').trim()) || /\b\d+(\.\d+)?\s*lpa\b/i.test(`${a.description ?? ''} ${a.risks ?? ''}`)) return 'Tvrdi filter 7: plata u INR/LPA (indijsko tržište).';
+  const fit = Number(a.fit);
+  if (!(fit >= 5)) return 'Fit ispod 5: ne ide u tracker.';
+  return null;
+}
+
+async function addJob(db: D1Database, a: Args) {
+  for (const k of ['company', 'title', 'url', 'level', 'group']) if (!str(a[k])) throw new ToolError(`Fali polje ${k}.`);
+  if (!/^https?:\/\//i.test(String(a.url))) throw new ToolError('url mora da počinje sa https://');
+  if (!['head', 'mid'].includes(a.level)) throw new ToolError("level mora biti 'head' ili 'mid'.");
+  const rejected = hardFilter(a);
+  if (rejected) return { added: false, reason: rejected };
+  const [known] = await isKnown(db, { items: [{ url: a.url, company: a.company, title: a.title }] });
+  if (known.known !== 'new') return { added: false, reason: known.known === 'tracker' ? `Već u trackeru (job_id ${known.job_id}, ${known.status}).` : `Na listi Izbačenih: ${known.why}.` };
+
+  const c = a.checks as Args;
+  const riskLines = [`Grupa: ${a.group}`];
+  if (c.serbia === 'not_mentioned') riskLines.push('Srbija nepotvrđena');
+  if (c.trust === 'caution') riskLines.push('Legitimnost: oprez');
+  const risks = [riskLines.join('\n'), str(a.risks)].filter(Boolean).join('\n');
+  let fit = Math.round(Number(a.fit));
+  if (c.serbia === 'not_mentioned' && fit > 6) fit = 6; // pravilo iz kriterijuma
+  const plat = str(a.platform) ? await db.prepare('SELECT id FROM platforms WHERE lower(name) = lower(?) LIMIT 1').bind(String(a.platform)).first<{ id: number }>() : null;
+  const d = today();
+  const r = await db
+    .prepare(
+      `INSERT INTO jobs (company, title, level, fit, status, location, contract_type, domain, url, risks, next_step, source, found_at, verified_at,
+         salary_min, salary_max, salary_currency, salary_period, salary_kind, trust, trust_checked_at, platform_id, description, ats_keywords)
+       VALUES (?, ?, ?, ?, 'review', ?, ?, ?, ?, ?, ?, 'agent', ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END, ?, ?, ?)`,
+    )
+    .bind(
+      str(a.company, 200), str(a.title, 300), a.level, fit, str(a.location, 300), str(a.contract_type, 200), str(a.domain, 200), String(a.url).trim(),
+      risks, str(a.next_step, 1000), d, d, num(a.salary_min), num(a.salary_max), str(a.salary_currency, 10), str(a.salary_period, 10), str(a.salary_kind, 40),
+      c.trust ?? null, c.trust ?? null, plat?.id ?? null, str(a.description, 60000), str(a.ats_keywords, 3000),
+    )
+    .run();
+  const id = r.meta.last_row_id as number;
+  await db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, `Agent je našao oglas (${a.group}, fit ${fit}).`).run();
+  return { added: true, job_id: id, fit, note: fit !== Math.round(Number(a.fit)) ? 'Fit spušten na 6: Srbija nije potvrđena.' : undefined };
+}
+
+const UPDATABLE = new Set([
+  'status', 'next_step', 'stage', 'todo', 'todo_due', 'applied_at', 'follow_up_on', 'verified_at', 'title', 'level', 'fit', 'location', 'contract_type', 'domain',
+  'risks', 'description', 'ats_keywords', 'trust', 'trust_notes', 'trust_checked_at', 'salary_min', 'salary_max', 'salary_currency', 'salary_period', 'salary_kind',
+  'cv_tailored', 'process', 'follow_up_to', 'follow_up_subject', 'follow_up_text',
+]);
+
+async function updateJob(db: D1Database, a: Args) {
+  const id = Number(a.job_id);
+  const set = (a.set ?? {}) as Args;
+  const event = str(a.event, 2000);
+  if (!id) throw new ToolError('Fali job_id.');
+  if (!event) throw new ToolError('Fali event: kratko napiši šta je promenjeno.');
+  const cols = Object.keys(set);
+  if (!cols.length) throw new ToolError('set je prazan.');
+  const bad = cols.filter((k) => !UPDATABLE.has(k));
+  if (bad.length) throw new ToolError(`Ova polja ne mogu da se menjaju: ${bad.join(', ')}.`);
+  if (set.status != null && !STATUSES.includes(set.status)) throw new ToolError(`Nepoznat status ${set.status}.`);
+  const exists = await db.prepare('SELECT id FROM jobs WHERE id = ?').bind(id).first();
+  if (!exists) throw new ToolError(`Oglas ${id} ne postoji.`);
+  const extra: string[] = [];
+  if ('cv_tailored' in set) extra.push(set.cv_tailored == null ? 'cv_tailored_at = NULL' : "cv_tailored_at = datetime('now')");
+  if ('process' in set) extra.push(set.process == null ? 'process_at = NULL' : "process_at = datetime('now')");
+  const sql = `UPDATE jobs SET ${cols.map((k) => `${k} = ?`).join(', ')}${extra.length ? ', ' + extra.join(', ') : ''}, updated_at = datetime('now') WHERE id = ?`;
+  await db.batch([
+    db.prepare(sql).bind(...cols.map((k) => (set[k] == null || set[k] === '' ? null : set[k])), id),
+    db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, event),
+  ]);
+  return { updated: true, job_id: id, fields: cols };
+}
+
+async function closeJob(db: D1Database, a: Args) {
+  const id = Number(a.job_id);
+  const reason = str(a.reason, 500);
+  if (!id || !reason) throw new ToolError('Trebaju job_id i reason.');
+  const j = await db.prepare('SELECT status, title FROM jobs WHERE id = ?').bind(id).first<{ status: string; title: string }>();
+  if (!j) throw new ToolError(`Oglas ${id} ne postoji.`);
+  if (!['review', 'ready'].includes(j.status)) throw new ToolError(`Oglas je u statusu ${j.status}; close_job je samo za review i ready. Za poslate prijave koristi update_job.`);
+  await excludeJob(db, id, reason);
+  return { closed: true, job_id: id };
+}
+
+async function exclude(db: D1Database, a: Args) {
+  const company = str(a.company, 200);
+  const reason = str(a.reason, 500);
+  if (!company || !reason) throw new ToolError('Trebaju company i reason.');
+  const title = str(a.title, 300);
+  const dup = await db.prepare('SELECT id FROM excluded WHERE lower(company) = lower(?) AND COALESCE(lower(title), \'\') = COALESCE(lower(?), \'\') LIMIT 1').bind(company, title).first();
+  if (dup) return { added: false, reason: 'Već je na listi Izbačenih.' };
+  await db.prepare('INSERT INTO excluded (company, title, reason, url, level) VALUES (?, ?, ?, ?, ?)').bind(company, title, reason, str(a.url, 1000), str(a.level, 40)).run();
+  return { added: true };
+}
+
+async function platformChecked(db: D1Database, a: Args) {
+  const r = await db
+    .prepare("UPDATE platforms SET last_checked_at = datetime('now'), last_result = ?, last_found = ?, last_note = COALESCE(?, last_note), updated_at = datetime('now') WHERE lower(name) = lower(?)")
+    .bind(String(a.result), num(a.found) ?? 0, str(a.note, 500), String(a.name))
+    .run();
+  if (!r.meta.changes) throw new ToolError(`Platforma „${a.name}“ ne postoji u tabeli platforms (proveri tačan naziv).`);
+  return { updated: true };
+}
+
+async function logRun(db: D1Database, a: Args) {
+  const summary = str(a.summary, 20000);
+  if (!summary) throw new ToolError('Fali summary.');
+  const r = await db
+    .prepare('INSERT INTO agent_runs (added, closed, updated, drafts, unverified, summary) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(num(a.added) ?? 0, num(a.closed) ?? 0, num(a.updated) ?? 0, num(a.drafts) ?? 0, str(a.unverified, 5000), summary)
+    .run();
+  return { logged: true, run_id: r.meta.last_row_id };
+}
+
+const FORBIDDEN_TABLES = /\b(users|sessions|invites|d1_migrations|sqlite_master|sqlite_schema|_cf_kv|push_subscriptions)\b/i;
+const FORBIDDEN_STMT = /^\s*(create|alter|drop|attach|detach|pragma|vacuum|reindex|analyze|begin|commit|rollback|savepoint|release)\b/i;
+
+/** Guard for the free-form tool: one statement, no schema, no auth tables, no jobs.notes. */
+export function guardSql(q: string): string | null {
+  const s = q.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').trim().replace(/;\s*$/, '');
+  if (!s) return 'Prazan upit.';
+  if (s.includes(';')) return 'Samo JEDNA naredba po pozivu.';
+  if (FORBIDDEN_STMT.test(s)) return 'Promena šeme i PRAGMA nisu dozvoljeni.';
+  if (FORBIDDEN_TABLES.test(s)) return 'Tabele users, sessions, invites, d1_migrations i push_subscriptions nisu dostupne.';
+  if (!/^\s*(select|with|insert|update|delete|replace)\b/i.test(s)) return 'Dozvoljeni su SELECT, INSERT, UPDATE, DELETE i REPLACE.';
+  const isUpd = /^\s*update\s+jobs\b/i.test(s) || /^\s*(insert|replace)\s+(or\s+\w+\s+)?into\s+jobs\b/i.test(s);
+  if (isUpd && /\bnotes\b/i.test(s.replace(/\btrust_notes\b/gi, ''))) return 'Kolona jobs.notes je samo Alexova.';
+  if (/^\s*delete\s+from\s+jobs\b/i.test(s)) return 'Za brisanje oglasa koristi close_job.';
+  if (/^\s*(update|delete)\b/i.test(s) && !/\bwhere\b/i.test(s)) return 'UPDATE i DELETE moraju imati WHERE.';
+  return null;
+}
+
+async function runSql(db: D1Database, a: Args) {
+  const q = String(a.query ?? '');
+  const why = guardSql(q);
+  if (why) throw new ToolError(why);
+  const params = Array.isArray(a.params) ? a.params.map((p: unknown) => (p === undefined ? null : typeof p === 'object' && p !== null ? JSON.stringify(p) : p)) : [];
+  const stmt = db.prepare(q).bind(...params);
+  if (/^\s*(select|with)\b/i.test(q)) {
+    const { results } = await stmt.all();
+    const rows = results ?? [];
+    return { rows: rows.slice(0, 200), truncated: rows.length > 200 ? `Prikazano 200 od ${rows.length}; suzi upit.` : undefined };
+  }
+  const r = await stmt.run();
+  return { changes: r.meta.changes, last_row_id: r.meta.last_row_id };
+}
+
+const HANDLERS: Record<string, (db: D1Database, a: Args) => Promise<unknown>> = {
+  read_rules: readRules, list_jobs: listJobs, is_known: (db, a) => isKnown(db, a), add_job: addJob, update_job: updateJob, close_job: closeJob,
+  exclude, platform_checked: platformChecked, log_run: logRun, sql: runSql,
+};
+
+// ---------------------------------------------------------------- transport
+
+async function dbForToken(env: Env, token: string): Promise<D1Database | null> {
+  if (!/^[A-Za-z0-9_-]{24,}$/.test(token)) return null;
+  for (const { db } of allDbs(env)) {
+    const hit = await db.prepare("SELECT 1 AS x FROM app_settings WHERE key = 'mcp_token' AND value = ?").bind(token).first().catch(() => null);
+    if (hit) return db;
+  }
+  return null;
+}
+
+const rpcError = (id: unknown, code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
+
+export async function handleRpc(db: D1Database, msg: Json): Promise<Json | null> {
+  const id = msg.id;
+  const method = String(msg.method ?? '');
+  if (id === undefined || id === null) return null; // notification
+  if (method === 'initialize') {
+    const p = (msg.params ?? {}) as Json;
+    return {
+      jsonrpc: '2.0', id,
+      result: {
+        protocolVersion: typeof p.protocolVersion === 'string' ? p.protocolVersion : PROTOCOL,
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: 'jobseeker', version: '1.0.0' },
+        instructions: 'Jobseeker: alati za agenta za traženje posla. Počni sa read_rules. Pre otvaranja kandidata pozovi is_known za sve odjednom. Nove oglase upisuj samo kroz add_job, zatvorene kroz close_job, izmene kroz update_job, a na kraju log_run. Nikad ne šalji mejlove ni prijave.',
+      },
+    };
+  }
+  if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
+  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
+  if (method === 'tools/call') {
+    const p = (msg.params ?? {}) as Json;
+    const name = String(p.name ?? '');
+    const fn = HANDLERS[name];
+    if (!fn) return rpcError(id, -32602, `Nepoznat alat ${name}`);
+    try {
+      const out = await fn(db, (p.arguments ?? {}) as Args);
+      const text = typeof out === 'string' ? out : JSON.stringify(out);
+      return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }] } };
+    } catch (e) {
+      const text = e instanceof ToolError ? e.message : `Greška: ${e instanceof Error ? e.message : String(e)}`;
+      return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], isError: true } };
+    }
+  }
+  return rpcError(id, -32601, `Metoda ${method} nije podržana`);
+}
+
+export const mcpRoutes = new Hono<{ Bindings: Env }>();
+
+mcpRoutes.post('/mcp/:token', async (c) => {
+  const db = await dbForToken(c.env, c.req.param('token'));
+  if (!db) return c.json(rpcError(null, -32001, 'Nepoznat ili ugašen link.'), 401);
+  let body: unknown;
+  try { body = await c.req.json(); } catch { return c.json(rpcError(null, -32700, 'Neispravan JSON'), 400); }
+  if (Array.isArray(body)) {
+    const out = (await Promise.all(body.map((m) => handleRpc(db, m as Json)))).filter(Boolean);
+    return out.length ? c.json(out) : c.body(null, 202);
+  }
+  const res = await handleRpc(db, body as Json);
+  return res ? c.json(res) : c.body(null, 202);
+});
+// No server-initiated stream: clients that try GET (SSE) get 405, as the spec allows.
+mcpRoutes.get('/mcp/:token', (c) => c.body(null, 405, { Allow: 'POST' }));
+mcpRoutes.delete('/mcp/:token', (c) => c.body(null, 405, { Allow: 'POST' }));
