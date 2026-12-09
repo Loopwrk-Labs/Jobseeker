@@ -21,6 +21,20 @@ mlRoutes.get('/ml', async (c) => {
     db.prepare("SELECT id, company, title, status, fit, ml_score, ml_explain FROM jobs WHERE ml_score IS NOT NULL AND applied_at IS NULL AND status IN ('review','ready') ORDER BY ml_score DESC").all<{ id: number; company: string; title: string; status: string; fit: number | null; ml_score: number; ml_explain: string | null }>(),
     db.prepare("SELECT COUNT(*) n FROM excluded WHERE title IS NOT NULL AND title <> '' AND (reason IS NULL OR trim(reason) = '')").first<{ n: number }>(),
   ]);
+  // Faza 6 (evals): koliko se agentova ocena (fit) slaže sa tvojim odlukama
+  const { results: evRows } = await db
+    .prepare(
+      `WITH d AS (
+         SELECT fit, CASE WHEN applied_at IS NOT NULL THEN 1 ELSE 0 END AS yes, 0 AS no FROM jobs WHERE source = 'agent' AND fit IS NOT NULL AND (applied_at IS NOT NULL OR status <> 'review')
+         UNION ALL
+         SELECT CAST(json_extract(job_json, '$.fit') AS INTEGER), 0, 1 FROM excluded
+          WHERE job_json IS NOT NULL AND json_valid(job_json) AND json_extract(job_json, '$.source') = 'agent' AND json_extract(job_json, '$.fit') IS NOT NULL
+            AND COALESCE(lower(reason), '') NOT LIKE '%zatvor%' AND COALESCE(lower(reason), '') NOT LIKE '%closed%' AND COALESCE(lower(reason), '') NOT LIKE '%istek%')
+       SELECT CASE WHEN fit >= 8 THEN '8–10' WHEN fit >= 6 THEN '6–7' ELSE '5 i manje' END AS b, COUNT(*) AS n, SUM(yes) AS yes, SUM(no) AS no FROM d GROUP BY 1 ORDER BY MIN(fit) DESC`,
+    )
+    .all<{ b: string; n: number; yes: number; no: number }>()
+    .catch(() => ({ results: [] as { b: string; n: number; yes: number; no: number }[] }));
+  const evals = evRows ?? [];
   const pos = ex.filter((e) => e.label === 1).length;
   const neg = ex.filter((e) => e.label === 0).length;
   const ok = c.req.query('ok');
@@ -88,6 +102,16 @@ mlRoutes.get('/ml', async (c) => {
   }catch(e){document.getElementById('mlAcc').textContent='—';document.getElementById('mlMiss').textContent='Provera nije uspela.';}
 })();
 </script>`)}
+      <div class="mt-sec-h"><h2>Agentova ocena i tvoje odluke</h2><span class="faint">da li veći fit znači da se češće prijaviš</span></div>
+      <div class="panel">
+        {evals.length === 0 ? <p class="faint">Još nema dovoljno odluka o oglasima koje je našao agent.</p> : (
+          <table class="ev-table">
+            <thead><tr><th>Agentov fit</th><th class="n">Odlučeno</th><th class="n">Prijavio se</th><th class="n">Izbacio</th></tr></thead>
+            <tbody>{evals.map((r) => <tr><td>{r.b}</td><td class="n">{r.n}</td><td class="n">{r.n ? Math.round((r.yes / r.n) * 100) : 0}%</td><td class="n">{r.n ? Math.round((r.no / r.n) * 100) : 0}%</td></tr>)}</tbody>
+          </table>
+        )}
+        <p class="faint" style="font-size:.8rem;margin:8px 0 0">Ako se na oglase sa fitom 8–10 ne prijavljuješ češće nego na 6–7, agentova pravila ocene ne prate tvoj ukus: to je znak da treba menjati kriterijume (Grupe pretrage), pre nego agenta. Zatvoreni i istekli oglasi se ne računaju.</p>
+      </div>
       <div class="mk-lazy" data-src="/market/panel?compact=1"><p class="faint" style="margin:28px 0 8px">Učitavam „Šta tržište traži“…</p></div>
       <script>{raw(`(function(){var d=document.querySelector('.mk-lazy');if(!d)return;fetch(d.dataset.src).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(h){d.innerHTML=h}).catch(function(){d.innerHTML='<p class="faint">„Šta tržište traži“ trenutno ne može da se izračuna.</p>'})})();`)}</script>
     </Layout>,

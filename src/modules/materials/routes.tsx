@@ -195,6 +195,12 @@ materialsRoutes.get('/materials', async (c) => {
   );
   const bodyCv = (
     <>
+      {def?.content && (
+        <div class="mock-iv" style="margin-bottom:14px">
+          <div><b>Pregled CV-a kao od recruitera</b><span class="faint">Claude čita „{def.name}“ za 30 sekundi kao recruiter: prvi utisak, 5 najvećih problema sa boljom verzijom, šta ATS ne vidi i šta ne dirati.</span></div>
+          <AskClaude prompt={PROMPTS.cvReview(def.name, def.content)} label="Pregledaj CV" />
+        </div>
+      )}
       <div class="mt-cvs">
         {cvs.map((cv) => (
           <article class={`mt-cv${cv.is_default ? ' main' : ''}`}>

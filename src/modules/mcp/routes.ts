@@ -37,11 +37,11 @@ const TOOLS = [
   {
     name: 'read_rules',
     description:
-      'Pravila iz aplikacije: criteria (zajednička pravila i tvrdi filteri), criteria_head / criteria_mid / criteria_junior (grupe pretrage), procedure (Postupak), profile (profil). Za Postupak možeš tražiti samo neke odeljke (procedure_sections: delovi naslova odeljaka), da ne čitaš ceo. Bez argumenata vraća sve.',
+      'Pravila iz aplikacije: criteria (zajednička pravila i tvrdi filteri), criteria_head / criteria_mid / criteria_junior (grupe pretrage), procedure (Postupak), profile (profil), lessons (lekcije iz ishoda prijava: šta je donelo odgovor, a šta nije). Za Postupak možeš tražiti samo neke odeljke (procedure_sections: delovi naslova odeljaka), da ne čitaš ceo. Bez argumenata vraća sve.',
     inputSchema: {
       type: 'object',
       properties: {
-        keys: { type: 'array', items: { type: 'string', enum: ['criteria', 'criteria_head', 'criteria_mid', 'criteria_junior', 'procedure', 'profile'] } },
+        keys: { type: 'array', items: { type: 'string', enum: ['criteria', 'criteria_head', 'criteria_mid', 'criteria_junior', 'procedure', 'profile', 'lessons'] } },
         procedure_sections: { type: 'array', items: { type: 'string' }, description: 'Npr. ["Gmail", "Odbijenice", "Testovi"]. Vraća samo odeljke Postupka čiji naslov sadrži neku od reči.' },
         list_procedure_sections: { type: 'boolean', description: 'Vrati samo spisak naslova odeljaka Postupka.' },
       },
@@ -160,6 +160,12 @@ const TOOLS = [
     },
   },
   {
+    name: 'add_lesson',
+    description:
+      'Upisuje jednu kratku lekciju iz ishoda (odbijenica, poziv na intervju, ponuda, tišina): šta je verovatno uticalo, npr. „Delivery uloge u fintechu: 2 od 3 prijave dobile odgovor; naglasak na rezultatu iz implementacije“. Samo činjenice iz podataka, bez nagađanja o Alexu. Agent ih čita na početku svakog pokretanja.',
+    inputSchema: { type: 'object', required: ['lesson'], properties: { lesson: { type: 'string' }, job_id: { type: 'number' } } },
+  },
+  {
     name: 'log_run',
     description: 'Na kraju pokretanja: JEDAN red u dnevnik agenta (agent_runs).',
     inputSchema: {
@@ -186,7 +192,7 @@ const TOOLS = [
 // ---------------------------------------------------------------- tools
 
 async function readRules(db: D1Database, a: Args): Promise<string> {
-  const all = ['criteria', 'criteria_head', 'criteria_mid', 'criteria_junior', 'procedure', 'profile'];
+  const all = ['criteria', 'criteria_head', 'criteria_mid', 'criteria_junior', 'procedure', 'profile', 'lessons'];
   const keys: string[] = Array.isArray(a.keys) && a.keys.length ? a.keys.filter((k: string) => all.includes(k)) : all;
   const { results } = await db.prepare(`SELECT key, value FROM app_settings WHERE key IN (${keys.map(() => '?').join(',')})`).bind(...keys).all<{ key: string; value: string }>();
   const byKey = new Map((results ?? []).map((r) => [r.key, r.value]));
@@ -329,6 +335,7 @@ async function updateJob(db: D1Database, a: Args) {
   if (!exists) throw new ToolError(`Oglas ${id} ne postoji.`);
   const extra: string[] = [];
   if ('cv_tailored' in set) extra.push(set.cv_tailored == null ? 'cv_tailored_at = NULL' : "cv_tailored_at = datetime('now')");
+  if ('cv_tailored' in set || 'description' in set || 'ats_keywords' in set) extra.push('ats_score = NULL');
   if ('process' in set) extra.push(set.process == null ? 'process_at = NULL' : "process_at = datetime('now')");
   const sql = `UPDATE jobs SET ${cols.map((k) => `${k} = ?`).join(', ')}${extra.length ? ', ' + extra.join(', ') : ''}, updated_at = datetime('now') WHERE id = ?`;
   await db.batch([
@@ -367,6 +374,17 @@ async function platformChecked(db: D1Database, a: Args) {
     .run();
   if (!r.meta.changes) throw new ToolError(`Platforma „${a.name}“ ne postoji u tabeli platforms (proveri tačan naziv).`);
   return { updated: true };
+}
+
+async function addLesson(db: D1Database, a: Args) {
+  const lesson = str(a.lesson, 400);
+  if (!lesson) throw new ToolError('Fali lesson.');
+  const cur = await db.prepare("SELECT value FROM app_settings WHERE key = 'lessons'").first<{ value: string }>();
+  const line = `- ${today()}${a.job_id ? ` (#${Number(a.job_id)})` : ''}: ${lesson.replace(/\n+/g, ' ')}`;
+  // keep the newest 40 lines so the agent's context stays small
+  const lines = [line, ...(cur?.value ?? '').split('\n').filter((l) => l.trim())].slice(0, 40);
+  await db.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('lessons', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(lines.join('\n')).run();
+  return { saved: true, total: lines.length };
 }
 
 async function logRun(db: D1Database, a: Args) {
@@ -414,7 +432,7 @@ async function runSql(db: D1Database, a: Args) {
 
 const HANDLERS: Record<string, (db: D1Database, a: Args) => Promise<unknown>> = {
   read_rules: readRules, list_jobs: listJobs, is_known: (db, a) => isKnown(db, a), add_job: addJob, update_job: updateJob, close_job: closeJob,
-  exclude, platform_checked: platformChecked, log_run: logRun, sql: runSql,
+  exclude, platform_checked: platformChecked, add_lesson: addLesson, log_run: logRun, sql: runSql,
 };
 
 // ---------------------------------------------------------------- transport
@@ -442,7 +460,7 @@ export async function handleRpc(db: D1Database, msg: Json): Promise<Json | null>
         protocolVersion: typeof p.protocolVersion === 'string' ? p.protocolVersion : PROTOCOL,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'jobseeker', version: '1.0.0' },
-        instructions: 'Jobseeker: alati za agenta za traženje posla. Počni sa read_rules. Pre otvaranja kandidata pozovi is_known za sve odjednom. Nove oglase upisuj samo kroz add_job, zatvorene kroz close_job, izmene kroz update_job, a na kraju log_run. Nikad ne šalji mejlove ni prijave.',
+        instructions: 'Jobseeker: alati za agenta za traženje posla. Počni sa read_rules. Pre otvaranja kandidata pozovi is_known za sve odjednom. Nove oglase upisuj samo kroz add_job, zatvorene kroz close_job, izmene kroz update_job, posle ishoda prijave add_lesson, a na kraju log_run. Nikad ne šalji mejlove ni prijave.',
       },
     };
   }

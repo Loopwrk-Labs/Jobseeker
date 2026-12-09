@@ -31,6 +31,7 @@ import { mlRoutes } from './modules/ml/routes';
 import { reasonRoutes } from './modules/ml/reasons';
 import { howRoutes } from './modules/how/routes';
 import { mlTick } from './lib/ml';
+import { atsTick } from './lib/atsTick';
 import { onboardingRoutes, onboardingDone } from './modules/onboarding/routes';
 import { dbFor, allDbs } from './lib/tenant';
 import { ensureMigrated } from './lib/migrate';
@@ -165,5 +166,6 @@ export default {
     }
     // learned "taste" model: owner database only (testers have no Workers AI)
     ctx.waitUntil(mlTick(env.DB, env.AI).catch(() => null));
+    ctx.waitUntil(atsTick(env.DB).catch(() => 0));
   },
 } satisfies ExportedHandler<Env>;

@@ -1605,3 +1605,22 @@ a.hw-tool:hover{border-color:var(--hairline-strong)}
 .share-steps li{margin-bottom:6px}
 .share-url{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}
 .share-url code{padding:4px 8px;border-radius:6px;background:var(--surface-2);font-size:.82rem;word-break:break-all}
+
+/* ---- Faza B: ATS na kartici, stari oglas, preporuke, nedeljni cilj, lekcije, evals ---- */
+.ci-i.atshi{background:color-mix(in srgb,var(--go) 18%,transparent);color:var(--go-text)}
+.ci-i.atslo{background:color-mix(in srgb,#ef4444 14%,transparent);color:#f87171}
+.ci-i.old{background:color-mix(in srgb,#94a3b8 18%,transparent);color:var(--ink-dim)}
+.ghost-warn{margin:0 0 14px;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,#f5a524 40%,transparent);background:color-mix(in srgb,#f5a524 10%,transparent);font-size:.88rem}
+.ref-list{display:grid;gap:8px}
+.ref-row{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:.88rem}
+.ref-row b{font-weight:600}
+.ref-chip{display:inline-flex;align-items:center;gap:5px;font-size:.74rem;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,#4f8cff 14%,transparent);color:#7aa8ff;text-decoration:none}
+.dz-goal{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:10px 14px;border:1px solid var(--hairline);border-radius:12px;background:var(--surface)}
+.dz-goal-bar{flex:1;min-width:120px;height:8px;border-radius:99px;background:var(--hairline);overflow:hidden}
+.dz-goal-bar span{display:block;height:100%;border-radius:99px;background:var(--go)}
+.dz-goal form{display:flex;gap:6px;align-items:center}
+.dz-goal input{width:54px;padding:3px 6px;border:1px solid var(--hairline-strong);border-radius:6px;background:transparent;color:inherit;font:inherit}
+.lessons-box textarea{width:100%;min-height:140px;font:inherit;font-size:.86rem;padding:10px;border-radius:10px;border:1px solid var(--hairline-strong);background:transparent;color:inherit}
+.ev-table{width:100%;border-collapse:collapse;font-size:.86rem}
+.ev-table th,.ev-table td{padding:6px 8px;border-bottom:1px solid var(--hairline);text-align:left}
+.ev-table td.n{font-variant-numeric:tabular-nums;text-align:right}

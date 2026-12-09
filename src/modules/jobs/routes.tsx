@@ -247,7 +247,10 @@ function CardIcons({ job, x, full = false }: { job: JobRow; x: CardExtra; full?:
   if (cvQueued) items.push(['cvq', 'CV', `Agent je primio zahtev (${fmtDate(job.cv_requested_at!.slice(0, 10))}) i napraviće prilagođen CV pri sledećem pokretanju.`]);
   else if (job.cv_tailored) items.push(['cv', 'CV', 'Prilagođen CV je spreman']);
   if (x.pkg) items.push(['pkg', 'Paket', 'Cover letter i odgovori su spremni']);
-  if (job.ats_keywords) items.push(['ats', 'ATS', 'Ima ključne reči iz oglasa za ATS']);
+  if (job.ats_score != null && job.ats_score >= 0) items.push([job.ats_score >= 70 ? 'atshi' : job.ats_score >= 45 ? 'ats' : 'atslo', `ATS ${job.ats_score}%`, `Poklapanje CV-a sa ključnim rečima iz oglasa: ${job.ats_score}%.${job.ats_score < 45 ? ' Prilagođen CV bi pomogao.' : ''}`]);
+  else if (job.ats_keywords) items.push(['ats', 'ATS', 'Ima ključne reči iz oglasa za ATS']);
+  const ageDays = job.found_at ? Math.floor((Date.now() - Date.parse(job.found_at.slice(0, 10) + 'T12:00:00Z')) / 86400e3) : 0;
+  if ((job.status === 'review' || job.status === 'ready') && ageDays >= 21) items.push(['old', `${ageDays} d`, `Oglas je nađen pre ${ageDays} dana. Možda je zatvoren ili „večiti“ oglas: proveri pre prijave.`]);
   if (x.mail) items.push([x.mail.waiting ? 'mailin' : 'mail', `✉ ${x.mail.n}`, x.mail.waiting ? 'Poslednji mejl je od njih: možda čeka tvoj odgovor' : `${x.mail.n} mejlova u prepisci`]);
   if (x.est?.target != null && job.salary_min == null && job.salary_max == null) {
     const cur = x.est.cur;
@@ -751,6 +754,21 @@ jobRoutes.get('/jobs/:id', async (c) => {
     getRejection(c.env.DB, id),
     tab === 'pregled' ? jobEmails(c.env.DB, id, 100) : Promise.resolve([]),
   ]);
+  // Faza B: ko iz te firme već postoji u kontaktima / prepisci (preporuka), i da li je oglas već jednom izbačen (ponovo objavljen)
+  const coKey = (job.company.toLowerCase().replace(/\(.*?\)/g, '').match(/[\p{L}\p{N}][\p{L}\p{N}&.-]{2,}/u)?.[0] ?? job.company.toLowerCase()) + '%';
+  const [refC, refM, repost] = await Promise.all([
+    c.env.DB.prepare(`SELECT c.id, c.name, c.role, c.email, c.job_id, j.title AS job_title, j.status AS job_status FROM contacts c LEFT JOIN jobs j ON j.id = c.job_id
+      WHERE lower(c.company) LIKE ? AND (c.job_id IS NULL OR c.job_id <> ?) ORDER BY c.updated_at DESC LIMIT 6`).bind(coKey, id)
+      .all<{ id: number; name: string; role: string | null; email: string | null; job_id: number | null; job_title: string | null; job_status: string | null }>(),
+    c.env.DB.prepare(`SELECT e.from_name, e.from_email, MAX(e.sent_at) AS last_at, j.id AS job_id, j.title AS job_title FROM emails e JOIN jobs j ON j.id = e.job_id
+      WHERE lower(j.company) LIKE ? AND j.id <> ? AND e.direction = 'in' AND e.from_email NOT LIKE '%no-reply%' AND e.from_email NOT LIKE '%noreply%'
+      GROUP BY lower(e.from_email) ORDER BY last_at DESC LIMIT 5`).bind(coKey, id)
+      .all<{ from_name: string | null; from_email: string; last_at: string; job_id: number; job_title: string }>(),
+    c.env.DB.prepare(`SELECT reason, created_at FROM excluded WHERE lower(company) = lower(?) AND (title IS NULL OR lower(title) = lower(?)) ORDER BY created_at DESC LIMIT 1`)
+      .bind(job.company, job.title).first<{ reason: string | null; created_at: string }>(),
+  ]);
+  const refs = { contacts: refC.results ?? [], mails: (refM.results ?? []).filter((m) => !(refC.results ?? []).some((x) => x.email && x.email.toLowerCase() === m.from_email.toLowerCase())) };
+  const refCount = refs.contacts.length + refs.mails.length;
   const cvSrc = await cvFor(c.env.DB, job);
   const ats = atsScan(job.description, cvSrc ? `${cvSrc.markdown}\n${pkg?.cv_bullets ?? ''}` : null, job.ats_keywords);
   const cvLinks = tab === 'prijava' ? await jobCvLinks(c.env.DB, id) : [];
@@ -791,6 +809,9 @@ jobRoutes.get('/jobs/:id', async (c) => {
         {ok === 'mail' && <Flash>{c.req.query('n') === '0' ? 'Nema novih mejlova za ovaj oglas.' : `Učitano ${c.req.query('n')} novih mejlova u Prepisku.`}</Flash>}
         {ok === 'mailerr' && <Flash kind="err">Gmail veza nije odgovorila. Proveri podešavanje u Agent → Gmail veza.</Flash>}
         <StatusSuggestion jobId={id} sug={c.req.query('sug')} />
+        {repost && (job.status === 'review' || job.status === 'ready') && (
+          <div class="ghost-warn">⚠ <b>Ponovo objavljen oglas.</b> Isti oglas si već izbacio {fmtDate(repost.created_at.slice(0, 10))}{repost.reason ? ` (razlog: ${repost.reason})` : ''}. Oglasi koji se stalno vraćaju često su „večiti“ ili se ne popunjavaju.</div>
+        )}
 
         <div class="job-head">
           <div class="job-head-main">
@@ -801,6 +822,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
               <FitBadge fit={job.fit} />
               {job.ml_score != null && !job.applied_at && <a href="/ml" class={`ml-score ${job.ml_score >= 65 ? 'hi' : job.ml_score >= 40 ? 'mid' : 'lo'}`} data-tip={`Model ukusa: koliko liči na oglase na koje se prijavljuješ.\n${job.ml_explain ?? ''}`}>♥ {job.ml_score}%</a>}
               {ats && <a href={`/jobs/${id}?tab=prijava#ats`} class={`chip-s ats-chip ats-${atsTone(ats.score)}`} title="Poklapanje CV-a sa ključnim rečima iz oglasa">ATS {ats.score}%</a>}
+              {refCount > 0 && <a href={`/jobs/${id}?tab=intervjui#preporuke`} class="ref-chip" data-tip="Ljudi iz ove firme koje već imaš u kontaktima ili prepisci">👥 {refCount} {refCount === 1 ? 'poznanik' : 'poznanika'} u firmi</a>}
               {salary && <SalaryTag job={job} />}
               <a href="#legitimnost" class="trust-link"><TrustBadge trust={job.trust} /></a>
               {plat && <a href={`/platforms/${plat.id}`} class="chip-s" title="Platforma na kojoj je agent našao oglas">via {plat.name}</a>}
@@ -1057,6 +1079,21 @@ jobRoutes.get('/jobs/:id', async (c) => {
                         <summary class="panel-sum">+ Dodaj kontakt</summary>
                         <div style="margin-top:12px"><ContactForm jobId={id} company={job.company} back={`/jobs/${id}?tab=intervjui`} /></div>
                       </details>
+                    </div>
+                    <div class="panel" id="preporuke">
+                      <div class="panel-head"><h3>Ko te može preporučiti</h3><AskClaude prompt={PROMPTS.outreach({ company: job.company, title: job.title, url: job.url, people: [...people.map((p) => `${p.name}${p.role ? ` (${p.role})` : ''}${p.email ? ` <${p.email}>` : ''}`), ...refs.contacts.map((p) => `${p.name}${p.role ? ` (${p.role})` : ''}${p.email ? ` <${p.email}>` : ''}`)] })} label="Napiši outreach poruku" /></div>
+                      {refCount === 0 ? (
+                        <div class="faint" style="font-size:.88rem">Nema nikog iz ove firme u tvojim kontaktima ni u prepisci sa drugim oglasima. Outreach poruka može da ide hiring manageru ili recruiteru čiji je mejl javno objavljen.</div>
+                      ) : (
+                        <div class="ref-list">
+                          {refs.contacts.map((p) => (
+                            <div class="ref-row"><b>{p.name}</b>{p.role && <span class="faint">{p.role}</span>}{p.email && <span class="mono faint">{p.email}</span>}{p.job_id && <a href={`/jobs/${p.job_id}`} class="faint">iz oglasa: {p.job_title} →</a>}</div>
+                          ))}
+                          {refs.mails.map((m) => (
+                            <div class="ref-row"><b>{m.from_name ?? m.from_email}</b><span class="mono faint">{m.from_email}</span><a href={`/jobs/${m.job_id}`} class="faint">prepiska: {m.job_title} · {fmtDate(m.last_at.slice(0, 10))} →</a></div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </>
                 )}

@@ -36,8 +36,8 @@ function nextRun(): string {
 }
 
 const RUN_LINKS = [
-  ['Jutarnji agent', 'https://claude.ai/scheduled-task/trig_01LHhVjUsDnt7YjLv3T2QYQ9', 'Mejl, provera oglasa, nova pretraga, paketi i zahtevi (CV, brief). Radnim danima u 7:43 na tvom MacBooku, 15–40 min.'],
-  ['Brza Gmail provera', 'https://claude.ai/scheduled-task/trig_018XMfyQUMJarDDQMask9FoQ', 'Samo mejl: statusi, intervjui, kontakti, prepiska. Radi u cloudu, par minuta.'],
+  ['Jutarnji agent', 'https://claude.ai/scheduled-task/trig_01Qa3VEqC2UANXcwQzdY7Raj', 'Mejl, provera oglasa, nova pretraga, paketi i zahtevi (CV, brief). Radnim danima u 7:43 na tvom MacBooku, 15–40 min.'],
+  ['Brza Gmail provera', 'https://claude.ai/scheduled-task/trig_01TvCAqHAqRyYPSd6t8gFRtG', 'Mejl (statusi, intervjui, kontakti, prepiska) i prilagođeni CV-evi koje si tražio. Radi u cloudu, par minuta.'],
 ] as const;
 
 export function McpPanel({ link, tester }: { link: string | null; tester: boolean }) {
@@ -57,6 +57,13 @@ export function McpPanel({ link, tester }: { link: string | null; tester: boolea
     </div>
   );
 }
+
+agentRoutes.post('/agent/lessons', async (c) => {
+  const b = await c.req.parseBody();
+  const lines = String(b.lessons ?? '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 40).join('\n');
+  await c.env.DB.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('lessons', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(lines).run();
+  return c.redirect('/agent');
+});
 
 agentRoutes.post('/agent/mcp/new', async (c) => {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
@@ -89,6 +96,7 @@ agentRoutes.get('/agent', async (c) => {
     );
   }
   const { results: recent } = await c.env.DB.prepare('SELECT * FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 8').all<RunRow>();
+  const lessons = (await c.env.DB.prepare("SELECT value FROM app_settings WHERE key = 'lessons'").first<{ value: string }>())?.value ?? '';
   const runs = recent ?? [];
   const last = runs[0];
   const ago = last ? agoText(last.started_at) : null;
@@ -138,6 +146,11 @@ agentRoutes.get('/agent', async (c) => {
           <div><b>{sum('drafts')}</b><span>draftova u Gmail-u</span></div>
           <div><b>{sum('closed')}</b><span>zatvorenih oglasa</span></div>
         </div>
+        <div class="mt-sec-h"><h2>Lekcije</h2><span class="faint">šta je agent naučio iz ishoda prijava; čita ih na početku svakog pokretanja</span></div>
+        <form method="post" action="/agent/lessons" class="panel lessons-box" data-full>
+          <textarea name="lessons" placeholder="Još nema lekcija. Agent ih dodaje kad stigne odbijenica, poziv ili ponuda. Možeš i sam da upišeš pravilo, jedan red po lekciji.">{lessons}</textarea>
+          <div class="inline-actions" style="margin-top:8px"><button class="btn btn-line btn-sm" type="submit">Sačuvaj lekcije</button><span class="faint" style="font-size:.8rem">Čuva se najviše 40 najnovijih redova.</span></div>
+        </form>
         <div class="mt-sec-h"><h2>Šta radi sam</h2></div>
         <div class="ag-does">
           {[

@@ -69,6 +69,13 @@ async function getDismissed(db: D1Database): Promise<Record<string, string>> {
 }
 
 // "✓" on a Danas card: do the real thing where there is one, otherwise hide the card.
+dashboardRoutes.post('/danas/goal', async (c) => {
+  const b = await c.req.parseBody();
+  const g = Math.max(0, Math.min(50, Math.round(Number(b.goal) || 0)));
+  await c.env.DB.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('weekly_goal', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(String(g)).run();
+  return c.redirect('/');
+});
+
 dashboardRoutes.post('/danas/done', async (c) => {
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
@@ -109,6 +116,15 @@ dashboardRoutes.get('/', async (c) => {
   const db = c.env.DB;
   const weekAgo = new Date(Date.now() - 7 * 86400e3).toISOString().slice(0, 10);
   const twoWeeksAgo = new Date(Date.now() - 14 * 86400e3).toISOString().slice(0, 10);
+  // Nedeljni cilj (Faza B): prijave od ponedeljka
+  const nowB = new Date(Date.now() + 3600e3);
+  const monday = new Date(nowB.getTime() - ((nowB.getUTCDay() + 6) % 7) * 86400e3).toISOString().slice(0, 10);
+  const [goalRow, appliedWeek] = await Promise.all([
+    db.prepare("SELECT value FROM app_settings WHERE key = 'weekly_goal'").first<{ value: string }>(),
+    db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE applied_at >= ?').bind(monday).first<{ n: number }>(),
+  ]);
+  const goal = Math.max(0, Number(goalRow?.value ?? 5) || 0);
+  const doneWeek = appliedWeek?.n ?? 0;
   const [counts, due, ready, ivs, lastRun, todos, rejs, week, prev, funnel] = await Promise.all([
     statusCounts(db),
     followUpsDue(db),
@@ -257,6 +273,14 @@ dashboardRoutes.get('/', async (c) => {
             <span>{lastRun ? <>Agent · <b>{fmtDateTime(lastRun.started_at)}</b> · {lastRun.added} {plural(lastRun.added, 'nov', 'nova', 'novih')}</> : 'Agent još nije radio'}</span>
           </a>
         </header>
+
+        {goal > 0 && (
+          <div class="dz-goal" data-tip="Prijave poslate od ponedeljka">
+            <span>Ova nedelja: <b>{doneWeek} / {goal}</b> {plural(goal, 'prijava', 'prijave', 'prijava')}{doneWeek >= goal ? ' ✓' : ''}</span>
+            <span class="dz-goal-bar"><span style={`width:${Math.min(100, Math.round((doneWeek / goal) * 100))}%`}></span></span>
+            <form method="post" action="/danas/goal" data-full><label class="faint" style="font-size:.8rem">cilj</label><input name="goal" type="number" min="0" max="50" value={String(goal)} /><button class="btn btn-line btn-sm" type="submit">OK</button></form>
+          </div>
+        )}
 
         {next && (
           <section class={`dz-next k-${next.kind}${next.urgent ? ' urgent' : ''}`}>
