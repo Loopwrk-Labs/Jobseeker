@@ -51,6 +51,7 @@ type Vars = { user: SessionUser | null };
 export const jobRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 const OK_MSG: Record<string, string> = {
+  log: 'Upisano u dnevnik oglasa: Sledeći korak i Prepiska.',
   cv: 'CV za ovaj oglas je sačuvan.',
   cvreq: 'Agent pravi prilagođen CV. Obično traje nekoliko minuta; osveži stranicu.',
   cvreqq: 'Zahtev je sačuvan, ali agent nije mogao odmah da se pokrene. CV će napraviti pri sledećem pokretanju.',
@@ -585,7 +586,8 @@ jobRoutes.get('/share', async (c) => {
   const q = c.req.query();
   const pool = [q.url, q.text, q.title].filter(Boolean).join(' ');
   const found = pool.match(/https?:\/\/[^\s<>"']+/i)?.[0] ?? '';
-  if (!found) return c.html(<NewJobPage user={c.get('user') as SessionUser} raw={pool.slice(0, 300)} err="U podeljenom sadržaju nisam našao link oglasa. Nalepi ga ovde." />, 400);
+  // No job link: a message shared from WhatsApp & co. goes to the job's log instead.
+  if (!found) return c.redirect(`/log?channel=WhatsApp&text=${encodeURIComponent(pool.slice(0, 3000))}`);
   return importLink(c, found.replace(/[).,;]+$/, ''), false);
 });
 
@@ -850,7 +852,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
             )}
             {(job.next_step || due) && (
               <div class={`next-step ${due ? 'due' : ''}`}>
-                <div class="k">{due ? 'Follow-up je na redu' : 'Sledeći korak'}</div>
+                <div class="k">{due ? 'Follow-up je na redu' : 'Sledeći korak'}<a href={`/log?job=${id}`} class="ns-add" data-tip="WhatsApp, poziv, LinkedIn: upiši šta je rečeno">+ Dodaj u dnevnik</a></div>
                 <NextSteps raw={job.next_step} due={!!due} />
               </div>
             )}

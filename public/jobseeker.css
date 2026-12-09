@@ -1629,3 +1629,4 @@ a.hw-tool:hover{border-color:var(--hairline-strong)}
 .ev-table th,.ev-table td{padding:6px 8px;border-bottom:1px solid var(--hairline);text-align:left}
 .ev-table td.n{font-variant-numeric:tabular-nums;text-align:right}
 .hw-cd{font:500 .82em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:1px 5px;border-radius:5px;background:var(--surface-2);word-break:break-word}
+.next-step .k .ns-add{float:right;font:500 .72rem var(--font-sans,inherit);letter-spacing:0;text-transform:none;color:var(--ink-faint);text-decoration:none}.next-step .k .ns-add:hover{color:var(--ink)}
