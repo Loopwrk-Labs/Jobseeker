@@ -55,9 +55,14 @@ const IC: Record<string, string> = {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   invite: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M19 8v6M16 11h6"/>',
+  cloud: '<path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/>',
+  db: '<ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>',
+  code: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
+  git: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-11.5 7"/>',
   route: '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/>',
 };
-const Icon = ({ k }: { k: string }) => raw(`<svg class="hw-ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k] ?? IC.dot}</svg>`);
+export const Icon = ({ k }: { k: string }) => raw(`<svg class="hw-ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k] ?? IC.dot}</svg>`);
 
 /** [icon, text] */
 type Item = [string, string];
@@ -132,6 +137,7 @@ howRoutes.get('/how', (c) => {
             <h1>Od prijave do ponude, u 9 koraka</h1>
             <p class="dz-lede">Agent radi ono što se ponavlja: traži, proverava, piše i prati mejl. Ti odlučuješ i šalješ. Klikni na korak da vidiš ko šta radi i gde je to u aplikaciji.</p>
           </div>
+          {owner && <a href="/how/tech" class="btn btn-line btn-sm">Tehnički prikaz →</a>}
         </header>
         <div class="hw-legend"><span><i class="a"></i>radi agent</span><span><i class="y"></i>radiš ti</span></div>
         <ol class="hw-flow" role="tablist">

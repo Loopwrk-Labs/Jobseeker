@@ -24,8 +24,9 @@ const decode = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').rep
 const encode = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const wanted = (s: string) => s.length > 1 && s.length <= 320 && SR.test(s) && !/^[\d\s.,:;%€$+\-–—/()#@]+$/.test(s);
 
-// Regions we never translate: scripts, styles, form values, verbatim emails, code.
-const SKIP = /<(script|style|textarea|code|pre)\b[\s\S]*?<\/\1>|<div class="mr-body[\s\S]*?<\/div>|<div class="dc-text"[\s\S]*?<\/div>/gi;
+// Regions we never translate: scripts, styles, form values, verbatim emails, code,
+// and pages written in English on purpose (wrapped in <!--noi18n--> … <!--/noi18n-->).
+const SKIP = /<!--noi18n-->[\s\S]*?<!--\/noi18n-->|<(script|style|textarea|code|pre)\b[\s\S]*?<\/\1>|<div class="mr-body[\s\S]*?<\/div>|<div class="dc-text"[\s\S]*?<\/div>/gi;
 const TEXT = />([^<>]+)</g;
 const ATTR = /\b(placeholder|title|aria-label|data-confirm|data-busy)="([^"]+)"/g;
 
