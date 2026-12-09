@@ -78,7 +78,7 @@
 // Sidebar: highlight the current page inside the active section (longest matching path wins).
 (function () {
   function markSub() {
-    var path = location.pathname === '/settings/gmail' ? '/veze' : location.pathname, grp = new URLSearchParams(location.search).get('grp') || new URLSearchParams(location.search).get('level') || '';
+    var path = location.pathname, grp = new URLSearchParams(location.search).get('grp') || new URLSearchParams(location.search).get('level') || '';
     var best = null, len = -1;
     document.querySelectorAll('.subnav a[data-sub]').forEach(function (a) {
       a.classList.remove('on');

@@ -115,7 +115,7 @@ const TOOLS: [string, string, string, string, boolean?][] = [
   ['layers', 'Grupe pretrage', 'Koje uloge traži i šta je tvrdi filter.', '/search'],
   ['globe', 'Platforme', 'Gde agent traži i koje su uključene.', '/platforms'],
   ['bot', 'Agent', 'Pokreni ga ručno i vidi šta je radio, dan po dan.', '/agent'],
-  ['plug', 'Veze', 'Gmail, Google Calendar i Fathom na jednom mestu.', '/veze'],
+  ['plug', 'Veze', 'Google Calendar, Fathom i veza za AI.', '/veze'],
   ['bell', 'Notifikacije', 'Zvonce gore desno: intervju, odbijenica, ponuda, novi oglasi i jutarnji pregled u 8h.', '#'],
   ['gear', 'Tema i jezik', 'Gore desno: svetla, tamna ili automatska tema i SR/EN.', '#'],
   ['route', 'Sve strane', 'Mapa svih delova aplikacije.', '/settings'],

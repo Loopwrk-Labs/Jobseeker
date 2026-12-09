@@ -54,11 +54,10 @@ export function MailCard({ job, mails }: { job: JobRow; mails: EmailRow[] }) {
         <h3>Prepiska</h3>
         <div class="dc-right">
           {mails.length > 0 && <span class="dc-pill">{mails.length} {mails.length === 1 ? 'mejl' : 'mejlova'}</span>}
-          <form method="post" action={`/jobs/${job.id}/mail-sync`}><button type="submit" class="btn btn-line btn-sm" data-busy="Učitavam…">Učitaj mejlove</button></form>
         </div>
       </div>
       {mails.length === 0 ? (
-        <div class="faint dc-empty">Još nema mejlova za ovaj oglas. Klikni „Učitaj mejlove“ da ih povučeš iz Gmaila.</div>
+        <div class="faint dc-empty">Još nema mejlova za ovaj oglas. Prepiska stiže kad Gmail agent pročita mejlove.</div>
       ) : (
         <div class="ml-list">
           {mails.slice(0, 4).map((e) => (

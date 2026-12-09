@@ -30,7 +30,6 @@ import { scamSignals } from '../trust/signals';
 import { StageDots, TodoChip, NextIvChip, StagePanel, STAGE_KEYS } from './stage';
 import { ReadyHero, ReviewHero, DetailCards, CvRequest, NextSteps } from './overview';
 import { jobEmails } from '../emails/routes';
-import { StatusSuggestion } from '../emails/sync';
 import { lastStep } from '../../lib/mailfmt';
 import {
   listJobs,
@@ -806,9 +805,6 @@ jobRoutes.get('/jobs/:id', async (c) => {
       <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b>{job.company}</b></>} />
       <div class="content job-page">
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
-        {ok === 'mail' && <Flash>{c.req.query('n') === '0' ? 'Nema novih mejlova za ovaj oglas.' : `Učitano ${c.req.query('n')} novih mejlova u Prepisku.`}</Flash>}
-        {ok === 'mailerr' && <Flash kind="err">Gmail veza nije odgovorila. Proveri podešavanje u Agent → Gmail veza.</Flash>}
-        <StatusSuggestion jobId={id} sug={c.req.query('sug')} />
         {repost && (job.status === 'review' || job.status === 'ready') && (
           <div class="ghost-warn">⚠ <b>Ponovo objavljen oglas.</b> Isti oglas si već izbacio {fmtDate(repost.created_at.slice(0, 10))}{repost.reason ? ` (razlog: ${repost.reason})` : ''}. Oglasi koji se stalno vraćaju često su „večiti“ ili se ne popunjavaju.</div>
         )}

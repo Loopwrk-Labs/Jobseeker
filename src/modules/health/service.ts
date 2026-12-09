@@ -7,10 +7,10 @@ import { sendPush } from '../push/service';
  */
 export type HealthState = 'ok' | 'warn' | 'err' | 'off';
 export interface Health { state: HealthState; msg: string; at: string }
-export type HealthMap = Record<'gmail' | 'calendar' | 'fathom', Health>;
+export type HealthMap = Record<'calendar' | 'fathom', Health>;
 
 const KEY = 'conn_health';
-const LABEL = { gmail: 'Gmail', calendar: 'Google Calendar', fathom: 'Fathom' } as const;
+const LABEL = { calendar: 'Google Calendar', fathom: 'Fathom' } as const;
 
 async function setting(db: D1Database, key: string): Promise<string | null> {
   return (await db.prepare('SELECT value FROM app_settings WHERE key = ?').bind(key).first<{ value: string }>())?.value ?? null;
@@ -29,23 +29,6 @@ async function timed(url: string, init: RequestInit = {}, ms = 8000): Promise<Re
     return await fetch(url, { ...init, signal: ac.signal, redirect: 'follow' });
   } finally {
     clearTimeout(t);
-  }
-}
-
-async function checkGmail(db: D1Database, now: string): Promise<Health> {
-  let cfg: { url?: string; secret?: string } = {};
-  try { cfg = JSON.parse((await setting(db, 'gmail_bridge')) ?? '{}'); } catch { cfg = {}; }
-  if (!cfg.url) return { state: 'off', msg: 'Nije podešeno. Bez ovoga dugme „Učitaj mejlove“ na oglasu ne radi.', at: now };
-  // A query that matches nothing: cheap, but proves the script runs and the secret is right.
-  const url = `${cfg.url}?key=${encodeURIComponent(cfg.secret ?? '')}&q=${encodeURIComponent('from:healthcheck@jobseeker.invalid')}&threads=`;
-  try {
-    const r = await timed(url);
-    const j = (await r.json().catch(() => null)) as { messages?: unknown[]; error?: string } | null;
-    if (j && Array.isArray(j.messages)) return { state: 'ok', msg: 'Povezano. Gmail most odgovara.', at: now };
-    if (j?.error) return { state: 'err', msg: `Gmail most vraća grešku: ${String(j.error).slice(0, 120)}. Proveri Apps Script i tajni ključ.`, at: now };
-    return { state: 'err', msg: `Gmail most ne odgovara kako treba (HTTP ${r.status}). Možda je Apps Script ponovo objavljen pod novim linkom.`, at: now };
-  } catch {
-    return { state: 'err', msg: 'Gmail most ne odgovara (isteklo vreme ili nema veze). Otvori Gmail vezu i proveri link.', at: now };
   }
 }
 
@@ -77,8 +60,8 @@ export async function readHealth(db: D1Database): Promise<Partial<HealthMap>> {
 /** Runs all checks, stores them, and pushes a notification when a connection newly needs attention. */
 export async function runHealth(db: D1Database, opts: { notify: boolean } = { notify: true }): Promise<HealthMap> {
   const now = new Date().toISOString();
-  const [gmail, calendar, fathom] = await Promise.all([checkGmail(db, now), checkCalendar(db, now), checkFathom(db, now)]);
-  const next: HealthMap = { gmail, calendar, fathom };
+  const [calendar, fathom] = await Promise.all([checkCalendar(db, now), checkFathom(db, now)]);
+  const next: HealthMap = { calendar, fathom };
   const prev = await readHealth(db);
   await put(db, KEY, JSON.stringify(next));
   if (opts.notify) {

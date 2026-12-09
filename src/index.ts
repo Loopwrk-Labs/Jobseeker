@@ -22,7 +22,6 @@ import { platformRoutes } from './modules/platforms/routes';
 import { cvRoutes } from './modules/cv/routes';
 import { emailRoutes } from './modules/emails/routes';
 import { searchRoutes } from './modules/profile/search';
-import { mailSyncRoutes } from './modules/emails/sync';
 import { notFoundPage } from './views/notfound';
 import { i18n } from './lib/i18n';
 import { userRoutes } from './modules/users/routes';
@@ -153,7 +152,6 @@ app.route('/', platformRoutes);
 app.route('/', cvRoutes);
 app.route('/', emailRoutes);
 app.route('/', searchRoutes);
-app.route('/', mailSyncRoutes);
 
 app.notFound((c) => notFoundPage(c));
 

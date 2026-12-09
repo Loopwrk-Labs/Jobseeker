@@ -67,7 +67,7 @@ const STEPS: Step[] = [
     sys: [
       ['clock', 'One cron trigger loops over all databases.'],
       ['bell', '`runNotifications`: Web Push (VAPID) for status changes, interview reminders and the morning digest after 8:00 Belgrade time.'],
-      ['eye', '`maybeRunHealth`: checks the Gmail, Google Calendar and Fathom connections.'],
+      ['eye', '`maybeRunHealth`: checks the Google Calendar and Fathom connections.'],
       ['brain', 'Owner database only, `mlTick`: embeds jobs with Workers AI `bge-small-en-v1.5` (384 dims) and scores taste with k-nearest neighbours (k = 12).'],
       ['target', '`atsTick`: 4 jobs per tick, CV ↔ job keywords, stored in `jobs.ats_score` so the Kanban card does not scan text on page view.'],
     ],
