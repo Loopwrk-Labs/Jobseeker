@@ -1031,7 +1031,7 @@ button.calc-card:hover{border-color:var(--hairline-strong)}
 .calc-u40{cursor:pointer}.calc-u40 input{width:auto;margin:0}
 .calc-u40{cursor:pointer}.calc-u40 input{width:auto;margin:0}
 /* Sidebar: podstranice aktivne sekcije */
-.subnav{display:flex;flex-direction:column;margin:2px 0 8px 22px;padding-left:12px;border-left:1px solid var(--hairline)}
+.subnav{display:flex;flex-direction:column;margin:2px 0 8px 14px;padding-left:6px;border-left:1px solid var(--hairline)}
 .sidebar .subnav a{display:block;padding:6px 10px;font-size:.84rem;color:var(--ink-faint);border-radius:8px;background:none}
 .sidebar .subnav a:hover{color:var(--ink);background:var(--glass)}
 .sidebar .subnav a.on{color:var(--ink);font-weight:600;background:var(--glass)}
@@ -1040,9 +1040,13 @@ button.calc-card:hover{border-color:var(--hairline-strong)}
 .foot-gear svg{width:16px;height:16px}
 .foot-gear[data-tip]:hover::after{bottom:calc(100% + 8px)}
 /* Nivoi ispod „Svi oglasi“ */
-.sidebar .subnav a.sub2{padding:4px 10px 4px 22px;font-size:.8rem;position:relative}
-.sidebar .subnav a.sub2::before{content:'';position:absolute;left:11px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:var(--hairline-strong)}
-.sidebar .subnav a.sub2.active::before,.sidebar .subnav a.sub2[aria-current]::before{background:currentColor}
+/* Every sub-page gets a bullet; nested ones (Head/Senior, Mid…) sit one step further in. */
+.sidebar .subnav a{position:relative;padding-left:22px;padding-right:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar .subnav a::before{content:'';position:absolute;left:10px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:var(--hairline-strong)}
+.sidebar .subnav a:hover::before{background:var(--ink-faint)}
+.sidebar .subnav a.on::before,.sidebar .subnav a.active::before,.sidebar .subnav a[aria-current]::before{background:currentColor}
+.sidebar .subnav a.sub2{padding:4px 10px 4px 34px;font-size:.8rem}
+.sidebar .subnav a.sub2::before{left:23px;width:4px;height:4px;margin-top:-2px}
 /* Diskretni filteri na listi oglasa */
 .jl-tools{display:flex;align-items:center;gap:6px;margin-left:auto;margin-right:10px}
 .jl-dd>summary{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;font-size:.8rem;color:var(--ink-faint);border:1px solid transparent}
