@@ -190,7 +190,7 @@ const TOOLS = [
       'Pre obrade mejla: koji oglas je u pitanju. Pošalji from, to, subject i thread_id. Vraća match (siguran oglas) ili candidates (izaberi po poziciji iz mejla; ako nisi siguran, preskoči) ili null (mejl nije o oglasu iz baze).',
     inputSchema: {
       type: 'object',
-      properties: { from: { type: 'string' }, to: { type: 'array', items: { type: 'string' } }, subject: { type: 'string' }, thread_id: { type: 'string' } },
+      properties: { from: { type: 'string' }, to: { type: 'array', items: { type: 'string' } }, subject: { type: 'string' }, thread_id: { type: 'string' }, message_ids: { type: 'array', items: { type: 'string' }, description: 'ID-jevi poruka te niti iz rezultata pretrage; vraća new_ids (još neobrađene).' } },
     },
   },
   {

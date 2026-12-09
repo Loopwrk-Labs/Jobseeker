@@ -99,6 +99,16 @@ function stepFor(kind: string, steps: string[], at: number, named?: string): num
 // ---------------------------------------------------------------- match_email
 
 export async function matchEmail(db: D1Database, a: Args) {
+  const out = await matchCore(db, a);
+  const ids: string[] = Array.isArray(a.message_ids) ? a.message_ids.map(String).slice(0, 50) : [];
+  if (!ids.length) return out;
+  const { results } = await db.prepare(`SELECT gmail_id FROM emails WHERE gmail_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<{ gmail_id: string }>();
+  const known = new Set((results ?? []).map((r) => r.gmail_id));
+  const fresh = ids.filter((i) => !known.has(i));
+  return { ...out, new_ids: fresh, ...(fresh.length ? {} : { skip: 'Sve poruke iz pretrage su već obrađene; ne otvaraj nit.' }) };
+}
+
+async function matchCore(db: D1Database, a: Args) {
   const threadId = a.thread_id ? String(a.thread_id) : '';
   if (threadId) {
     const { results } = await db
@@ -273,12 +283,13 @@ export async function gmailQuery(db: D1Database) {
   const last = await db.prepare('SELECT started_at FROM agent_runs ORDER BY id DESC LIMIT 1').first<{ started_at: string }>();
   const now = Date.now();
   const lastMs = last ? Date.parse(last.started_at.replace(' ', 'T') + 'Z') : NaN;
-  const from = Math.max(Number.isNaN(lastMs) ? now - 3 * 864e5 : lastMs - 2 * 3600e3, now - 7 * 864e5);
-  const epoch = Math.floor(from / 1000);
+  // Gmail (this connector) takes only whole dates, evaluated at midnight: start one day before the last run.
+  const from = Math.max(Number.isNaN(lastMs) ? now - 3 * 864e5 : lastMs - 864e5, now - 7 * 864e5);
+  const d = new Date(from).toISOString().slice(0, 10).replace(/-/g, '/');
   return {
-    query: `after:${epoch} -in:drafts -category:promotions -category:social`,
-    since_utc: new Date(from).toISOString(),
-    note: 'Koristi query TAČNO ovako (dolazni i poslati zajedno). Ako ima više od 50 niti, nastavi sa pageToken. Preskoči job alertove i newslettere.',
+    query: `after:${d} -in:drafts -category:promotions -category:social`,
+    last_run_utc: last?.started_at ?? null,
+    note: 'Koristi query TAČNO ovako (dolazni i poslati zajedno), pageSize 50, pa pageToken dok ima niti. Preskoči job alertove i newslettere. Za svaku nit pošalji match_email sa message_ids iz pretrage: get_thread samo ako vrati new_ids.',
   };
 }
 
