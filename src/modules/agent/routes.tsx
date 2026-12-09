@@ -277,7 +277,7 @@ agentRoutes.post('/agent/fire/:w/setup', async (c) => {
   const tok = token || old?.token;
   if (!tok) return c.redirect(`/agent?fired=err&msg=${encodeURIComponent('Nalepi i token.')}#run`);
   await saveFire(c.env.DB, w, { url, token: tok, savedAt: new Date().toISOString() });
-  return c.redirect('/agent?fired=setup#run');
+  return c.redirect('/veze?fire=ok#fire');
 });
 
 agentRoutes.post('/agent/fire/:w/remove', async (c) => {
