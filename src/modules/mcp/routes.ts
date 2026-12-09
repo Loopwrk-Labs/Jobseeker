@@ -14,7 +14,7 @@ import { Hono } from 'hono';
 import type { Env } from '../../types';
 import { allDbs } from '../../lib/tenant';
 import { excludeJob } from '../jobs/service';
-import { KINDS_IN, KINDS_OUT, MailError, checkJobs, matchEmail, recordEmail } from './mail';
+import { KINDS_IN, KINDS_OUT, MailError, checkJobs, matchEmail, normProcess, recordEmail } from './mail';
 
 type Json = Record<string, unknown>;
 type Args = Record<string, any>;
@@ -95,6 +95,7 @@ const TOOLS = [
         risks: { type: 'string', description: 'Činjenice i rizici (Markdown). „Grupa: …“ dodaje aplikacija sama.' },
         description: { type: 'string', description: 'Tekst oglasa.' },
         ats_keywords: { type: 'string', description: 'Ključne reči iz oglasa, zarezom.' },
+        process: { type: 'array', items: { type: 'string' }, description: 'Koraci hiring procesa ako ih oglas navodi, redom i kratko (npr. Recruiter call, Case study, Intervju sa CEO). Prijava i Ponuda se dodaju same. Izostavi ako oglas ne opisuje proces.' },
         next_step: { type: 'string' },
         platform: { type: 'string', description: 'Naziv platforme iz tabele platforms gde je oglas nađen.' },
         salary_min: { type: 'number' },
@@ -206,6 +207,8 @@ const TOOLS = [
         subject: { type: 'string' }, body: { type: 'string', description: 'plaintextBody DOSLOVNO (do 40.000 znakova).' }, attachments: { type: 'array', items: { type: 'string' } },
         todo: { type: 'string', description: 'Samo za dolazne: šta Alex treba da uradi (glagol na početku, do ~60 znakova).' },
         todo_due: { type: 'string', description: 'YYYY-MM-DD po Beogradu, ako mejl daje rok.' },
+        process: { type: 'array', items: { type: 'string' }, description: 'Samo kad mejl ili rezime razgovora opisuje korake procesa firme: svi koraci redom, kratko. Prijava i Ponuda se dodaju same.' },
+        process_step: { type: 'string', description: 'Opciono: naziv koraka iz procesa firme na koji se mejl odnosi (npr. „Case study“). Bez toga aplikacija bira po vrsti mejla.' },
       },
     },
   },
@@ -337,13 +340,14 @@ async function addJob(db: D1Database, a: Args) {
   const r = await db
     .prepare(
       `INSERT INTO jobs (company, title, level, fit, status, location, contract_type, domain, url, risks, next_step, source, found_at, verified_at,
-         salary_min, salary_max, salary_currency, salary_period, salary_kind, trust, trust_checked_at, platform_id, description, ats_keywords)
-       VALUES (?, ?, ?, ?, 'review', ?, ?, ?, ?, ?, ?, 'agent', ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END, ?, ?, ?)`,
+         salary_min, salary_max, salary_currency, salary_period, salary_kind, trust, trust_checked_at, platform_id, description, ats_keywords, process, process_at)
+       VALUES (?, ?, ?, ?, 'review', ?, ?, ?, ?, ?, ?, 'agent', ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END, ?, ?, ?, ?, ?)`,
     )
     .bind(
       str(a.company, 200), str(a.title, 300), a.level, fit, str(a.location, 300), str(a.contract_type, 200), str(a.domain, 200), String(a.url).trim(),
       risks, str(a.next_step, 1000), d, d, num(a.salary_min), num(a.salary_max), str(a.salary_currency, 10), str(a.salary_period, 10), str(a.salary_kind, 40),
       c.trust ?? null, c.trust ?? null, plat?.id ?? null, str(a.description, 60000), str(a.ats_keywords, 3000),
+      normProcess(a.process)?.join('\n') ?? null, normProcess(a.process) ? 0 : null,
     )
     .run();
   const id = r.meta.last_row_id as number;

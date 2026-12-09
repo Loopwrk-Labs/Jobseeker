@@ -55,6 +55,47 @@ const addDays = (ymd: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 
+// ---------------------------------------------------------------- company process (kockice)
+
+/** Normalizes a process given as array or text: one step per line, starts with Prijava, ends with Ponuda. */
+export function normProcess(v: unknown): string[] | null {
+  const raw = Array.isArray(v) ? v.map(String) : String(v ?? '').split(/\n|→|->|;/);
+  let steps = raw.map((x) => x.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim()).filter(Boolean).map((x) => x.slice(0, 60));
+  if (!steps.length) return null;
+  if (!/^prijava$/i.test(steps[0])) steps = ['Prijava', ...steps.filter((x) => !/^prijava$/i.test(x))];
+  if (!/^ponuda$/i.test(steps[steps.length - 1])) steps = [...steps.filter((x) => !/^ponuda$/i.test(x)), 'Ponuda'];
+  return steps.length >= 3 ? steps.slice(0, 12) : null;
+}
+
+const STEP_RX: Record<string, RegExp> = {
+  screen: /recruit|regrut|hr\b|screen|intro|uvod|fit|culture|prvi razgovor|talent|people/i,
+  task: /test|zadatak|task|case|assessment|procen|anketa|video|domaći|homework|index|challenge|exercise/i,
+  interview: /intervju|interview|razgovor|manager|menadžer|hm\b|tim|team|cto|tehni/i,
+  final: /final|finale|ceo|osnivač|founder|executive|bar raiser|vlasnik|owner/i,
+};
+
+/** Which step of the company's process a mail of this kind belongs to (forward from `at`), or null. */
+function stepFor(kind: string, steps: string[], at: number, named?: string): number | null {
+  const last = steps.length - 1;
+  if (named) {
+    const n = named.trim().toLowerCase();
+    const i = steps.findIndex((x) => x.toLowerCase() === n);
+    const j = i >= 0 ? i : steps.findIndex((x) => x.toLowerCase().includes(n) || n.includes(x.toLowerCase()));
+    if (j >= 0) return j;
+  }
+  const find = (rx: RegExp, from: number, not?: RegExp) => { for (let i = Math.max(from, 1); i < last; i++) if (rx.test(steps[i]) && !(not && not.test(steps[i]))) return i; return -1; };
+  switch (kind) {
+    case 'offer': return last;
+    case 'screen_invite': { const i = find(STEP_RX.screen, 1); return i >= 0 ? Math.max(i, at) : Math.min(at + 1, last - 1); }
+    case 'task': { const i = find(STEP_RX.task, at); return i >= 0 ? i : Math.min(at + 1, last - 1); }
+    case 'interview_invite': { const i = find(STEP_RX.interview, at + 1, STEP_RX.screen); return i >= 0 ? i : Math.min(at + 1, last - 1); }
+    case 'final_invite': { const i = find(STEP_RX.final, at); return i >= 0 ? i : last - 1; }
+    case 'task_done':
+    case 'delivered': return STEP_RX.task.test(steps[at] ?? '') ? Math.min(at + 1, last) : null;
+    default: return null;
+  }
+}
+
 // ---------------------------------------------------------------- match_email
 
 export async function matchEmail(db: D1Database, a: Args) {
@@ -106,6 +147,7 @@ export async function matchEmail(db: D1Database, a: Args) {
 
 interface JobRow {
   id: number; status: string; stage: string | null; next_step: string | null; applied_at: string | null; follow_up_on: string | null; todo: string | null;
+  process: string | null; process_at: number | null;
 }
 
 export async function recordEmail(db: D1Database, a: Args) {
@@ -119,7 +161,7 @@ export async function recordEmail(db: D1Database, a: Args) {
   const step = String(a.step ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
   if (!step && kind !== 'meeting_summary') throw new MailError('Fali step: jedna kratka rečenica za Sledeći korak (šta se desilo i šta sledi).');
   const { stamp, date } = bgStamp(String(a.sent_at ?? ''));
-  const job = await db.prepare('SELECT id, status, stage, next_step, applied_at, follow_up_on, todo FROM jobs WHERE id = ?').bind(id).first<JobRow>();
+  const job = await db.prepare('SELECT id, status, stage, next_step, applied_at, follow_up_on, todo, process, process_at FROM jobs WHERE id = ?').bind(id).first<JobRow>();
   if (!job) throw new MailError(`Oglas ${id} ne postoji.`);
 
   const ins = await db
@@ -186,6 +228,27 @@ export async function recordEmail(db: D1Database, a: Args) {
     set.todo = String(a.todo).slice(0, 120); set.todo_due = a.todo_due ? String(a.todo_due).slice(0, 10) : null;
     changes.push(`Zadatak: ${set.todo}${set.todo_due ? ` (rok ${set.todo_due})` : ''}`);
   }
+  // The company's own process: learn it from the mail if given, then move the current step forward.
+  let steps = (job.process ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+  let at = Math.max(job.process_at ?? 0, 0);
+  const given = normProcess(a.process);
+  if (given) {
+    const curName = steps[at]?.toLowerCase();
+    const k = curName ? given.findIndex((x) => x.toLowerCase() === curName) : -1;
+    // Where we are in the new list: same step name, else what the standard stage says, else keep the index.
+    const fromStage: Record<string, string> = { screen: 'screen_invite', task: 'task', interview: 'interview_invite', final: 'final_invite', offer: 'offer' };
+    const byStage = job.stage && fromStage[job.stage] ? stepFor(fromStage[job.stage], given, 0) : null;
+    steps = given; at = k >= 0 ? k : byStage ?? Math.min(at, given.length - 1);
+    set.process = given.join('\n'); set.process_at = at;
+    changes.push(`Proces firme: ${given.join(' → ')}`);
+  }
+  if (steps.length >= 3 && job.status !== 'rejected' && kind !== 'rejection') {
+    const to = stepFor(kind, steps, at, a.process_step ? String(a.process_step) : undefined);
+    if (to != null && to > at) { set.process_at = to; changes.push(`Korak: ${steps[at]} → ${steps[to]}`); }
+  }
+  if (steps.length < 3 && ['screen_invite', 'interview_invite'].includes(kind)) {
+    hint = 'Proces firme još nije poznat: u brief za ovaj razgovor stavi prvo pitanje „Kako izgleda vaš hiring proces (koraci i rokovi)?“. Kad odgovor stigne (Fathom rezime ili mejl), pošalji ga kroz record_email kao process.';
+  }
   if (step && kind !== 'meeting_summary') {
     const line = `${stamp}: ${step}`;
     const cur = job.next_step ?? '';
@@ -213,6 +276,14 @@ export async function checkJobs(db: D1Database) {
       .all<{ id: number; company: string }>(),
   ]);
   const issues: { job_id: number; company: string; issue: string; fix: string }[] = [];
+  const { results: noProc } = await db
+    .prepare(`SELECT id, company FROM jobs WHERE status IN ('applied','interview','offer') AND (process IS NULL OR process = '')
+      AND (lower(description) LIKE '%hiring process%' OR lower(description) LIKE '%interview process%' OR lower(description) LIKE '%recruitment process%'
+        OR lower(description) LIKE '%our process%' OR lower(description) LIKE '%selection process%' OR lower(description) LIKE '%next steps%'
+        OR lower(description) LIKE '%interview stages%' OR lower(description) LIKE '%what to expect%' OR lower(description) LIKE '%proces selekcije%')
+      LIMIT 10`)
+    .all<{ id: number; company: string }>();
+  for (const r of noProc ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'Oglas opisuje hiring proces, a kockice procesa nisu upisane.', fix: 'Pročitaj description i upiši korake: update_job process (jedan korak po redu, Prijava prvo, Ponuda poslednje) i process_at (trenutni korak, 0 = Prijava).' });
   for (const r of rejMail.results ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'U prepisci postoji mejl koji liči na odbijenicu, a oglas je aktivan.', fix: 'Pročitaj taj mejl; ako jeste odbijenica, update_job status rejected po Postupku. Ako nije, ignoriši.' });
   for (const j of active.results ?? []) {
     if (j.follow_up_on && j.follow_up_on <= today && !j.follow_up_text) issues.push({ job_id: j.id, company: j.company, issue: `Follow-up je dospeo (${j.follow_up_on}), a poruka nije napisana.`, fix: 'Napiši follow-up po Postupku (update_job follow_up_to/subject/text).' });

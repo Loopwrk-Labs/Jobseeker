@@ -1270,6 +1270,22 @@ jobRoutes.post('/jobs/:id/stage', async (c) => {
   return c.redirect(`/jobs/${id}?ok=stage#proces`);
 });
 
+// Company's own process: Alex can move the current step by hand (the agent moves it from mail).
+jobRoutes.post('/jobs/:id/process-step', async (c) => {
+  const user = c.get('user') as SessionUser;
+  const id = Number(c.req.param('id'));
+  const b = await c.req.parseBody();
+  const at = Number(b.at);
+  const job = await c.env.DB.prepare('SELECT process FROM jobs WHERE id = ?').bind(id).first<{ process: string | null }>();
+  const steps = (job?.process ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+  if (!job || !Number.isInteger(at) || at < 0 || at >= steps.length) return c.redirect(`/jobs/${id}#proces`);
+  const status = at === steps.length - 1 ? 'offer' : at > 0 ? 'interview' : null;
+  await c.env.DB.prepare(`UPDATE jobs SET process_at = ?, status = CASE WHEN ? IS NULL OR status = 'rejected' THEN status ELSE ? END, updated_at = datetime('now') WHERE id = ?`)
+    .bind(at, status, status, id).run();
+  await addEvent(c.env.DB, id, user.name, `Korak procesa: ${steps[at]}.`);
+  return c.redirect(`/jobs/${id}?ok=stage#proces`);
+});
+
 jobRoutes.post('/jobs/:id/todo', async (c) => {
   const user = c.get('user') as SessionUser;
   const id = Number(c.req.param('id'));
