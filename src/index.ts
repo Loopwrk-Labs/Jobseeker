@@ -33,6 +33,7 @@ import { howRoutes } from './modules/how/routes';
 import { mlTick } from './lib/ml';
 import { onboardingRoutes, onboardingDone } from './modules/onboarding/routes';
 import { dbFor, allDbs } from './lib/tenant';
+import { ensureMigrated } from './lib/migrate';
 
 const app = new Hono<{ Bindings: Env; Variables: { user: SessionUser | null } }>();
 
@@ -47,6 +48,7 @@ app.use('*', async (c, next) => {
   if (u && u.db && u.db !== 'DB') {
     const own = dbFor(c.env, u.db);
     if (!own) return c.text('Tvoj nalog trenutno nije dostupan. Javi Alexu.', 503);
+    await ensureMigrated(u.db, own).catch(() => {});
     c.env = { ...c.env, MAIN: main, DB: own, AI: undefined, AI_ONBOARD: c.env.AI };
   } else {
     c.env = { ...c.env, MAIN: main };
@@ -92,7 +94,11 @@ const PUBLIC_PATHS = new Set(['/login', '/setup', '/calendar.ics', '/fathom/webh
 app.use('*', async (c, next) => {
   // /cv/<token>: shareable CV links (random 22-char token per link, can be switched off).
   if (PUBLIC_PATHS.has(c.req.path) || /^\/cv\/[A-Za-z0-9_-]{16,}$/.test(c.req.path) || /^\/invite\/[A-Za-z0-9_-]{16,}$/.test(c.req.path)) return next();
-  if (!c.get('user')) return c.redirect('/login');
+  if (!c.get('user')) {
+    // "Podeli → Jobseeker" while signed out: come back to the shared link after sign-in.
+    if (c.req.path === '/share') c.header('set-cookie', `js_next=${encodeURIComponent(c.req.path + '?' + new URL(c.req.url).searchParams.toString())}; Path=/; Max-Age=900; SameSite=Lax; Secure; HttpOnly`);
+    return c.redirect('/login');
+  }
   return next();
 });
 

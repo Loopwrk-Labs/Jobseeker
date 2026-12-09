@@ -70,7 +70,7 @@ const STEPS: Step[] = [
     where: [['Profil', '/profile'], ['Grupe pretrage', '/search'], ['Platforme', '/platforms']] },
   { k: 'find', t: 'Agent nađe oglas', when: 'Svako jutro radnim danima', c: '#22b8cf',
     agent: [['search', 'Pretražuje platforme po tvojim grupama pretrage (Head/Senior, Mid, Junior ops).'], ['shield', 'Otvara original oglasa i proverava da je živ i legitiman. Sumnjive označi kao „Oprez“ ili „Prevara“, sa razlogom.'], ['filter', 'Izbacuje sve što ne prolazi tvrde filtere (nije remote, ne prima Srbiju, zatvoren…) i sve sa liste Izbačeni.'], ['star', 'Daje ocenu 1–10 i upisuje zašto i koje su rizike.'], ['money', 'Upisuje platu iz oglasa ili procenu tržišta, ako je oglas ne navodi.']],
-    you: [['link', 'Ništa. Ili nalepiš link oglasa koji si sam našao, a agent ga pročita i popuni ostalo.']],
+    you: [['link', 'Ništa. Ili oglas koji si sam našao pošalješ iz bilo koje aplikacije preko „Podeli → Jobseeker“ (ili nalepiš link), a aplikacija ga pročita i agent popuni ostalo.']],
     where: [['Grupe pretrage', '/search'], ['Platforme', '/platforms'], ['Dodaj oglas', '/jobs/new']] },
   { k: 'review', t: 'Ti pregledaš', when: 'Kad stigneš, najbolje ujutru', c: '#4f8cff',
     agent: [['sun', 'Na Danas stranici ti pokaže šta je novo i šta je prvo na redu.'], ['brain', 'Model ukusa označi koliko oglas liči na ono što ti biraš.']],
@@ -90,7 +90,7 @@ const STEPS: Step[] = [
     where: [['Kalendar', '/calendar'], ['Testovi', '/tests'], ['Kontakti', '/contacts'], ['Veze', '/veze']] },
   { k: 'iv', t: 'Test ili intervju', when: 'Kad te pozovu', c: '#e8590c',
     agent: [['brief', 'Pravi brief o firmi i ljudima sa kojima pričaš.'], ['clock', 'Podseća te na rokove za testove.'], ['video', 'Ako koristiš Fathom, snimak razgovora se sam veže za intervju.']],
-    you: [['flask', 'Uradiš test ili intervju.'], ['chat', 'Posle intervjua zapišeš kako je bilo: to ide u statistiku.'], ['cal', 'Kalendar možeš da pretplatiš u svom telefonu (.ics link).']],
+    you: [['mic', 'Vežbaš intervju: dugme „Vežbaj intervju“ otvara Claude koji glumi recruitera te firme, pitanje po pitanje, pa te oceni.'], ['flask', 'Uradiš test ili intervju.'], ['chat', 'Posle intervjua zapišeš kako je bilo: to ide u statistiku.'], ['cal', 'Kalendar možeš da pretplatiš u svom telefonu (.ics link).']],
     where: [['Kalendar', '/calendar'], ['STAR priče', '/materials?tab=stories']] },
   { k: 'follow', t: 'Follow-up', when: '~10 dana bez odgovora', c: '#c2255c',
     agent: [['pen', 'Napiše follow-up poruku na oglasu, sa kanalom i naslovom.'], ['reply', 'Za odbijenice pripremi Gmail draft odgovora, direktan i pristojan.']],
@@ -104,6 +104,7 @@ const STEPS: Step[] = [
 
 /** Everything around the flow: setup and tools. [icon, title, text, href, ownerOnly] */
 const TOOLS: [string, string, string, string, boolean?][] = [
+  ['send', 'Podeli → Jobseeker', 'Jednom podesiš na telefonu, pa oglas šalješ iz bilo koje aplikacije.', '/share/setup'],
   ['user', 'Profil', 'Tvoje iskustvo i rezultati. Agent piše samo iz ovoga.', '/profile'],
   ['list', 'Postupak', 'Pravila koja agent prati svako jutro.', '/procedure'],
   ['layers', 'Grupe pretrage', 'Koje uloge traži i šta je tvrdi filter.', '/search'],

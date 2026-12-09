@@ -72,3 +72,19 @@ export async function migrate(db: D1Database): Promise<string[]> {
   }
   return applied;
 }
+
+/** Name of the newest migration this build knows about. */
+export const LATEST_MIGRATION = MIGRATIONS[MIGRATIONS.length - 1][0];
+
+const upToDate = new Set<string>();
+/**
+ * Tester databases catch up on schema changes by themselves: once per isolate and database,
+ * one cheap read compares the newest applied migration with this build's newest; only if they
+ * differ are the missing migrations applied.
+ */
+export async function ensureMigrated(key: string, db: D1Database): Promise<void> {
+  if (upToDate.has(key)) return;
+  const last = await db.prepare('SELECT name FROM d1_migrations ORDER BY id DESC LIMIT 1').first<{ name: string }>().catch(() => null);
+  if (last?.name !== LATEST_MIGRATION) await migrate(db);
+  upToDate.add(key);
+}

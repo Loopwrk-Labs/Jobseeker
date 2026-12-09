@@ -36,6 +36,20 @@ export const PROMPTS = {
     `Jobseeker: analiziraj moj intervju #${interviewId} u ${company}. Pročitaj interviews, recordings (transcript, summary, action_items) za taj intervju, moj feedback (interview_feedback), posao (jobs) i paket (packages). Upiši u recordings.analysis (za taj interview_id) Markdown na srpskom sa delovima: **Kako sam se pokazao** (konkretno, sa citatima iz transkripta), **Šta da popravim**, **Pitanja koja su postavili** (i kratko kako sam odgovorio), **Signali o firmi i intervjueru** (uporedi sa mojim feedbackom), **Sledeći koraci**. Zatim dodaj u tabelu answers svako važno pitanje sa boljim odgovorom na engleskom (source='agent', job_id, company), bez duplikata, i predloži mi izmene STAR priča (stories) ako vidiš bolji primer. Rezultate piši kao u profilu; ništa ne izmišljaj. ${DB_LINE}`,
   prep: (jobId: number, company: string, title: string) =>
     `Jobseeker: pripremi me za intervju za „${title}“ u ${company} (posao #${jobId}). Pročitaj posao, paket, intervjue (interviews) i kontakte (contacts) iz baze, istraži firmu na webu, pa mi daj: 5 verovatnih pitanja sa predlogom odgovora iz mojih STAR priča (stories), 3 pitanja koja ja treba da postavim i šta da istaknem. Ništa ne upisuj osim ako te zamolim. ${DB_LINE}`,
+  /** Mock interview: self-contained (no database access needed), so it also works in voice mode and for testers. */
+  mock: (d: { company: string; title: string; description: string | null; brief: string | null; profile: string | null; stories: string[] }) => {
+    const cut = (t: string | null, n: number) => (t ? (t.length > n ? t.slice(0, n) + ' …' : t) : '');
+    return [
+      `Vežbaj sa mnom intervju za poziciju „${d.title}“ u firmi ${d.company}. Ti si recruiter, odnosno hiring manager te firme. Intervju je na engleskom; ocenu i savete na kraju daj na srpskom.`,
+      `Pravila: postavljaj JEDNO pitanje i čekaj moj odgovor. Ukupno 6–8 pitanja: 1 uvodno (tell me about yourself), 3–4 bihevioralna vezana za oglas (STAR), 1–2 o ulozi i firmi, 1 o motivaciji ili plati. Posle mog odgovora po potrebi postavi jedno dodatno pitanje, kao pravi intervjuer. Ne hvali me posle svakog odgovora.`,
+      `Na kraju: ocena 1–10 za svaki odgovor sa jednom rečenicom zašto, 3 najvažnije stvari za popravku, i bolja verzija mog najslabijeg odgovora (samo od činjenica koje sam rekao ili koje su u profilu ispod, bez izmišljanja).`,
+      d.description ? `\nOGLAS:\n${cut(d.description, 2200)}` : '',
+      d.brief ? `\nBRIEF O FIRMI:\n${cut(d.brief, 1200)}` : '',
+      d.profile ? `\nMOJ PROFIL:\n${cut(d.profile, 1500)}` : '',
+      d.stories.length ? `\nMOJE STAR PRIČE (naslovi): ${d.stories.slice(0, 10).join('; ')}` : '',
+      `\nPočni prvim pitanjem.`,
+    ].filter(Boolean).join('\n');
+  },
 };
 
 /** A pair of controls: open Claude with the prompt, or copy it. */

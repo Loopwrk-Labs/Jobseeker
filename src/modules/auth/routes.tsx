@@ -111,6 +111,12 @@ authRoutes.post('/login', async (c) => {
   await (c.env.MAIN ?? c.env.DB).prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').bind(user.id).run();
   const sessionId = await createSession((c.env.MAIN ?? c.env.DB), user.id);
   setSessionCookie(c, sessionId);
+  const nextCookie = (c.req.header('cookie') ?? '').match(/(?:^|;\s*)js_next=([^;]+)/);
+  if (nextCookie) {
+    const to = decodeURIComponent(nextCookie[1]);
+    c.header('set-cookie', 'js_next=; Path=/; Max-Age=0; SameSite=Lax; Secure; HttpOnly', { append: true });
+    if (to.startsWith('/share?')) return c.redirect(to);
+  }
   return c.redirect('/');
 });
 

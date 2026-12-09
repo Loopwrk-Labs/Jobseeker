@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { FOLLOW_UP_DAYS } from '../../types';
 import type { Env, SessionUser, JobRow, JobStatus } from '../../types';
 import { STATUSES, STATUS_LABEL, STATUS_COLOR, LEVEL_LABEL, SOURCE_LABEL, isStatus, isLevel } from '../../types';
@@ -572,10 +573,56 @@ jobRoutes.get('/jobs/new', (c) => c.html(<NewJobPage user={c.get('user') as Sess
 
 /** One step: read the posting, save it, mark it applied if asked. The agent fills the rest later. */
 jobRoutes.post('/jobs/import', async (c) => {
-  const user = c.get('user') as SessionUser;
   const body = await c.req.parseBody();
-  const raw = String(body.url ?? '').trim();
-  const applied = !!body.applied;
+  return importLink(c, String(body.url ?? '').trim(), !!body.applied);
+});
+
+// "Podeli → Jobseeker": Android share sheet (manifest share_target) and the iPhone Shortcut land here.
+// The link may come as url, or inside text (Android often puts it there).
+jobRoutes.get('/share', async (c) => {
+  const q = c.req.query();
+  const pool = [q.url, q.text, q.title].filter(Boolean).join(' ');
+  const found = pool.match(/https?:\/\/[^\s<>"']+/i)?.[0] ?? '';
+  if (!found) return c.html(<NewJobPage user={c.get('user') as SessionUser} raw={pool.slice(0, 300)} err="U podeljenom sadržaju nisam našao link oglasa. Nalepi ga ovde." />, 400);
+  return importLink(c, found.replace(/[).,;]+$/, ''), false);
+});
+
+// How to put "Jobseeker" into the share sheet (iPhone needs a Shortcut; Android installs it with the app).
+jobRoutes.get('/share/setup', (c) => {
+  const user = c.get('user') as SessionUser;
+  const origin = new URL(c.req.url).origin;
+  return c.html(
+    <Layout title="Podeli → Jobseeker" active="jobs" user={user}>
+      <Topbar crumb={<><a href="/how">Kako radi</a> / <b>Podeli → Jobseeker</b></>} />
+      <div class="content dz mt">
+        <div class="dz-hero"><div class="dz-date">Jednom podesiš</div><h1>Podeli → Jobseeker</h1><p class="dz-lede">Vidiš oglas bilo gde (Safari, LinkedIn, mejl), klikneš „Podeli“ i izabereš Jobseeker. Aplikacija sama pročita oglas i otvori ga, a agent dopuni ostalo.</p></div>
+        <div class="panel share-steps">
+          <h3>iPhone (Prečice / Shortcuts)</h3>
+          <ol>
+            <li>Otvori aplikaciju <b>Prečice</b> (Shortcuts) i dodirni <b>+</b> za novu prečicu. Nazovi je <b>Jobseeker</b>.</li>
+            <li>Dodirni ikonu sa informacijama (ⓘ) i uključi <b>Prikaži u listi za deljenje</b> (Show in Share Sheet). Za tip ulaza ostavi <b>URL-ovi</b> i <b>Safari web stranice</b>.</li>
+            <li>Dodaj akciju <b>Kodiraj URL</b> (URL Encode) i kao ulaz izaberi <b>Ulaz prečice</b> (Shortcut Input).</li>
+            <li>Dodaj akciju <b>URL</b> i u nju upiši tačno ovo, pa na kraju ubaci promenljivu <b>Kodiran tekst</b> (Encoded Text):
+              <div class="share-url"><code>{origin}/share?url=</code><button type="button" class="btn btn-line btn-sm ask-copy" data-copy-text={`${origin}/share?url=`}>Kopiraj</button></div></li>
+            <li>Dodaj akciju <b>Otvori URL-ove</b> (Open URLs). Gotovo.</li>
+          </ol>
+          <p class="faint">Proba: otvori bilo koji oglas u Safariju → Podeli → Jobseeker. Ako nisi prijavljen, prvo se prijaviš, pa te vrati na oglas.</p>
+        </div>
+        <div class="panel share-steps">
+          <h3>Android</h3>
+          <p>Dodaj Jobseeker na početni ekran (u Chrome-u: meni ⋮ → <b>Instaliraj aplikaciju</b>). Posle toga se Jobseeker sam pojavljuje u meniju „Podeli“.</p>
+        </div>
+        <div class="panel share-steps">
+          <h3>Bez telefona</h3>
+          <p>Nalepi link u <a href="/jobs/new">Dodaj oglas</a>. Radi isto.</p>
+        </div>
+      </div>
+    </Layout>,
+  );
+});
+
+async function importLink(c: Context<{ Bindings: Env; Variables: { user: SessionUser | null } }>, raw: string, applied: boolean) {
+  const user = c.get('user') as SessionUser;
   const url = safeUrl(raw);
   if (!url) return c.html(<NewJobPage user={user} raw={raw} applied={applied} err="Link nije ispravan (treba da počinje sa https://)." />, 400);
 
@@ -611,7 +658,7 @@ jobRoutes.post('/jobs/import', async (c) => {
     await c.env.DB.prepare('INSERT INTO job_events (job_id, actor, body) VALUES (?, ?, ?)').bind(id, user.name, `Uvezeno iz linka kao poslata prijava (${fmtDate(d)}). Follow-up ${fmtDate(fu)}.`).run();
   }
   return c.redirect(`/jobs/${id}?ok=imported`);
-});
+}
 
 jobRoutes.post('/jobs/new', async (c) => {
   const user = c.get('user') as SessionUser;
@@ -716,6 +763,16 @@ jobRoutes.get('/jobs/:id', async (c) => {
   const trustTop = job.trust === 'scam' || job.trust === 'caution' || signals.some((x) => x.level === 'red');
   const ivx = tab === 'intervjui' ? await extrasFor(c.env.DB, ivs.map((x) => x.id)) : { fb: new Map(), rec: new Map() };
   const tests = tab === 'intervjui' ? await assessmentsForJob(c.env.DB, id) : [];
+  const mockPrompt = tab === 'intervjui'
+    ? await (async () => {
+        const [prof, st] = await Promise.all([
+          c.env.DB.prepare("SELECT value FROM app_settings WHERE key = 'profile'").first<{ value: string }>(),
+          c.env.DB.prepare("SELECT title FROM stories WHERE COALESCE(status,'') <> 'draft' ORDER BY updated_at DESC LIMIT 10").all<{ title: string }>(),
+        ]);
+        const brief = ivs.find((x) => x.brief)?.brief ?? null;
+        return PROMPTS.mock({ company: job.company, title: job.title, description: job.description, brief, profile: prof?.value ?? null, stories: (st.results ?? []).map((x) => x.title) });
+      })()
+    : '';
   const nextIv = ivs.find((x) => new Date(x.starts_at).getTime() > Date.now() - 2 * 3600e3);
   const ok = c.req.query('ok');
   const edit = c.req.query('edit') === '1';
@@ -981,6 +1038,10 @@ jobRoutes.get('/jobs/:id', async (c) => {
                     </div>
                     <div class="panel">
                       <div class="panel-head"><h3>Intervjui</h3><AskClaude prompt={PROMPTS.prep(id, job.company, job.title)} label="Pripremi me za intervju" /></div>
+                      <div class="mock-iv">
+                        <div><b>Vežbaj intervju</b><span class="faint">Claude glumi recruitera ove firme: pitanje po pitanje, na kraju ocena i saveti. Najbolje u glasovnom modu: otvori, pa uključi glas.</span></div>
+                        <AskClaude prompt={mockPrompt} label="Vežbaj intervju" solid />
+                      </div>
                       {ivs.length === 0 && <div class="faint" style="font-size:.88rem;margin-bottom:10px">Nema zakazanih intervjua. Kad agent nađe poziv u mejlu, upisaće ga ovde.</div>}
                       {ivs.map((r) => <InterviewItem r={r} showJob={false} back={`/jobs/${id}?tab=intervjui`} fb={ivx.fb.get(r.id)} rec={ivx.rec.get(r.id)} />)}
                       <details style="margin-top:10px">
