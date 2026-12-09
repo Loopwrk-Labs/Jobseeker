@@ -119,7 +119,7 @@ emailRoutes.get('/jobs/:id/prepiska', async (c) => {
                 </div>
                 <div class="mr-meta">
                   <span>{fmtMailDate(e.sent_at)}</span>
-                  {e.gmail_id.startsWith('manual-') ? <span class="faint">{e.subject} · upisano ručno</span> : <a href={gmailUrl(e)} target="_blank" rel="noopener noreferrer">Gmail ↗</a>}
+                  <a href={gmailUrl(e)} target="_blank" rel="noopener noreferrer">Gmail ↗</a>
                 </div>
               </header>
               {e.subject && <h2 class="mr-subj">{e.subject}</h2>}
