@@ -358,7 +358,7 @@ async function addJob(db: D1Database, a: Args) {
 const UPDATABLE = new Set([
   'status', 'next_step', 'stage', 'todo', 'todo_due', 'applied_at', 'follow_up_on', 'verified_at', 'title', 'level', 'fit', 'location', 'contract_type', 'domain',
   'risks', 'description', 'ats_keywords', 'trust', 'trust_notes', 'trust_checked_at', 'salary_min', 'salary_max', 'salary_currency', 'salary_period', 'salary_kind',
-  'cv_tailored', 'process', 'follow_up_to', 'follow_up_subject', 'follow_up_text',
+  'cv_tailored', 'process', 'process_at', 'follow_up_to', 'follow_up_subject', 'follow_up_text',
 ]);
 
 async function updateJob(db: D1Database, a: Args) {
@@ -377,7 +377,9 @@ async function updateJob(db: D1Database, a: Args) {
   const extra: string[] = [];
   if ('cv_tailored' in set) extra.push(set.cv_tailored == null ? 'cv_tailored_at = NULL' : "cv_tailored_at = datetime('now')");
   if ('cv_tailored' in set || 'description' in set || 'ats_keywords' in set) extra.push('ats_score = NULL');
-  if ('process' in set) extra.push(set.process == null ? 'process_at = NULL' : "process_at = datetime('now')");
+  // process_at is the index of the current step (0 = Prijava), not a timestamp.
+  if ('process' in set && !('process_at' in set)) extra.push(set.process == null ? 'process_at = NULL' : 'process_at = COALESCE(process_at, 0)');
+  if ('process_at' in set && set.process_at != null && !(Number.isInteger(Number(set.process_at)) && Number(set.process_at) >= 0)) throw new ToolError('process_at mora biti broj koraka (0 = Prijava).');
   const sql = `UPDATE jobs SET ${cols.map((k) => `${k} = ?`).join(', ')}${extra.length ? ', ' + extra.join(', ') : ''}, updated_at = datetime('now') WHERE id = ?`;
   await db.batch([
     db.prepare(sql).bind(...cols.map((k) => (set[k] == null || set[k] === '' ? null : set[k])), id),
