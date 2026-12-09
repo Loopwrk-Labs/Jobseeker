@@ -14,7 +14,7 @@ const ICONS: Record<string, [string, string]> = {"/how": ["#0ea5e9", "<circle cx
 
 // Map of the whole app, grouped exactly like the sidebar sections.
 const GROUPS: { h: string; items: [string, string, string][] }[] = [
-  { h: 'Početak', items: [['/how', 'Kako radi Jobseeker', 'Od oglasa do ponude u 8 koraka: šta radi agent, a šta ti.']] },
+  { h: 'Početak', items: [['/how', 'Kako radi Jobseeker', 'Od prijave do ponude u 9 koraka: šta radi agent, a šta ti.']] },
   {
     h: 'Oglasi',
     items: [
