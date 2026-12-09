@@ -14,7 +14,7 @@ import { Hono } from 'hono';
 import type { Env } from '../../types';
 import { allDbs } from '../../lib/tenant';
 import { excludeJob } from '../jobs/service';
-import { KINDS_IN, KINDS_OUT, MailError, checkJobs, gmailQuery, matchEmail, normProcess, recordEmail } from './mail';
+import { KINDS_IN, KINDS_OUT, MailError, checkJobs, cvStats, gmailQuery, higherActive, levelRank, matchEmail, normProcess, recordEmail } from './mail';
 
 type Json = Record<string, unknown>;
 type Args = Record<string, any>;
@@ -122,7 +122,7 @@ const TOOLS = [
   {
     name: 'update_job',
     description:
-      'Menja postojeći oglas. Dozvoljena polja: status, next_step, stage, todo, todo_due, applied_at, follow_up_on, verified_at, title, level, fit, location, contract_type, domain, risks, description, ats_keywords, trust, trust_notes, trust_checked_at, salary_*, cv_tailored, process, follow_up_to, follow_up_subject, follow_up_text. Nikad notes. updated_at i red u istoriji (event) upisuje aplikacija.',
+      'Menja postojeći oglas. Dozvoljena polja: status, next_step, stage, todo, todo_due, applied_at, follow_up_on, verified_at, title, level, fit, location, contract_type, domain, risks, description, ats_keywords, trust, trust_notes, trust_checked_at, salary_*, cv_tailored (uz njega UVEK i cv_variant: head, mid ili junior – koja verzija predstavljanja je korišćena), process, process_at (indeks koraka), follow_up_to, follow_up_subject, follow_up_text. Nikad notes. updated_at i red u istoriji (event) upisuje aplikacija.',
     inputSchema: {
       type: 'object',
       required: ['job_id', 'set', 'event'],
@@ -178,6 +178,11 @@ const TOOLS = [
         unverified: { type: 'string' }, summary: { type: 'string', description: 'Markdown na srpskom, po formatu iz Postupka.' },
       },
     },
+  },
+  {
+    name: 'cv_stats',
+    description: 'Pre pravljenja prilagođenog CV-a: odziv po verziji CV-a (head, mid, junior): koliko prijava je poslato sa tom verzijom i koliko je stiglo do razgovora.',
+    inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'gmail_query',
@@ -333,6 +338,10 @@ async function addJob(db: D1Database, a: Args) {
   const [known] = await isKnown(db, { items: [{ url: a.url, company: a.company, title: a.title }] });
   if (known.known !== 'new') return { added: false, reason: known.known === 'tracker' ? `Već u trackeru (job_id ${known.job_id}, ${known.status}).` : `Na listi Izbačenih: ${known.why}.` };
 
+  // Never a lower position in a company where Alex already applied higher.
+  const hi = await higherActive(db, String(a.company), levelRank(a.level, a.group));
+  if (hi) return { added: false, reason: `Već si prijavljen na višu poziciju u ovoj firmi (#${hi.id} ${hi.title}, ${hi.status}); niži oglas se ne upisuje.` };
+
   const c = a.checks as Args;
   const riskLines = [`Grupa: ${a.group}`];
   if (c.serbia === 'not_mentioned') riskLines.push('Srbija nepotvrđena');
@@ -372,8 +381,15 @@ async function updateJob(db: D1Database, a: Args) {
   const event = str(a.event, 2000);
   if (!id) throw new ToolError('Fali job_id.');
   if (!event) throw new ToolError('Fali event: kratko napiši šta je promenjeno.');
+  // cv_variant is not a column: it is kept as a job event, which the CV statistics read.
+  let variant: string | null = null;
+  if ('cv_variant' in set) {
+    variant = String(set.cv_variant);
+    if (!['head', 'mid', 'junior'].includes(variant)) throw new ToolError("cv_variant mora biti 'head', 'mid' ili 'junior'.");
+    delete set.cv_variant;
+  }
   const cols = Object.keys(set);
-  if (!cols.length) throw new ToolError('set je prazan.');
+  if (!cols.length && !variant) throw new ToolError('set je prazan.');
   const bad = cols.filter((k) => !UPDATABLE.has(k));
   if (bad.length) throw new ToolError(`Ova polja ne mogu da se menjaju: ${bad.join(', ')}.`);
   if (set.status != null && !STATUSES.includes(set.status)) throw new ToolError(`Nepoznat status ${set.status}.`);
@@ -386,10 +402,10 @@ async function updateJob(db: D1Database, a: Args) {
   if ('process' in set && !('process_at' in set)) extra.push(set.process == null ? 'process_at = NULL' : 'process_at = COALESCE(process_at, 0)');
   if ('process_at' in set && set.process_at != null && !(Number.isInteger(Number(set.process_at)) && Number(set.process_at) >= 0)) throw new ToolError('process_at mora biti broj koraka (0 = Prijava).');
   const sql = `UPDATE jobs SET ${cols.map((k) => `${k} = ?`).join(', ')}${extra.length ? ', ' + extra.join(', ') : ''}, updated_at = datetime('now') WHERE id = ?`;
-  await db.batch([
-    db.prepare(sql).bind(...cols.map((k) => (set[k] == null || set[k] === '' ? null : set[k])), id),
-    db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, event),
-  ]);
+  const stmts = [db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, event)];
+  if (cols.length) stmts.unshift(db.prepare(sql).bind(...cols.map((k) => (set[k] == null || set[k] === '' ? null : set[k])), id));
+  if (variant) stmts.push(db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, `CV verzija: ${variant}`));
+  await db.batch(stmts);
   return { updated: true, job_id: id, fields: cols };
 }
 
@@ -481,7 +497,7 @@ async function runSql(db: D1Database, a: Args) {
 const HANDLERS: Record<string, (db: D1Database, a: Args) => Promise<unknown>> = {
   read_rules: readRules, list_jobs: listJobs, is_known: (db, a) => isKnown(db, a), add_job: addJob, update_job: updateJob, close_job: closeJob,
   exclude, platform_checked: platformChecked, add_lesson: addLesson, log_run: logRun, sql: runSql,
-  match_email: matchEmail, record_email: recordEmail, check_jobs: (db) => checkJobs(db), gmail_query: (db) => gmailQuery(db),
+  match_email: matchEmail, record_email: recordEmail, check_jobs: (db) => checkJobs(db), gmail_query: (db) => gmailQuery(db), cv_stats: async (db) => ({ variants: await cvStats(db), note: 'Kad jedna verzija za istu grupu ima bar ~10 prijava i jasno bolji odziv, koristi nju.' }),
 };
 
 // ---------------------------------------------------------------- transport

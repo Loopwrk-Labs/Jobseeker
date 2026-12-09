@@ -272,6 +272,45 @@ export async function recordEmail(db: D1Database, a: Args) {
   return { recorded: true, job_id: id, changes, hint };
 }
 
+// ---------------------------------------------------------------- level per company
+
+const LEGAL = /\b(oü|ou|gmbh|d\.?o\.?o\.?|ltd|llc|inc|ag|bv|b\.v\.|sa|srl|ab|as|plc|corp|co|limited|group)\b\.?/gi;
+/** Company name without legal suffixes and brackets; null for generic names ("Upwork klijent"). */
+export function normCompany(name: string | null | undefined): string | null {
+  const s = String(name ?? '').toLowerCase();
+  if (!s.trim() || /klijent|client\b|confidential|stealth/.test(s)) return null;
+  const n = s.replace(/\(.*?\)/g, ' ').replace(LEGAL, ' ').replace(/[^a-z0-9čćšđž]+/gi, ' ').trim();
+  return n.length >= 2 ? n : null;
+}
+/** Head/Senior 3, Mid 2, Junior ops/admin 1. */
+export function levelRank(level: string | null | undefined, groupOrRisks?: string | null): number {
+  if (level === 'head') return 3;
+  return /junior ops/i.test(String(groupOrRisks ?? '')) ? 1 : 2;
+}
+const RANK_SR = ['', 'Junior ops/admin', 'Mid', 'Head/Senior'];
+
+/** An active application at a higher level in the same company, if any. */
+export async function higherActive(db: D1Database, company: string, rank: number) {
+  const key = normCompany(company);
+  if (!key) return null;
+  const { results } = await db.prepare("SELECT id, company, title, level, risks, status FROM jobs WHERE status IN ('applied','interview','offer')")
+    .all<{ id: number; company: string; title: string; level: string | null; risks: string | null; status: string }>();
+  return (results ?? []).find((j) => normCompany(j.company) === key && levelRank(j.level, j.risks) > rank) ?? null;
+}
+
+// ---------------------------------------------------------------- CV variant stats (learning)
+
+/** Response rate per CV variant: applications made with it and how many reached a conversation. */
+export async function cvStats(db: D1Database) {
+  const { results } = await db.prepare(`SELECT variant, count(*) AS sent, sum(reached) AS reached FROM (
+      SELECT (SELECT substr(e.body, 13) FROM job_events e WHERE e.job_id = j.id AND e.body LIKE 'CV verzija: %' ORDER BY e.id DESC LIMIT 1) AS variant,
+        CASE WHEN j.status IN ('interview','offer') OR (j.stage IS NOT NULL AND j.stage <> 'applied') OR COALESCE(j.process_at, 0) > 0
+          OR EXISTS (SELECT 1 FROM rejections r WHERE r.job_id = j.id AND r.stage IN ('interview','final')) THEN 1 ELSE 0 END AS reached
+      FROM jobs j WHERE j.applied_at IS NOT NULL) WHERE variant IS NOT NULL GROUP BY variant ORDER BY variant`)
+    .all<{ variant: string; sent: number; reached: number }>();
+  return (results ?? []).map((r) => ({ ...r, rate: r.sent ? Math.round((100 * r.reached) / r.sent) : 0 }));
+}
+
 // ---------------------------------------------------------------- gmail_query
 
 /**
@@ -295,7 +334,16 @@ export async function gmailQuery(db: D1Database) {
 
 // ---------------------------------------------------------------- check_jobs
 
+let activeCache: { id: number; company: string; title: string; level: string | null; risks: string | null }[] | null = null;
+async function higherActiveCached(db: D1Database, company: string, rank: number) {
+  const key = normCompany(company);
+  if (!key) return null;
+  activeCache ??= ((await db.prepare("SELECT id, company, title, level, risks FROM jobs WHERE status IN ('applied','interview','offer')").all<any>()).results ?? []);
+  return activeCache.find((j) => normCompany(j.company) === key && levelRank(j.level, j.risks) > rank) ?? null;
+}
+
 export async function checkJobs(db: D1Database) {
+  activeCache = null;
   const today = new Date().toISOString().slice(0, 10);
   const [active, rejMail] = await Promise.all([
     db.prepare("SELECT id, company, status, stage, next_step, follow_up_on, follow_up_text, todo, todo_due FROM jobs WHERE status IN ('applied','interview','offer')")
@@ -314,6 +362,13 @@ export async function checkJobs(db: D1Database) {
       AND NOT EXISTS (SELECT 1 FROM job_events e WHERE e.job_id = jobs.id AND e.body LIKE 'Proces firme nije opisan%')
       LIMIT 10`)
     .all<{ id: number; company: string }>();
+  // Lower-level jobs from a company where Alex already applied higher: close them.
+  const { results: waiting } = await db.prepare("SELECT id, company, level, risks FROM jobs WHERE status IN ('review','ready')")
+    .all<{ id: number; company: string; level: string | null; risks: string | null }>();
+  for (const w of waiting ?? []) {
+    const hi = await higherActiveCached(db, w.company, levelRank(w.level, w.risks));
+    if (hi) issues.push({ job_id: w.id, company: w.company, issue: `Niža pozicija, a već si prijavljen na višu u istoj firmi (#${hi.id} ${hi.title}).`, fix: `close_job sa razlogom „Već prijavljen na višu poziciju u ovoj firmi (#${hi.id})“.` });
+  }
   for (const r of noProc ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'Oglas opisuje hiring proces, a kockice procesa nisu upisane.', fix: 'Pročitaj deo description oko tog izraza i upiši korake: update_job process (jedan korak po redu) i process_at (trenutni korak, 0 = Prijava). Ako oglas zapravo ne opisuje korake, upiši sql: INSERT INTO job_events (job_id, actor, body) VALUES (<id>, \'agent\', \'Proces firme nije opisan u oglasu.\'), da se ne proverava ponovo.' });
   for (const r of rejMail.results ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'U prepisci postoji mejl koji liči na odbijenicu, a oglas je aktivan.', fix: 'Pročitaj taj mejl; ako jeste odbijenica, update_job status rejected po Postupku. Ako nije, ignoriši.' });
   for (const j of active.results ?? []) {

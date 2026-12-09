@@ -1,5 +1,6 @@
 /** "Model ukusa": the learned recommender (src/lib/ml.ts) — status, evaluation and a manual refresh. Owner only. */
 import { Hono } from 'hono';
+import { cvStats } from '../mcp/mail';
 import { raw } from 'hono/html';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
@@ -35,6 +36,7 @@ mlRoutes.get('/ml', async (c) => {
     .all<{ b: string; n: number; yes: number; no: number }>()
     .catch(() => ({ results: [] as { b: string; n: number; yes: number; no: number }[] }));
   const evals = evRows ?? [];
+  const cvRows = await cvStats(c.env.DB);
   const pos = ex.filter((e) => e.label === 1).length;
   const neg = ex.filter((e) => e.label === 0).length;
   const ok = c.req.query('ok');
@@ -102,6 +104,16 @@ mlRoutes.get('/ml', async (c) => {
   }catch(e){document.getElementById('mlAcc').textContent='—';document.getElementById('mlMiss').textContent='Provera nije uspela.';}
 })();
 </script>`)}
+      <div class="mt-sec-h"><h2>Odziv po verziji CV-a</h2><span class="faint">koja verzija predstavljanja dovodi do razgovora</span></div>
+      <div class="panel">
+        {cvRows.length === 0 ? <p class="faint">Još nema prijava sa označenom verzijom CV-a. Agent beleži verziju (Head/Senior, Mid, Junior) uz svaki prilagođen CV, pa se brojke pune same.</p> : (
+          <table class="ev-table">
+            <thead><tr><th>Verzija CV-a</th><th class="n">Poslato</th><th class="n">Do razgovora</th><th class="n">Odziv</th></tr></thead>
+            <tbody>{cvRows.map((r) => <tr><td>{({ head: 'Head/Senior', mid: 'Mid (Senior Project Manager)', junior: 'Junior ops (Project Manager)' } as Record<string, string>)[r.variant] ?? r.variant}</td><td class="n">{r.sent}</td><td class="n">{r.reached}</td><td class="n">{r.rate}%</td></tr>)}</tbody>
+          </table>
+        )}
+        <p class="faint" style="font-size:.8rem;margin:8px 0 0">Agent čita ove brojke pre pravljenja CV-a. Kad jedna verzija posle ~10 prijava ima jasno bolji odziv za istu grupu oglasa, koristi nju.</p>
+      </div>
       <div class="mt-sec-h"><h2>Agentova ocena i tvoje odluke</h2><span class="faint">da li veći fit znači da se češće prijaviš</span></div>
       <div class="panel">
         {evals.length === 0 ? <p class="faint">Još nema dovoljno odluka o oglasima koje je našao agent.</p> : (
