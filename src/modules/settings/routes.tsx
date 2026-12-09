@@ -1,3 +1,4 @@
+import { McpPanel } from '../agent/routes';
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import { CalendarConnections } from '../calendar/routes';
@@ -47,7 +48,7 @@ const GROUPS: { h: string; items: [string, string, string][] }[] = [
       ['/procedure', 'Postupak', 'Pravila rada agenta: podaci, Gmail, testovi, follow-up.'],
       ['/ml', 'Model ukusa', 'Machine learning: uči iz tvojih prijava i izbacivanja.'],
       ['/platforms', 'Platforme', 'Gde agent traži, nalozi i pristup.'],
-      ['/veze', 'Veze', 'Gmail, Google Calendar i Fathom na jednom mestu.'],
+      ['/veze', 'Veze', 'Veza za AI (MCP), Gmail, Google Calendar i Fathom na jednom mestu.'],
     ],
   },
 ];
@@ -118,6 +119,7 @@ settingsRoutes.get('/veze', async (c) => {
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
   const health: HealthMap = await runHealth(db, { notify: true });
+  const mcpTok = await db.prepare("SELECT value FROM app_settings WHERE key = 'mcp_token'").first<{ value: string }>();
   const f = c.req.query('fathom');
   const bad = Object.values(health).filter((h) => h.state === 'warn' || h.state === 'err').length;
   return c.html(
@@ -135,6 +137,7 @@ settingsRoutes.get('/veze', async (c) => {
           </div>
           <a href="/veze" class="btn btn-line btn-sm">Proveri ponovo</a>
         </div>
+        <McpPanel link={mcpTok ? `${new URL(c.req.url).origin}/mcp/${mcpTok.value}` : null} tester={(user.db ?? 'DB') !== 'DB'} />
         <div class="panel">
           <div class="panel-head"><h3>Gmail</h3><HealthBadge h={health.gmail} /></div>
           <HealthLine h={health.gmail} />

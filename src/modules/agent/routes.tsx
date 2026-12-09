@@ -40,7 +40,7 @@ const RUN_LINKS = [
   ['Brza Gmail provera', 'https://claude.ai/scheduled-task/trig_018XMfyQUMJarDDQMask9FoQ', 'Samo mejl: statusi, intervjui, kontakti, prepiska. Radi u cloudu, par minuta.'],
 ] as const;
 
-function McpPanel({ link, tester }: { link: string | null; tester: boolean }) {
+export function McpPanel({ link, tester }: { link: string | null; tester: boolean }) {
   return (
     <div class="panel mcp-panel" id="mcp">
       <div class="panel-head"><h3>Veza za AI (MCP)</h3>{link ? <span class="vz-h vz-ok"><span class="vz-i">✓</span>link postoji</span> : <span class="vz-h vz-warn"><span class="vz-i">!</span>nije napravljen</span>}</div>
@@ -62,7 +62,9 @@ agentRoutes.post('/agent/mcp/new', async (c) => {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   await c.env.DB.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('mcp_token', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(token).run();
-  return c.redirect('/agent#mcp');
+  const back = c.req.header('referer');
+  const path = back && new URL(back).host === new URL(c.req.url).host ? new URL(back).pathname : '/veze';
+  return c.redirect(`${path}#mcp`);
 });
 
 agentRoutes.get('/agent', async (c) => {
@@ -136,7 +138,6 @@ agentRoutes.get('/agent', async (c) => {
           <div><b>{sum('drafts')}</b><span>draftova u Gmail-u</span></div>
           <div><b>{sum('closed')}</b><span>zatvorenih oglasa</span></div>
         </div>
-        <McpPanel link={mcpLink} tester={false} />
         <div class="mt-sec-h"><h2>Šta radi sam</h2></div>
         <div class="ag-does">
           {[
