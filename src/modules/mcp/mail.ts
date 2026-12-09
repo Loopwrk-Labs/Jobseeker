@@ -262,6 +262,26 @@ export async function recordEmail(db: D1Database, a: Args) {
   return { recorded: true, job_id: id, changes, hint };
 }
 
+// ---------------------------------------------------------------- gmail_query
+
+/**
+ * The exact Gmail search for this run, so the model never builds dates itself
+ * (Gmail ignores "after:2026/12/09 15:47"; it needs a date or epoch seconds).
+ * Window: from the previous run minus 2 hours (overlap is safe: record_email is idempotent), at most 7 days.
+ */
+export async function gmailQuery(db: D1Database) {
+  const last = await db.prepare('SELECT started_at FROM agent_runs ORDER BY id DESC LIMIT 1').first<{ started_at: string }>();
+  const now = Date.now();
+  const lastMs = last ? Date.parse(last.started_at.replace(' ', 'T') + 'Z') : NaN;
+  const from = Math.max(Number.isNaN(lastMs) ? now - 3 * 864e5 : lastMs - 2 * 3600e3, now - 7 * 864e5);
+  const epoch = Math.floor(from / 1000);
+  return {
+    query: `after:${epoch} -in:drafts -category:promotions -category:social`,
+    since_utc: new Date(from).toISOString(),
+    note: 'Koristi query TAČNO ovako (dolazni i poslati zajedno). Ako ima više od 50 niti, nastavi sa pageToken. Preskoči job alertove i newslettere.',
+  };
+}
+
 // ---------------------------------------------------------------- check_jobs
 
 export async function checkJobs(db: D1Database) {

@@ -14,7 +14,7 @@ import { Hono } from 'hono';
 import type { Env } from '../../types';
 import { allDbs } from '../../lib/tenant';
 import { excludeJob } from '../jobs/service';
-import { KINDS_IN, KINDS_OUT, MailError, checkJobs, matchEmail, normProcess, recordEmail } from './mail';
+import { KINDS_IN, KINDS_OUT, MailError, checkJobs, gmailQuery, matchEmail, normProcess, recordEmail } from './mail';
 
 type Json = Record<string, unknown>;
 type Args = Record<string, any>;
@@ -178,6 +178,11 @@ const TOOLS = [
         unverified: { type: 'string' }, summary: { type: 'string', description: 'Markdown na srpskom, po formatu iz Postupka.' },
       },
     },
+  },
+  {
+    name: 'gmail_query',
+    description: 'PRVI korak Gmail provere: vraća tačan Gmail upit za ovo pokretanje (od prethodnog pokretanja, sa preklapanjem). Ne sastavljaj datume sam.',
+    inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'match_email',
@@ -476,7 +481,7 @@ async function runSql(db: D1Database, a: Args) {
 const HANDLERS: Record<string, (db: D1Database, a: Args) => Promise<unknown>> = {
   read_rules: readRules, list_jobs: listJobs, is_known: (db, a) => isKnown(db, a), add_job: addJob, update_job: updateJob, close_job: closeJob,
   exclude, platform_checked: platformChecked, add_lesson: addLesson, log_run: logRun, sql: runSql,
-  match_email: matchEmail, record_email: recordEmail, check_jobs: (db) => checkJobs(db),
+  match_email: matchEmail, record_email: recordEmail, check_jobs: (db) => checkJobs(db), gmail_query: (db) => gmailQuery(db),
 };
 
 // ---------------------------------------------------------------- transport
@@ -504,7 +509,7 @@ export async function handleRpc(db: D1Database, msg: Json): Promise<Json | null>
         protocolVersion: typeof p.protocolVersion === 'string' ? p.protocolVersion : PROTOCOL,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'jobseeker', version: '1.0.0' },
-        instructions: 'Jobseeker: alati za agenta za traženje posla. Počni sa read_rules. Pre otvaranja kandidata pozovi is_known za sve odjednom. Nove oglase upisuj samo kroz add_job, zatvorene kroz close_job, izmene kroz update_job. Svaki mejl o oglasu: match_email pa record_email (jedan poziv po mejlu). Posle ishoda prijave add_lesson; pred kraj check_jobs, pa log_run. Nikad ne šalji mejlove ni prijave.',
+        instructions: 'Jobseeker: alati za agenta za traženje posla. Počni sa read_rules. Pre otvaranja kandidata pozovi is_known za sve odjednom. Nove oglase upisuj samo kroz add_job, zatvorene kroz close_job, izmene kroz update_job. Gmail: gmail_query daje tačan upit; svaki mejl o oglasu: match_email pa record_email (jedan poziv po mejlu). Posle ishoda prijave add_lesson; pred kraj check_jobs, pa log_run. Nikad ne šalji mejlove ni prijave.',
       },
     };
   }
