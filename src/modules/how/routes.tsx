@@ -137,7 +137,6 @@ howRoutes.get('/how', (c) => {
             <h1>Od prijave do ponude, u 9 koraka</h1>
             <p class="dz-lede">Agent radi ono što se ponavlja: traži, proverava, piše i prati mejl. Ti odlučuješ i šalješ. Klikni na korak da vidiš ko šta radi i gde je to u aplikaciji.</p>
           </div>
-          {owner && <a href="/how/tech" class="btn btn-line btn-sm">Tehnički prikaz →</a>}
         </header>
         <div class="hw-legend"><span><i class="a"></i>radi agent</span><span><i class="y"></i>radiš ti</span></div>
         <ol class="hw-flow" role="tablist">
