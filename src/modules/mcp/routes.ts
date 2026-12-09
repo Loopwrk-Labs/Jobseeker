@@ -441,7 +441,7 @@ const FORBIDDEN_STMT = /^\s*(create|alter|drop|attach|detach|pragma|vacuum|reind
 export function guardSql(q: string): string | null {
   const s = q.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').trim().replace(/;\s*$/, '');
   if (!s) return 'Prazan upit.';
-  if (s.includes(';')) return 'Samo JEDNA naredba po pozivu.';
+  if (s.replace(/'(?:[^']|'')*'/g, "''").includes(';')) return 'Samo JEDNA naredba po pozivu.';
   if (FORBIDDEN_STMT.test(s)) return 'Promena šeme i PRAGMA nisu dozvoljeni.';
   if (FORBIDDEN_TABLES.test(s)) return 'Tabele users, sessions, invites, d1_migrations i push_subscriptions nisu dostupne.';
   if (!/^\s*(select|with|insert|update|delete|replace)\b/i.test(s)) return 'Dozvoljeni su SELECT, INSERT, UPDATE, DELETE i REPLACE.';
