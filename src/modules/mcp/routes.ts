@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import type { Env } from '../../types';
 import { allDbs } from '../../lib/tenant';
 import { excludeJob } from '../jobs/service';
+import { KINDS_IN, KINDS_OUT, MailError, checkJobs, matchEmail, recordEmail } from './mail';
 
 type Json = Record<string, unknown>;
 type Args = Record<string, any>;
@@ -176,6 +177,42 @@ const TOOLS = [
         unverified: { type: 'string' }, summary: { type: 'string', description: 'Markdown na srpskom, po formatu iz Postupka.' },
       },
     },
+  },
+  {
+    name: 'match_email',
+    description:
+      'Pre obrade mejla: koji oglas je u pitanju. Pošalji from, to, subject i thread_id. Vraća match (siguran oglas) ili candidates (izaberi po poziciji iz mejla; ako nisi siguran, preskoči) ili null (mejl nije o oglasu iz baze).',
+    inputSchema: {
+      type: 'object',
+      properties: { from: { type: 'string' }, to: { type: 'array', items: { type: 'string' } }, subject: { type: 'string' }, thread_id: { type: 'string' } },
+    },
+  },
+  {
+    name: 'record_email',
+    description:
+      'JEDAN poziv po mejlu o oglasu (dolazni ili Alexov poslat). Upisuje prepisku i, po vrsti mejla (kind), sama menja status i fazu (samo unapred), zadatak, follow-up datume i odgovor na odbijenicu, i dodaje red u Sledeći korak sa vremenom po Beogradu. Isti mejl dvaput ne menja ništa. ' +
+      'Dolazni kind: confirmation (potvrda prijave), rejection (odbijenica), screen_invite (HR/recruiter/intro poziv), interview_invite (hiring manager/tim), final_invite (finalni krug/osnivač), task (test, zadatak, video, domaći; pošalji todo i todo_due), task_done (potvrda da je urađeno), offer, recruiter_reply (odgovor bez promene faze), info (ostalo o procesu, npr. „pregledali prijavu“), meeting_summary (Fathom/Calendly rezime: samo prepiska). ' +
+      'Poslat (direction out) kind: application (prijava mejlom), followup (Alex pita za status), reply (običan odgovor), rejection_reply (odgovor na odbijenicu), delivered (poslao ono što je traženo; briše zadatak).',
+    inputSchema: {
+      type: 'object',
+      required: ['job_id', 'gmail_id', 'direction', 'sent_at', 'kind', 'step'],
+      properties: {
+        job_id: { type: 'number' }, gmail_id: { type: 'string', description: 'ID poruke (ne niti).' }, thread_id: { type: 'string' },
+        direction: { type: 'string', enum: ['in', 'out'] },
+        kind: { type: 'string', enum: [...KINDS_IN, ...KINDS_OUT] },
+        step: { type: 'string', description: 'Jedna kratka rečenica na srpskom za Sledeći korak, bez datuma (aplikacija ga dodaje). Npr. „Svetlana poslala poziv za razgovor 12.12. u 10:00“, „Poslao follow-up Svetlani“.' },
+        sent_at: { type: 'string', description: 'Datum i vreme poruke, ISO (UTC).' },
+        from_name: { type: 'string' }, from_email: { type: 'string' }, to_emails: { type: 'array', items: { type: 'string' } },
+        subject: { type: 'string' }, body: { type: 'string', description: 'plaintextBody DOSLOVNO (do 40.000 znakova).' }, attachments: { type: 'array', items: { type: 'string' } },
+        todo: { type: 'string', description: 'Samo za dolazne: šta Alex treba da uradi (glagol na početku, do ~60 znakova).' },
+        todo_due: { type: 'string', description: 'YYYY-MM-DD po Beogradu, ako mejl daje rok.' },
+      },
+    },
+  },
+  {
+    name: 'check_jobs',
+    description: 'Pred kraj pokretanja, pre log_run: aplikacija traži nelogičnosti u aktivnim oglasima (odbijenica u prepisci a oglas aktivan, zastareo follow-up, dospeo follow-up bez poruke, zadatak posle roka, dupli redovi). Ispravi ih sam.',
+    inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'sql',
@@ -433,6 +470,7 @@ async function runSql(db: D1Database, a: Args) {
 const HANDLERS: Record<string, (db: D1Database, a: Args) => Promise<unknown>> = {
   read_rules: readRules, list_jobs: listJobs, is_known: (db, a) => isKnown(db, a), add_job: addJob, update_job: updateJob, close_job: closeJob,
   exclude, platform_checked: platformChecked, add_lesson: addLesson, log_run: logRun, sql: runSql,
+  match_email: matchEmail, record_email: recordEmail, check_jobs: (db) => checkJobs(db),
 };
 
 // ---------------------------------------------------------------- transport
@@ -460,7 +498,7 @@ export async function handleRpc(db: D1Database, msg: Json): Promise<Json | null>
         protocolVersion: typeof p.protocolVersion === 'string' ? p.protocolVersion : PROTOCOL,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'jobseeker', version: '1.0.0' },
-        instructions: 'Jobseeker: alati za agenta za traženje posla. Počni sa read_rules. Pre otvaranja kandidata pozovi is_known za sve odjednom. Nove oglase upisuj samo kroz add_job, zatvorene kroz close_job, izmene kroz update_job, posle ishoda prijave add_lesson, a na kraju log_run. Nikad ne šalji mejlove ni prijave.',
+        instructions: 'Jobseeker: alati za agenta za traženje posla. Počni sa read_rules. Pre otvaranja kandidata pozovi is_known za sve odjednom. Nove oglase upisuj samo kroz add_job, zatvorene kroz close_job, izmene kroz update_job. Svaki mejl o oglasu: match_email pa record_email (jedan poziv po mejlu). Posle ishoda prijave add_lesson; pred kraj check_jobs, pa log_run. Nikad ne šalji mejlove ni prijave.',
       },
     };
   }
@@ -476,7 +514,7 @@ export async function handleRpc(db: D1Database, msg: Json): Promise<Json | null>
       const text = typeof out === 'string' ? out : JSON.stringify(out);
       return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }] } };
     } catch (e) {
-      const text = e instanceof ToolError ? e.message : `Greška: ${e instanceof Error ? e.message : String(e)}`;
+      const text = e instanceof ToolError || e instanceof MailError ? e.message : `Greška: ${e instanceof Error ? e.message : String(e)}`;
       return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }], isError: true } };
     }
   }

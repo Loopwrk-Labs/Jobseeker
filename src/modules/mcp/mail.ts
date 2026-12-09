@@ -1,0 +1,225 @@
+/**
+ * Mail tools for the Jobseeker MCP server (09.12.).
+ *
+ * The agent only reads a mail and says what KIND it is; this module decides, always the
+ * same way, what that means for the job: correspondence row, a dated line in next_step,
+ * status and stage (forward only), todo, follow-up dates and the rejection reply state.
+ * One call per mail instead of 3–5, and no long rules for the model to interpret.
+ */
+
+type Args = Record<string, any>;
+
+export class MailError extends Error {}
+
+const ME = /^(aleks\.lukovic|alekslukovic)@gmail\.com$/i;
+const FREE = /(^|\.)(gmail|googlemail|outlook|hotmail|yahoo|icloud|proton|protonmail|live|msn|aol|gmx|yandex|mail)\.[a-z.]+$/i;
+// ATS and mail-relay roots: the company is the label in front of them (x@sokin.teamtailor-mail.com).
+const ATS = /(teamtailor-mail|teamtailor|greenhouse|greenhouse-mail|lever|ashbyhq|workable|recruitee|smartrecruiters|myworkday|workday|bamboohr|personio|breezy|applytojob|jazzhr|join|pinpoint|manatal|successfactors|infostud|djinni|upwork|talent|hire|careers|jobs|mail|email|notifications?|noreply|no-reply)$/i;
+
+const STATUS_RANK: Record<string, number> = { review: 0, ready: 1, applied: 2, interview: 3, offer: 4 };
+const STAGE_RANK: Record<string, number> = { applied: 0, screen: 1, task: 2, interview: 3, final: 4, offer: 5 };
+const STATUS_SR: Record<string, string> = { review: 'Za pregled', ready: 'Spremno', applied: 'Poslato', interview: 'Intervju', offer: 'Ponuda', rejected: 'Odbijeno' };
+
+export const KINDS_IN = ['confirmation', 'rejection', 'screen_invite', 'interview_invite', 'final_invite', 'task', 'task_done', 'offer', 'recruiter_reply', 'info', 'meeting_summary'] as const;
+export const KINDS_OUT = ['application', 'followup', 'reply', 'rejection_reply', 'delivered'] as const;
+
+const lower = (s: unknown) => String(s ?? '').trim().toLowerCase();
+const words = (s: string) => lower(s).replace(/\(.*?\)/g, ' ').split(/[^a-z0-9čćšđž]+/i).filter((w) => w.length >= 3);
+const STOP = new Set(['the', 'and', 'for', 'group', 'labs', 'inc', 'ltd', 'llc', 'gmbh', 'd.o.o', 'doo', 'company', 'klijent', 'client', 'za', 'sa', 'remote', 'technologies', 'technology', 'solutions', 'digital', 'international']);
+
+function addrs(list: unknown): string[] {
+  const raw = Array.isArray(list) ? list.join(',') : String(list ?? '');
+  return [...raw.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)].map((m) => m[0].toLowerCase());
+}
+
+/** Words that name the company behind an address: domain labels without TLD, free mail and ATS roots. */
+function domainTokens(email: string): string[] {
+  const d = email.split('@')[1] ?? '';
+  if (!d || FREE.test(d)) return [];
+  const labels = d.split('.').slice(0, -1);
+  return labels.filter((l) => l.length >= 3 && !ATS.test(l) && !STOP.has(l)).flatMap((l) => [l, ...l.split('-').filter((p) => p.length >= 3 && !ATS.test(p))]);
+}
+
+/** Belgrade "dd.mm. (HH:MM)" for a UTC/ISO timestamp. */
+export function bgStamp(iso: string): { stamp: string; date: string } {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) throw new MailError(`Neispravan sent_at: ${iso}`);
+  const p = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Belgrade', ...o }).format(d);
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Belgrade' }).format(d); // YYYY-MM-DD
+  return { stamp: `${p({ day: '2-digit' })}.${p({ month: '2-digit' })}. (${p({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })})`, date };
+}
+
+const addDays = (ymd: string, n: number) => {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+// ---------------------------------------------------------------- match_email
+
+export async function matchEmail(db: D1Database, a: Args) {
+  const threadId = a.thread_id ? String(a.thread_id) : '';
+  if (threadId) {
+    const { results } = await db
+      .prepare('SELECT DISTINCT j.id, j.company, j.title, j.status FROM emails e JOIN jobs j ON j.id = e.job_id WHERE e.thread_id = ?')
+      .bind(threadId)
+      .all<{ id: number; company: string; title: string; status: string }>();
+    if (results?.length === 1) return { match: { job_id: results[0].id, company: results[0].company, title: results[0].title, status: results[0].status, how: 'thread' } };
+    if (results && results.length > 1) return { candidates: results.map((r) => ({ job_id: r.id, company: r.company, title: r.title, status: r.status, how: 'thread' })) };
+  }
+  const people = [...addrs(a.from), ...addrs(a.to)].filter((e) => !ME.test(e));
+  const subject = lower(a.subject);
+  const score = new Map<number, { s: number; how: Set<string> }>();
+  const hit = (id: number, s: number, how: string) => {
+    const cur = score.get(id) ?? { s: 0, how: new Set<string>() };
+    cur.s += s; cur.how.add(how); score.set(id, cur);
+  };
+  if (people.length) {
+    const ph = people.map(() => '?').join(',');
+    const [ct, em] = await Promise.all([
+      db.prepare(`SELECT DISTINCT job_id FROM contacts WHERE job_id IS NOT NULL AND lower(email) IN (${ph})`).bind(...people).all<{ job_id: number }>(),
+      db.prepare(`SELECT DISTINCT job_id FROM emails WHERE lower(from_email) IN (${ph})`).bind(...people).all<{ job_id: number }>(),
+    ]);
+    for (const r of ct.results ?? []) hit(r.job_id, 6, 'contact');
+    for (const r of em.results ?? []) hit(r.job_id, 5, 'address');
+  }
+  const { results: jobs } = await db.prepare('SELECT id, company, title, status, url FROM jobs').all<{ id: number; company: string; title: string; status: string; url: string | null }>();
+  const dTok = new Set(people.flatMap(domainTokens));
+  for (const j of jobs ?? []) {
+    const cw = words(j.company).filter((w) => !STOP.has(w));
+    const host = (j.url ?? '').replace(/^https?:\/\//, '').split('/')[0].toLowerCase();
+    if (cw.some((w) => dTok.has(w)) || [...dTok].some((t) => t.length >= 4 && host.includes(t))) hit(j.id, 4, 'domain');
+    if (cw.length && cw.some((w) => w.length >= 4 && subject.includes(w))) hit(j.id, 2, 'company in subject');
+    const tw = words(j.title).filter((w) => w.length >= 5);
+    if (tw.length && tw.filter((w) => subject.includes(w)).length >= Math.min(2, tw.length)) hit(j.id, 2, 'title in subject');
+  }
+  const byId = new Map((jobs ?? []).map((j) => [j.id, j]));
+  const ranked = [...score.entries()].sort((x, y) => y[1].s - x[1].s).slice(0, 5)
+    .map(([id, v]) => ({ job_id: id, company: byId.get(id)?.company, title: byId.get(id)?.title, status: byId.get(id)?.status, score: v.s, how: [...v.how].join(', ') }));
+  if (!ranked.length) return { match: null, note: 'Nijedan oglas ne odgovara. Ako mejl jeste o prijavi koje nema u bazi, postupi po Postupku (prijava iz Gmail-a); inače ga preskoči.' };
+  const sameCompany = ranked.length > 1 && ranked[1].score >= ranked[0].score - 1;
+  if (!sameCompany && ranked[0].score >= 4) return { match: ranked[0] };
+  return { candidates: ranked, note: 'Više mogućih oglasa: izaberi po poziciji iz naslova ili teksta mejla. Ako nisi siguran, preskoči mejl.' };
+}
+
+// ---------------------------------------------------------------- record_email
+
+interface JobRow {
+  id: number; status: string; stage: string | null; next_step: string | null; applied_at: string | null; follow_up_on: string | null; todo: string | null;
+}
+
+export async function recordEmail(db: D1Database, a: Args) {
+  const id = Number(a.job_id);
+  const kind = String(a.kind ?? '');
+  const dir = a.direction === 'out' ? 'out' : 'in';
+  const gmailId = String(a.gmail_id ?? '').trim();
+  if (!id || !gmailId) throw new MailError('Trebaju job_id i gmail_id.');
+  const allowed: readonly string[] = dir === 'out' ? KINDS_OUT : KINDS_IN;
+  if (!allowed.includes(kind)) throw new MailError(`Za direction '${dir}' kind mora biti jedno od: ${allowed.join(', ')}.`);
+  const step = String(a.step ?? '').replace(/\s+/g, ' ').trim().slice(0, 400);
+  if (!step && kind !== 'meeting_summary') throw new MailError('Fali step: jedna kratka rečenica za Sledeći korak (šta se desilo i šta sledi).');
+  const { stamp, date } = bgStamp(String(a.sent_at ?? ''));
+  const job = await db.prepare('SELECT id, status, stage, next_step, applied_at, follow_up_on, todo FROM jobs WHERE id = ?').bind(id).first<JobRow>();
+  if (!job) throw new MailError(`Oglas ${id} ne postoji.`);
+
+  const ins = await db
+    .prepare('INSERT OR IGNORE INTO emails (job_id, gmail_id, thread_id, direction, from_name, from_email, to_emails, subject, sent_at, body, attachments) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    .bind(id, gmailId, a.thread_id ? String(a.thread_id) : null, dir, a.from_name ?? null, a.from_email ? lower(a.from_email) : null,
+      Array.isArray(a.to_emails) ? a.to_emails.join(', ') : a.to_emails ?? null, a.subject ?? null, new Date(String(a.sent_at)).toISOString(),
+      String(a.body ?? '').slice(0, 40000) || null, Array.isArray(a.attachments) ? a.attachments.join('\n') || null : a.attachments ?? null)
+    .run();
+  if (!ins.meta.changes) return { recorded: false, duplicate: true, note: 'Ovaj mejl je već obrađen; ništa nije menjano.' };
+
+  const set: Record<string, unknown> = {};
+  const changes: string[] = [];
+  const toStatus = (s: string) => {
+    const revive = job.status === 'rejected' && ['interview', 'offer'].includes(s);
+    if (s === 'rejected' ? job.status !== 'rejected' : revive || (job.status !== 'rejected' && (STATUS_RANK[s] ?? -1) > (STATUS_RANK[job.status] ?? -1))) {
+      set.status = s; changes.push(`Status: ${STATUS_SR[job.status] ?? job.status} → ${STATUS_SR[s]}`);
+    }
+  };
+  const toStage = (s: string) => {
+    if ((STAGE_RANK[s] ?? -1) > (STAGE_RANK[job.stage ?? ''] ?? -1)) { set.stage = s; changes.push(`Faza: ${job.stage ?? '–'} → ${s}`); }
+  };
+  const clearTodo = () => { if (job.todo) { set.todo = null; set.todo_due = null; changes.push('Zadatak obrisan'); } };
+  const clearFollowUp = () => { if (job.follow_up_on) { set.follow_up_on = null; changes.push('Follow-up datum obrisan (proces je u toku)'); } };
+  let hint: string | undefined;
+
+  switch (kind) {
+    case 'confirmation':
+    case 'application':
+      toStatus('applied');
+      if (!job.applied_at) { set.applied_at = date; changes.push(`Datum prijave ${date}`); }
+      if (!job.follow_up_on && ['review', 'ready', 'applied'].includes(job.status)) { set.follow_up_on = addDays(date, 10); changes.push(`Follow-up ${addDays(date, 10)}`); }
+      if (!job.stage) set.stage = 'applied';
+      break;
+    case 'rejection':
+      toStatus('rejected'); clearTodo(); clearFollowUp();
+      {
+        const rStage = ['final'].includes(job.stage ?? '') ? 'final' : ['screen', 'task', 'interview'].includes(job.stage ?? '') ? 'interview' : 'application';
+        await db.prepare("INSERT OR IGNORE INTO rejections (job_id, received_on, from_name, from_email, stage, message, source) VALUES (?, ?, ?, ?, ?, ?, 'agent')")
+          .bind(id, date, a.from_name ?? null, a.from_email ? lower(a.from_email) : null, rStage, String(a.body ?? '').slice(0, 4000) || null).run();
+      }
+      hint = 'Odbijenica upisana. Po odeljku Postupka „Odbijenice“ popuni razlog i, ako je pošiljalac stvarna osoba, napravi Gmail DRAFT odgovora.';
+      break;
+    case 'screen_invite': toStatus('interview'); toStage('screen'); clearFollowUp(); break;
+    case 'interview_invite': toStatus('interview'); toStage('interview'); clearFollowUp(); break;
+    case 'final_invite': toStatus('interview'); toStage('final'); clearFollowUp(); break;
+    case 'task': toStatus('interview'); toStage('task'); clearFollowUp(); break;
+    case 'task_done': clearTodo(); break;
+    case 'offer': toStatus('offer'); toStage('offer'); clearFollowUp(); break;
+    case 'followup': {
+      const next = addDays(date, 7);
+      set.follow_up_on = next; set.follow_up_text = null; set.follow_up_subject = null; set.follow_up_to = null;
+      changes.push(`Sledeći follow-up ${next}`);
+      break;
+    }
+    case 'rejection_reply': {
+      const r = await db.prepare("UPDATE rejections SET reply_status = 'sent', updated_at = datetime('now') WHERE job_id = ? AND reply_status <> 'sent'").bind(id).run();
+      if (r.meta.changes) changes.push('Odgovor na odbijenicu: poslato');
+      break;
+    }
+    case 'delivered': clearTodo(); break;
+    default: break; // recruiter_reply, info, reply, meeting_summary: only the line
+  }
+  if (a.todo && dir === 'in' && kind !== 'rejection') {
+    set.todo = String(a.todo).slice(0, 120); set.todo_due = a.todo_due ? String(a.todo_due).slice(0, 10) : null;
+    changes.push(`Zadatak: ${set.todo}${set.todo_due ? ` (rok ${set.todo_due})` : ''}`);
+  }
+  if (step && kind !== 'meeting_summary') {
+    const line = `${stamp}: ${step}`;
+    const cur = job.next_step ?? '';
+    if (!cur.split('\n').some((l) => l.trim() === line)) set.next_step = cur ? `${cur}\n${line}` : line;
+  }
+
+  const cols = Object.keys(set);
+  const stmts = [db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, `Mejl (${kind}${dir === 'out' ? ', poslat' : ''}): ${step || a.subject || ''}${changes.length ? ` · ${changes.join(' · ')}` : ''}`)];
+  if (cols.length) stmts.unshift(db.prepare(`UPDATE jobs SET ${cols.map((k) => `${k} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`).bind(...cols.map((k) => set[k] ?? null), id));
+  await db.batch(stmts);
+  return { recorded: true, job_id: id, changes, hint };
+}
+
+// ---------------------------------------------------------------- check_jobs
+
+export async function checkJobs(db: D1Database) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [active, rejMail] = await Promise.all([
+    db.prepare("SELECT id, company, status, stage, next_step, follow_up_on, follow_up_text, todo, todo_due FROM jobs WHERE status IN ('applied','interview','offer')")
+      .all<{ id: number; company: string; status: string; stage: string | null; next_step: string | null; follow_up_on: string | null; follow_up_text: string | null; todo: string | null; todo_due: string | null }>(),
+    db.prepare(`SELECT DISTINCT j.id, j.company FROM emails e JOIN jobs j ON j.id = e.job_id
+      WHERE e.direction = 'in' AND j.status IN ('applied','interview') AND e.sent_at >= COALESCE(j.applied_at, '0')
+      AND (lower(e.body) LIKE '%not moving forward%' OR lower(e.body) LIKE '%move forward with other candidates%' OR lower(e.body) LIKE '%decided to proceed with other%'
+        OR lower(e.body) LIKE '%unfortunately, we%' OR lower(e.body) LIKE '%regret to inform%' OR lower(e.body) LIKE '%nažalost%')`)
+      .all<{ id: number; company: string }>(),
+  ]);
+  const issues: { job_id: number; company: string; issue: string; fix: string }[] = [];
+  for (const r of rejMail.results ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'U prepisci postoji mejl koji liči na odbijenicu, a oglas je aktivan.', fix: 'Pročitaj taj mejl; ako jeste odbijenica, update_job status rejected po Postupku. Ako nije, ignoriši.' });
+  for (const j of active.results ?? []) {
+    if (j.follow_up_on && j.follow_up_on <= today && !j.follow_up_text) issues.push({ job_id: j.id, company: j.company, issue: `Follow-up je dospeo (${j.follow_up_on}), a poruka nije napisana.`, fix: 'Napiši follow-up po Postupku (update_job follow_up_to/subject/text).' });
+    if (j.todo && j.todo_due && j.todo_due < today) issues.push({ job_id: j.id, company: j.company, issue: `Zadatak „${j.todo}“ je prošao rok ${j.todo_due}.`, fix: 'Proveri u Gmail-u da li je urađen (pa obriši todo) i navedi ga u rezimeu.' });
+    const lines = (j.next_step ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const dup = lines.filter((l, i) => lines.indexOf(l) !== i);
+    if (dup.length) issues.push({ job_id: j.id, company: j.company, issue: `Dupli red u Sledećem koraku: „${dup[0].slice(0, 80)}“.`, fix: 'update_job next_step bez duplikata (ostali redovi ostaju isti).' });
+  }
+  return { count: issues.length, issues, note: issues.length ? 'Ispravi sve što možeš sam, bez pitanja; u rezimeu navedi samo ono što nisi mogao.' : 'Sve je u redu.' };
+}
