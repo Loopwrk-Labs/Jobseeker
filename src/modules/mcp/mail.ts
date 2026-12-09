@@ -279,11 +279,11 @@ export async function checkJobs(db: D1Database) {
   const { results: noProc } = await db
     .prepare(`SELECT id, company FROM jobs WHERE status IN ('applied','interview','offer') AND (process IS NULL OR process = '')
       AND (lower(description) LIKE '%hiring process%' OR lower(description) LIKE '%interview process%' OR lower(description) LIKE '%recruitment process%'
-        OR lower(description) LIKE '%our process%' OR lower(description) LIKE '%selection process%' OR lower(description) LIKE '%next steps%'
-        OR lower(description) LIKE '%interview stages%' OR lower(description) LIKE '%what to expect%' OR lower(description) LIKE '%proces selekcije%')
+        OR lower(description) LIKE '%selection process%' OR lower(description) LIKE '%interview stages%' OR lower(description) LIKE '%proces selekcije%')
+      AND NOT EXISTS (SELECT 1 FROM job_events e WHERE e.job_id = jobs.id AND e.body LIKE 'Proces firme nije opisan%')
       LIMIT 10`)
     .all<{ id: number; company: string }>();
-  for (const r of noProc ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'Oglas opisuje hiring proces, a kockice procesa nisu upisane.', fix: 'Pročitaj description i upiši korake: update_job process (jedan korak po redu, Prijava prvo, Ponuda poslednje) i process_at (trenutni korak, 0 = Prijava).' });
+  for (const r of noProc ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'Oglas opisuje hiring proces, a kockice procesa nisu upisane.', fix: 'Pročitaj deo description oko tog izraza i upiši korake: update_job process (jedan korak po redu) i process_at (trenutni korak, 0 = Prijava). Ako oglas zapravo ne opisuje korake, upiši sql: INSERT INTO job_events (job_id, actor, body) VALUES (<id>, \'agent\', \'Proces firme nije opisan u oglasu.\'), da se ne proverava ponovo.' });
   for (const r of rejMail.results ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'U prepisci postoji mejl koji liči na odbijenicu, a oglas je aktivan.', fix: 'Pročitaj taj mejl; ako jeste odbijenica, update_job status rejected po Postupku. Ako nije, ignoriši.' });
   for (const j of active.results ?? []) {
     if (j.follow_up_on && j.follow_up_on <= today && !j.follow_up_text) issues.push({ job_id: j.id, company: j.company, issue: `Follow-up je dospeo (${j.follow_up_on}), a poruka nije napisana.`, fix: 'Napiši follow-up po Postupku (update_job follow_up_to/subject/text).' });
