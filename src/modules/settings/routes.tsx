@@ -1,5 +1,4 @@
 import { McpPanel } from '../agent/routes';
-import { getFire } from '../agent/fire';
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import { CalendarConnections } from '../calendar/routes';
@@ -121,7 +120,6 @@ settingsRoutes.get('/veze', async (c) => {
   const db = c.env.DB;
   const health: HealthMap = await runHealth(db, { notify: true });
   const mcpTok = await db.prepare("SELECT value FROM app_settings WHERE key = 'mcp_token'").first<{ value: string }>();
-  const fireGmail = await getFire(db, 'gmail');
   const f = c.req.query('fathom');
   const bad = Object.values(health).filter((h) => h.state === 'warn' || h.state === 'err').length;
   return c.html(
@@ -140,19 +138,6 @@ settingsRoutes.get('/veze', async (c) => {
           <a href="/veze" class="btn btn-line btn-sm">Proveri ponovo</a>
         </div>
         <McpPanel link={mcpTok ? `${new URL(c.req.url).origin}/mcp/${mcpTok.value}` : null} tester={(user.db ?? 'DB') !== 'DB'} />
-        {(user.db ?? 'DB') === 'DB' && (
-          <div class="panel" id="fire">
-            <div class="panel-head"><h3>Pokreni odmah (API okidač)</h3>{fireGmail ? <span class="vz-h vz-ok"><span class="vz-i">✓</span>podešeno</span> : <span class="vz-h vz-warn"><span class="vz-i">!</span>nije podešeno</span>}</div>
-            <p class="faint" style="font-size:.88rem;margin-top:0">Kad je podešeno, „Napravi prilagođen CV“ i dugme „Brza Gmail provera“ pokreću agenta odmah, umesto da čekaju jutro. URL i token dobijaš u Claude-u, u API okidaču zadatka „Jobseeker – brza Gmail provera (v2, MCP)“.</p>
-            <form method="post" action="/agent/fire/gmail/setup" data-full>
-              <div class="form-grid">
-                <div class="field"><label>URL</label><input name="url" required value={fireGmail?.url ?? 'https://api.anthropic.com/v1/claude_code/routines/trig_01TvCAqHAqRyYPSd6t8gFRtG/fire'} /></div>
-                <div class="field"><label>Token {fireGmail && <span class="faint">(ostavi prazno da zadržiš postojeći)</span>}</label><input name="token" type="password" autocomplete="off" placeholder="sk-ant-oat01-…" /></div>
-              </div>
-              <button class="btn btn-go btn-sm" type="submit">Sačuvaj</button>
-            </form>
-          </div>
-        )}
         <div class="panel">
           <div class="panel-head"><h3>Gmail</h3><HealthBadge h={health.gmail} /></div>
           <HealthLine h={health.gmail} />
