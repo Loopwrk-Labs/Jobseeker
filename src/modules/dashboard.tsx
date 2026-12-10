@@ -265,7 +265,7 @@ dashboardRoutes.get('/', async (c) => {
         <header class="dz-hero">
           <div class="dz-hero-t">
             <div class="dz-date">{day}</div>
-            <h1>{greet}, {vocative(user.name.split(' ')[0])}</h1>
+            <h1>{greet}, <span data-pii>{vocative(user.name.split(' ')[0])}</span></h1>
             <p class="dz-lede">{lede}</p>
           </div>
           <a href="/agent/log" class={`dz-agent${runAge != null && runAge > 1 ? ' stale' : ''}`} data-tip={lastRun ? `Poslednje pokretanje: ${lastRun.added} novih oglasa, ${lastRun.updated} promena, ${lastRun.drafts} draftova. Klik otvara dnevnik.` : 'Agent još nije radio.'}>

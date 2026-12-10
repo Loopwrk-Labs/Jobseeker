@@ -1640,3 +1640,8 @@ html[data-private] .priv-tg{color:var(--ink);background:var(--glass-strong);bord
 @media (max-width:640px){.priv-tg{width:32px;height:32px;margin-left:6px}}
 html[data-private] :is([data-pii],.co,.jt-co,.job-co-line,.rs-co,.salary-offer,.ns-t,.dn-title,.dn-sub,.dc-ev,.dz-later-r>span:first-child,.ref-row,.contact-list,.contact-chip,.cv-contact,.mr-from,.mr-subj,.mr-body,.mr-sig,.mr-att,.sidebar-foot .who,.sidebar-foot .avatar,a[href^="mailto:"],a[href^="tel:"]){filter:blur(6px);user-select:none}
 html[data-private] :is([data-pii],.co,.jt-co,.job-co-line,.salary-offer,.mr-body) *{user-select:none}
+/* Privacy blur, wider net (10.12., checked by scripts/blur-audit.mjs): whole text blocks, form values,
+   calendar events, tests, todos, process steps, job links. Headings, buttons, statuses and numbers stay readable. */
+html[data-private] :is(.prose,.prewrap,.dc-text,.dc-clip,.dc-list li,.dc-row .v,.trust-signals li,.dz-next-s,.todo-t,.sp-l,.fu-row,
+  .ml-top b,.ml-subj,.ml-snip,.next-step .v,.rej-reason,.rej-msg,a.host,.v>a[href^="http"],.calx-e,.as-co,.as-res,.ag-sum,.cv-doc,.cv-tailor,.cvl-url){filter:blur(6px);user-select:none}
+html[data-private] .content :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=search]),textarea){filter:blur(5px)}

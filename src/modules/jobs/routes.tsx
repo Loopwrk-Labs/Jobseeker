@@ -278,7 +278,7 @@ function CardIcons({ job, x, full = false }: { job: JobRow; x: CardExtra; full?:
     <div class={`ci${full ? ' ci-full' : ''}`}>
       {shown.map(([k, t, title]) => <span class={`ci-i ${k}`} data-tip={title}>{t}</span>)}
       {hidden.length > 0 && <span class="ci-i more" data-tip={hidden.map(([, , t]) => t).join(' · ')}>+{hidden.length}</span>}
-      <span class="ci-meta" data-tip={`Poslednja promena pre ${days} dana${host ? ` · ${host}` : ''}`}>{host && <>{host} · </>}{days}d</span>
+      <span class="ci-meta" data-tip={`Poslednja promena pre ${days} dana${host ? ` · ${host}` : ''}`}>{host && <><span data-pii>{host}</span> · </>}{days}d</span>
     </div>
   );
 }

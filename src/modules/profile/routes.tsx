@@ -119,7 +119,7 @@ profileRoutes.get('/profile', async (c) => {
         <header class="dz-hero">
           <div class="dz-hero-t">
             <div class="dz-date">Ja · Profil{intro ? ` · ${strip(intro.split('\n')[0])}` : ''}</div>
-            <h1>{name || user.name}</h1>
+            <h1 data-pii>{name || user.name}</h1>
             <p class="dz-lede">{headline || 'Dodaj naslov (## Headline) u profil.'}</p>
           </div>
           <span class="pf-head-a">

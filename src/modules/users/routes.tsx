@@ -95,7 +95,7 @@ userRoutes.get('/users', async (c) => {
             <tbody>
               {(users ?? []).map((u) => (
                 <tr>
-                  <td class="job-title">{u.name}</td>
+                  <td class="job-title" data-pii>{u.name}</td>
                   <td data-pii>{u.email}</td>
                   <td>{u.db === 'DB' ? 'vlasnik' : 'tester'}</td>
                   <td class="mono" style="font-size:.74rem">{u.db === 'DB' ? 'glavna' : `mesto ${u.db.replace('DB_U', '')}`}</td>
