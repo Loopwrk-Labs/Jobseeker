@@ -87,11 +87,11 @@ emailRoutes.get('/jobs/:id/prepiska', async (c) => {
 
   return c.html(
     <Layout title={`Prepiska · ${job.company}`} active="jobs" user={user}>
-      <Topbar crumb={<><a href="/jobs">Oglasi</a> / <a href={`/jobs/${id}`}>{job.company}</a> / <b>Prepiska</b></>} />
+      <Topbar crumb={<><a href="/jobs">Oglasi</a> / <a href={`/jobs/${id}`} data-pii>{job.company}</a> / <b>Prepiska</b></>} />
       <div class="content mr">
         <div class="page-head">
           <div>
-            <div class="eyebrow">{job.company}</div>
+            <div class="eyebrow" data-pii>{job.company}</div>
             <h1>Prepiska</h1>
             <div class="sub">{job.title} · {mails.length} {mails.length === 1 ? 'mejl' : 'mejlova'}. Tekst je prikazan tačno kako je stigao, samo preglednije.</div>
           </div>

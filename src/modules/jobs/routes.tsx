@@ -802,7 +802,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
 
   return c.html(
     <Layout title={`${job.title} · ${job.company}`} active="jobs" user={user}>
-      <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b>{job.company}</b></>} />
+      <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b data-pii>{job.company}</b></>} />
       <div class="content job-page">
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
         {repost && (job.status === 'review' || job.status === 'ready') && (
@@ -845,7 +845,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
             {nextIv && (
               <a href={`/jobs/${id}?tab=intervjui`} class="next-step iv-next">
                 <div class="k">Sledeći intervju</div>
-                <div class="v">{fmtWhen(nextIv.starts_at)} · {nextIv.title || 'Intervju'}{nextIv.with_whom ? ` · ${nextIv.with_whom}` : ''}</div>
+                <div class="v">{fmtWhen(nextIv.starts_at)} · {nextIv.title || 'Intervju'}{nextIv.with_whom ? <span data-pii>{` · ${nextIv.with_whom}`}</span> : ''}</div>
               </a>
             )}
             {(job.next_step || due) && (
@@ -1152,7 +1152,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                     {events.map((e) => (
                       <div class="ev">
                         <div class="who">{fmtDateTime(e.created_at)}<br />{e.actor}</div>
-                        <div class="body">{e.body}</div>
+                        <div class="body" data-pii>{e.body}</div>
                       </div>
                     ))}
                   </div>

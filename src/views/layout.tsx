@@ -152,6 +152,7 @@ export const Head: FC<{ title: string }> = ({ title }) => (
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
     />
+    <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('js-private')==='1')document.documentElement.setAttribute('data-private','')}catch(e){}" }} />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/jobseeker.css" />
     <script src="/page-icons.js" defer></script>
@@ -243,6 +244,10 @@ export const Topbar: FC<{ crumb?: any; right?: any; q?: string }> = ({ crumb, ri
     )}
     <div class="spacer"></div>
     {right}
+    <button type="button" class="priv-tg" data-priv-toggle aria-pressed="false" data-tip="Sakrij osetljive podatke (firme, imena, mejlove, plate) za deljenje ekrana" aria-label="Sakrij osetljive podatke">
+      <svg class="priv-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      <svg class="priv-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 5.2A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path><path d="M3 3l18 18"></path></svg>
+    </button>
     <form method="post" action="/me/theme" class="theme-tg" aria-label="Tema" data-full>
       <button type="submit" name="theme" value="auto" data-tip="Tema: automatski, kao sistem" aria-label="Automatska tema">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"></path></svg>

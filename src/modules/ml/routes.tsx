@@ -73,7 +73,7 @@ mlRoutes.get('/ml', async (c) => {
           {(open.results ?? []).map((j) => (
             <div class="ml-row">
               <span class={`ml-score ${j.ml_score >= 65 ? 'hi' : j.ml_score >= 40 ? 'mid' : 'lo'}`} data-tip={j.ml_explain ?? ''}>{j.ml_score}%</span>
-              <a href={`/jobs/${j.id}`}><b>{j.title}</b> · {j.company}</a>
+              <a href={`/jobs/${j.id}`}><b>{j.title}</b> · <span data-pii>{j.company}</span></a>
               <span class="faint mono" style="font-size:.72rem;margin-left:auto">agent fit {j.fit ?? '—'}/10</span>
             </div>
           ))}

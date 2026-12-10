@@ -196,7 +196,7 @@ export function DetailCards(p: DetailProps) {
       </Card>
 
       <Card icon="people" title="Ljudi">
-        {nextIv && <Row k="Sledeći intervju">{fmtWhen(nextIv.starts_at)}{nextIv.with_whom ? ` · ${nextIv.with_whom}` : ''}</Row>}
+        {nextIv && <Row k="Sledeći intervju">{fmtWhen(nextIv.starts_at)}{nextIv.with_whom ? <span data-pii>{` · ${nextIv.with_whom}`}</span> : ''}</Row>}
         {p.people.length ? <div class="contact-list">{p.people.slice(0, 4).map((c) => <ContactChip r={c} />)}</div> : <div class="faint dc-empty">Još nema kontakata.</div>}
         <div class="dc-links"><a href={`/jobs/${id}?tab=intervjui`} data-panel=".layout .stack" data-panel-title="Intervjui i kontakti">{p.people.length > 4 ? `Svi (${p.people.length}) i intervjui →` : 'Intervjui i kontakti →'}</a></div>
       </Card>

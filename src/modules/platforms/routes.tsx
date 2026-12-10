@@ -319,7 +319,7 @@ platformRoutes.get('/platforms/:id', async (c) => {
             <tbody>
               {(results ?? []).length === 0 && <tr><td class="faint">Još nema oglasa vezanih za ovu platformu.</td></tr>}
               {(results ?? []).map((j) => (
-                <tr><td><a href={`/jobs/${j.id}`} class="job-title">{j.title}</a> <span class="faint">· {j.company}</span></td><td class="mono faint">{fmtDate(j.found_at)}</td></tr>
+                <tr><td><a href={`/jobs/${j.id}`} class="job-title">{j.title}</a> <span class="faint" data-pii>· {j.company}</span></td><td class="mono faint">{fmtDate(j.found_at)}</td></tr>
               ))}
             </tbody>
           </table>

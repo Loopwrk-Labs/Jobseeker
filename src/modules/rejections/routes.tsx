@@ -58,7 +58,7 @@ export function RejectionPanel({ job, r, rounds }: { job: JobRow; r: RejectionRo
           <span class={`rej-badge ${generic ? 'gen' : 'spec'}`}>{generic ? 'Generička' : 'Konkretan razlog'}</span>
           <span>{STAGE_LABEL[r.stage]}</span>
           {r.received_on && <span class="mono">{fmtDate(r.received_on)}</span>}
-          {(r.from_name || r.from_email) && <span>{r.from_name ?? ''}{r.from_email ? ` · ${r.from_email}` : ''}</span>}
+          {(r.from_name || r.from_email) && <span data-pii>{r.from_name ?? ''}{r.from_email ? ` · ${r.from_email}` : ''}</span>}
         </div>
       ) : (
         <div class="faint" style="font-size:.86rem;margin-bottom:10px">

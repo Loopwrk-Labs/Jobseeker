@@ -130,10 +130,10 @@ contactRoutes.get('/contacts', async (c) => {
               {rows.length === 0 && <tr><td colspan={5} class="faint">{q ? 'Ništa ne odgovara pretrazi.' : 'Još nema kontakata.'}</td></tr>}
               {rows.map((r) => (
                 <tr>
-                  <td><a href={`/contacts/${r.id}`} class="job-title">{r.name}</a><div class="job-co">{r.role ?? ''}</div></td>
-                  <td>{r.company ?? '—'}</td>
+                  <td data-pii><a href={`/contacts/${r.id}`} class="job-title">{r.name}</a><div class="job-co">{r.role ?? ''}</div></td>
+                  <td data-pii>{r.company ?? '—'}</td>
                   <td>{r.job_id ? <a href={`/jobs/${r.job_id}`}>{r.job_title}</a> : '—'}</td>
-                  <td class="mono" style="font-size:.76rem">{r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : ''}{r.linkedin && safeUrl(r.linkedin) ? <> <a href={safeUrl(r.linkedin)!} target="_blank" rel="noopener noreferrer">in ↗</a></> : ''}</td>
+                  <td class="mono" style="font-size:.76rem" data-pii>{r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : ''}{r.linkedin && safeUrl(r.linkedin) ? <> <a href={safeUrl(r.linkedin)!} target="_blank" rel="noopener noreferrer">in ↗</a></> : ''}</td>
                   <td class="mono" style="font-size:.76rem">{r.last_at ? `${fmtDate(r.last_at)} · ${r.n_events}×` : '—'}</td>
                 </tr>
               ))}
@@ -158,13 +158,13 @@ contactRoutes.get('/contacts/:id', async (c) => {
   const li = r.linkedin && safeUrl(r.linkedin);
   return c.html(
     <Layout title={r.name} active="contacts" user={user}>
-      <Topbar crumb={<><a href="/calendar">Kalendar</a> / <a href="/contacts">Kontakti</a> / <b>{r.name}</b></>} />
+      <Topbar crumb={<><a href="/calendar">Kalendar</a> / <a href="/contacts">Kontakti</a> / <b data-pii>{r.name}</b></>} />
       <div class="content" style="max-width:1000px">
         {c.req.query('ok') && <Flash>Sačuvano.</Flash>}
         <div class="job-head">
           <div class="job-head-main">
             <div class="job-co-line">{r.company ?? 'Bez firme'}</div>
-            <h1>{r.name}</h1>
+            <h1 data-pii>{r.name}</h1>
             <div class="job-meta faint">{[r.role, r.job_id ? null : null].filter(Boolean).join(' · ')}{r.job_id && <> · <a href={`/jobs/${r.job_id}`}>{r.job_title}</a></>}</div>
           </div>
           <div class="inline-actions">
@@ -187,16 +187,16 @@ contactRoutes.get('/contacts/:id', async (c) => {
               {events.map((e) => (
                 <div class="ev">
                   <div class="who">{fmtDateTime(e.at)}<br />{chLabel(e.channel)} {e.direction === 'in' ? '←' : e.direction === 'out' ? '→' : ''}</div>
-                  <div class="body">{e.summary}<div class="faint mono" style="font-size:.66rem;margin-top:2px">{e.actor}</div></div>
+                  <div class="body" data-pii>{e.summary}<div class="faint mono" style="font-size:.66rem;margin-top:2px">{e.actor}</div></div>
                 </div>
               ))}
             </div>
           </div>
           <div class="stack">
             <div class="panel">
-              <div class="side-field"><div class="k">Email</div><div class="v">{r.email ?? '—'}</div></div>
-              <div class="side-field"><div class="k">Telefon</div><div class="v">{r.phone ?? '—'}</div></div>
-              <div class="side-field"><div class="k">Beleška</div><div class="v">{r.notes ?? '—'}</div></div>
+              <div class="side-field"><div class="k">Email</div><div class="v" data-pii>{r.email ?? '—'}</div></div>
+              <div class="side-field"><div class="k">Telefon</div><div class="v" data-pii>{r.phone ?? '—'}</div></div>
+              <div class="side-field"><div class="k">Beleška</div><div class="v" data-pii>{r.notes ?? '—'}</div></div>
               <div class="side-field" style="margin:0"><div class="k">Izvor</div><div class="v">{r.source === 'agent' ? 'Agent (Gmail)' : 'Ručno'}</div></div>
             </div>
             <details class="panel">

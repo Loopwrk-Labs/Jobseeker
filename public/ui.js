@@ -26,6 +26,41 @@
     } catch (e) { /* older browsers: harmless */ }
   }
 
+  // ---- Privacy blur for screen sharing: toggles html[data-private], remembered per device.
+  // The browser tab title can also hold a company name, so it is masked while the blur is on.
+  var realTitle = null;
+  function syncPrivacy() {
+    var on = document.documentElement.hasAttribute('data-private');
+    document.querySelectorAll('[data-priv-toggle]').forEach(function (b) {
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', on ? 'Prikaži osetljive podatke' : 'Sakrij osetljive podatke');
+    });
+    if (on) {
+      if (document.title !== 'Jobseeker') { realTitle = document.title; document.title = 'Jobseeker'; }
+    } else if (realTitle !== null) {
+      document.title = realTitle; realTitle = null;
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('[data-priv-toggle]');
+    if (!b) return;
+    var on = !document.documentElement.hasAttribute('data-private');
+    if (on) document.documentElement.setAttribute('data-private', '');
+    else document.documentElement.removeAttribute('data-private');
+    try { localStorage.setItem('js-private', on ? '1' : '0'); } catch (err) { /* private mode: works for this page only */ }
+    syncPrivacy();
+  });
+  // Pages swapped in without a full reload bring a new title and a new top bar: keep both in sync.
+  var titleEl = document.querySelector('title');
+  if (titleEl && window.MutationObserver) {
+    new MutationObserver(function () {
+      if (document.documentElement.hasAttribute('data-private') && document.title !== 'Jobseeker') { realTitle = document.title; document.title = 'Jobseeker'; }
+    }).observe(titleEl, { childList: true, characterData: true, subtree: true });
+  }
+  document.addEventListener('DOMContentLoaded', syncPrivacy);
+  document.addEventListener('js:swapped', syncPrivacy);
+  if (document.readyState !== 'loading') syncPrivacy();
+
   // ---- Selects that save on change (e.g. platform session status), and forms that ask before submitting.
   document.addEventListener('change', function (e) {
     var el = e.target;

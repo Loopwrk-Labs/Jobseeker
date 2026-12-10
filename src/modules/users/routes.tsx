@@ -96,7 +96,7 @@ userRoutes.get('/users', async (c) => {
               {(users ?? []).map((u) => (
                 <tr>
                   <td class="job-title">{u.name}</td>
-                  <td>{u.email}</td>
+                  <td data-pii>{u.email}</td>
                   <td>{u.db === 'DB' ? 'vlasnik' : 'tester'}</td>
                   <td class="mono" style="font-size:.74rem">{u.db === 'DB' ? 'glavna' : `mesto ${u.db.replace('DB_U', '')}`}</td>
                   <td class="mono" style="font-size:.74rem">{u.last_seen_at ? fmtDateTime(u.last_seen_at) : '—'}</td>

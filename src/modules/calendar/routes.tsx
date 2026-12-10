@@ -29,7 +29,7 @@ export function InterviewItem({ r, showJob = true, back, fb, rec }: { r: Intervi
       <div class="iv-body">
         <div class="iv-title">
           {r.title || 'Intervju'}
-          {showJob && r.job_id && <> · <a href={`/jobs/${r.job_id}`}>{r.company}</a></>}
+          {showJob && r.job_id && <> · <a href={`/jobs/${r.job_id}`} data-pii>{r.company}</a></>}
         </div>
         <div class="faint" style="font-size:.84rem">
           {[r.with_whom, showJob ? r.job_title : null].filter(Boolean).join(' · ')}

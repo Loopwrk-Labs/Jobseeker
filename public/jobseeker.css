@@ -1629,3 +1629,14 @@ a.hw-tool:hover{border-color:var(--hairline-strong)}
 .ev-table th,.ev-table td{padding:6px 8px;border-bottom:1px solid var(--hairline);text-align:left}
 .ev-table td.n{font-variant-numeric:tabular-nums;text-align:right}
 .hw-cd{font:500 .82em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:1px 5px;border-radius:5px;background:var(--surface-2);word-break:break-word}
+/* ---- Privacy blur (screen sharing): button in the top bar next to the theme toggle */
+.priv-tg{display:grid;place-items:center;width:36px;height:36px;margin-left:10px;padding:0;border-radius:50%;border:1px solid var(--hairline);background:none;color:var(--ink-dim);cursor:pointer}
+.priv-tg svg{width:18px;height:18px}
+.priv-tg:hover{color:var(--ink);background:var(--glass-strong)}
+.priv-tg .priv-off,html[data-private] .priv-tg .priv-on{display:none}
+html[data-private] .priv-tg .priv-off{display:block}
+html[data-private] .priv-tg{color:var(--ink);background:var(--glass-strong);border-color:currentColor}
+.priv-tg[data-tip]:hover::after{top:calc(100% + 8px);bottom:auto}
+@media (max-width:640px){.priv-tg{width:32px;height:32px;margin-left:6px}}
+html[data-private] :is([data-pii],.co,.jt-co,.job-co-line,.rs-co,.salary-offer,.ns-t,.dn-title,.dn-sub,.dc-ev,.dz-later-r>span:first-child,.ref-row,.contact-list,.contact-chip,.cv-contact,.mr-from,.mr-subj,.mr-body,.mr-sig,.mr-att,.sidebar-foot .who,.sidebar-foot .avatar,a[href^="mailto:"],a[href^="tel:"]){filter:blur(6px);user-select:none}
+html[data-private] :is([data-pii],.co,.jt-co,.job-co-line,.salary-offer,.mr-body) *{user-select:none}

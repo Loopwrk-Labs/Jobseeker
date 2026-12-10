@@ -313,7 +313,7 @@ statsRoutes.get('/stats', async (c) => {
               <tbody>
                 {rejList.map((r) => (
                   <tr>
-                    <td><a href={`/jobs/${r.job_id}#odbijenica`} class="job-title">{r.company}</a><div class="job-co">{r.title}</div></td>
+                    <td><a href={`/jobs/${r.job_id}#odbijenica`} class="job-title" data-pii>{r.company}</a><div class="job-co">{r.title}</div></td>
                     <td class="mono">{r.received_on ? fmtDate(r.received_on) : '—'}</td>
                     <td>{STAGE_LABEL[r.stage]}</td>
                     <td><span class={`rej-badge ${r.generic ? 'gen' : 'spec'}`}>{r.generic ? 'Generička' : 'Konkretna'}</span></td>
@@ -333,7 +333,7 @@ statsRoutes.get('/stats', async (c) => {
               <tbody>
                 {(exp ?? []).map((e) => (
                   <tr>
-                    <td class="job-title">{e.job_id ? <a href={`/jobs/${e.job_id}?tab=intervjui`}>{e.company}</a> : '—'}</td>
+                    <td class="job-title">{e.job_id ? <a href={`/jobs/${e.job_id}?tab=intervjui`} data-pii>{e.company}</a> : '—'}</td>
                     <td class="mono">{e.n}</td>
                     <td>{e.feeling ? FEELINGS[Math.round(e.feeling)] : '—'}</td>
                     <td class="mono"><b>{e.score ? e.score.toFixed(1) : '—'}</b> / 5</td>
