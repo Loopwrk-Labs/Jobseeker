@@ -1663,3 +1663,19 @@ html[data-private] .content :is(input:not([type=hidden]):not([type=checkbox]):no
 .ob-grp .field:last-of-type{margin-bottom:6px}
 .ob-del{font-size:.85rem;opacity:.8}
 .pl-card.pl-add{border-style:dashed;cursor:default;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+
+/* Telefon: dugme „nazad“ samo kao strelica, vreme u Sledećem koraku ispod datuma */
+.crumb-back{white-space:nowrap;flex-shrink:0}
+@media (max-width:700px){
+  .crumb-back{margin-right:8px;padding:3px 9px}
+  .crumb-back .cb-l{display:none}
+  .ns-list li{grid-template-columns:52px minmax(0,1fr);gap:10px}
+  .ns-ts{white-space:normal;line-height:1.3}
+  .ns-time{display:block;margin-left:0}
+}
+@media (max-width:700px){
+  .as-form .form-grid{grid-template-columns:1fr!important}
+  .as-form .form-grid>*{min-width:0}
+  .crumb:has(.crumb-back){display:flex;align-items:center;min-width:0;overflow:hidden}
+  .crumb:has(.crumb-back)>:not(.crumb-back){display:none}
+}

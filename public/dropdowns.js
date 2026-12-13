@@ -194,7 +194,10 @@ document.addEventListener('click', function (e) {
     var a = document.createElement('a');
     a.className = 'crumb-back';
     a.href = b && b.href ? b.href : '/jobs';
-    a.textContent = '← ' + (b && b.label ? b.label : 'Svi oglasi');
+    var lab = b && b.label ? b.label : 'Svi oglasi';
+    a.textContent = '← ';
+    a.setAttribute('aria-label', 'Nazad: ' + lab);
+    var sp = document.createElement('span'); sp.className = 'cb-l'; sp.textContent = lab; a.appendChild(sp);
     crumb.prepend(a);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
