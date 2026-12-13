@@ -29,9 +29,11 @@ export function ConnectAI({ origin, ai, st }: { origin: string; ai: string; st: 
           <h3>Dodaj Jobseeker u {gpt ? 'ChatGPT' : 'Claude'}</h3>
           {gpt ? (
             <ol class="cn-ol">
-              <li>U ChatGPT-u na webu: Settings → Security and login → uključi <b>Developer mode</b> (treba Plus ili Pro).</li>
-              <li>Otvori Plugins → <b>+</b> → <b>Add custom MCP server</b>, nalepi link ispod i izaberi OAuth.</li>
+              <li>Jobseeker se <b>ne pojavljuje u pretrazi</b> aplikacija u ChatGPT-u: dodaje se ručno, preko linka.</li>
+              <li>U ChatGPT-u na webu (chatgpt.com, ne mobilna aplikacija): Settings → <b>Apps</b> (negde piše Apps &amp; Connectors ili Plugins) → <b>Advanced settings</b> → uključi <b>Developer mode</b>. Treba Plus ili Pro.</li>
+              <li>Vrati se na Apps i klikni <b>Create</b> (ili <b>+</b>). Ime: Jobseeker, URL: link ispod, autentifikacija: <b>OAuth</b>. Potvrdi.</li>
               <li>Otvoriće se Jobseeker: klikni <b>Dozvoli</b>.</li>
+              <li>U novom razgovoru klikni <b>+</b> → Developer mode i uključi Jobseeker za taj razgovor.</li>
             </ol>
           ) : (
             <ol class="cn-ol">
