@@ -148,7 +148,7 @@ const ZONES: [RegExp, string, string][] = [
 ];
 
 function tzOffsetMin(tz: string, at = new Date()): number {
-  const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
   const p: Record<string, number> = {};
   for (const x of f.formatToParts(at)) if (x.type !== 'literal') p[x.type] = Number(x.value);
   return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - Math.floor(at.getTime() / 60000) * 60000) / 60000);

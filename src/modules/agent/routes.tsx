@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser, RunRow } from '../../types';
+import { belgradeDayOf, todayISO, addDaysISO } from '../../lib/format';
 import { Layout, Topbar } from '../../views/layout';
 import { fmtDateTime } from '../../views/helpers';
 import { renderMarkdown } from '../../lib/markdown';
@@ -25,7 +26,7 @@ function nextRun(): string {
   const now = new Date();
   for (let i = 0; i < 8; i++) {
     const d = new Date(now.getTime() + i * 864e5);
-    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Belgrade', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).map((p) => [p.type, p.value]));
+    const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Belgrade', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((p) => [p.type, p.value]));
     const wd = parts.weekday as string;
     if (wd === 'Sat' || wd === 'Sun') continue;
     if (i === 0 && Number(parts.hour) * 60 + Number(parts.minute) >= 7 * 60 + 43) continue;
@@ -181,11 +182,11 @@ agentRoutes.get('/agent/log', async (c) => {
   const more = (results ?? []).length > lim;
   const runs = (results ?? []).slice(0, lim);
   const days = new Map<string, RunRow[]>();
-  for (const r of runs) { const d = r.started_at.slice(0, 10); days.set(d, [...(days.get(d) ?? []), r]); }
+  for (const r of runs) { const d = belgradeDayOf(r.started_at) || r.started_at.slice(0, 10); days.set(d, [...(days.get(d) ?? []), r]); }
   const tot = runs.reduce((a, r) => ({ added: a.added + (r.added || 0), updated: a.updated + (r.updated || 0), drafts: a.drafts + (r.drafts || 0) }), { added: 0, updated: 0, drafts: 0 });
   const dayLabel = (d: string) => {
-    const t = new Date().toISOString().slice(0, 10);
-    const y = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+    const t = todayISO();
+    const y = addDaysISO(t, -1);
     if (d === t) return 'Danas';
     if (d === y) return 'Juče';
     return new Date(d + 'T12:00:00Z').toLocaleDateString('sr-Latn-RS', { weekday: 'long', day: 'numeric', month: 'long' });

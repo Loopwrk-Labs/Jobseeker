@@ -45,13 +45,19 @@ function inline(src: string, baseBold = false): Run[] {
   return runs.map((r) => ({ ...r, text: r.text.replace(/\*([^*]+)\*/g, '$1').replace(/`/g, '') }));
 }
 
+/** The person's name from the CV's first "# " heading, so each tester's CV carries their own name. */
+export function cvName(md: string | null | undefined): string {
+  const m = String(md ?? '').match(/^#\s+(.+?)\s*$/m);
+  return m ? m[1].replace(/[*_`]/g, '').trim().slice(0, 80) : '';
+}
+
 export async function cvPdf(markdownIn: string, title: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const reg = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const markdown = ansi(markdownIn);
   doc.setTitle(title);
-  doc.setAuthor('Aleksandar Lukovic');
+  doc.setAuthor(cvName(markdownIn) || 'Jobseeker');
   doc.setCreator('Jobseeker');
 
   let page: PDFPage = doc.addPage([PAGE_W, PAGE_H]);

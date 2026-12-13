@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
+import { later } from '../../lib/later';
 import { raw } from 'hono/html';
 import type { Env, SessionUser, JobRow } from '../../types';
+import { cvName } from '../../lib/cvpdf';
 import { notFoundPage } from '../../views/notfound';
 import { sendPush } from '../push/service';
 import { cvFor, newToken } from './service';
@@ -87,7 +89,7 @@ cvRoutes.get('/jobs/:id/cv', async (c) => {
     '<!doctype html>' +
       (
         <CvPage
-          title={`Aleksandar Lukovic – CV – ${job.company}`}
+          title={`${cvName(src.markdown) || 'CV'} – CV – ${job.company}`}
           md={src.markdown}
           bar={
             <div class="bar">
@@ -103,15 +105,17 @@ cvRoutes.get('/jobs/:id/cv', async (c) => {
 });
 
 cvRoutes.post('/jobs/:id/cv-tailored', async (c) => {
+  const user = c.get('user') as SessionUser;
   const id = Number(c.req.param('id'));
   const b = await c.req.parseBody();
   const md = String(b.cv_tailored ?? '').trim();
   const clear = b.clear === '1';
   await c.env.DB.batch([
     c.env.DB
-      .prepare(`UPDATE jobs SET cv_tailored = ?, cv_tailored_at = ?, updated_at = datetime('now') WHERE id = ?`)
-      .bind(clear || !md ? null : md.slice(0, 40000), clear || !md ? null : new Date().toISOString(), id),
-    c.env.DB.prepare(`INSERT INTO job_events (job_id, actor, body) VALUES (?, 'Alex', ?)`).bind(id, clear ? 'Prilagođen CV uklonjen.' : 'Prilagođen CV izmenjen.'),
+      // Same timestamp format as everywhere else in D1 ("YYYY-MM-DD HH:MM:SS" UTC), so comparisons with cv_requested_at hold.
+      .prepare(`UPDATE jobs SET cv_tailored = ?, cv_tailored_at = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END, ats_score = NULL, updated_at = datetime('now') WHERE id = ?`)
+      .bind(clear || !md ? null : md.slice(0, 40000), clear || !md ? null : 1, id),
+    c.env.DB.prepare(`INSERT INTO job_events (job_id, actor, body) VALUES (?, ?, ?)`).bind(id, user.name, clear ? 'Prilagođen CV uklonjen.' : 'Prilagođen CV izmenjen.'),
   ]);
   return c.redirect(`/jobs/${id}?tab=prijava&ok=cv#cv`);
 });
@@ -194,7 +198,7 @@ cvRoutes.get('/cv/:token', async (c) => {
         .bind(link.job_id, `CV link otvoren${cf?.city || cf?.country ? ` (${[cf?.city, cf?.country].filter(Boolean).join(', ')})` : ''}.`),
     ]);
     if (notify) {
-      c.executionCtx.waitUntil(
+      later(c, 
         sendPush(c.env.DB, {
           title: `CV otvoren: ${link.company ?? 'poslodavac'}`,
           body: `${link.job_title ?? ''}${cf?.country ? ` · ${[cf?.city, cf?.country].filter(Boolean).join(', ')}` : ''}`.trim(),
@@ -204,5 +208,5 @@ cvRoutes.get('/cv/:token', async (c) => {
       );
     }
   }
-  return c.html('<!doctype html>' + <CvPage title="Aleksandar Lukovic – CV" md={src.markdown} />);
+  return c.html('<!doctype html>' + <CvPage title={`${cvName(src.markdown) || 'CV'} – CV`} md={src.markdown} />);
 });

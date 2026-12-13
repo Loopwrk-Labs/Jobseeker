@@ -96,7 +96,9 @@ authRoutes.post('/login', async (c) => {
 
   const ok = await verifyPassword(password, user.password_hash);
   if (!ok) {
-    const attempts = (user.failed_attempts ?? 0) + 1;
+    // Atomic increment: parallel wrong guesses cannot all read the same old count.
+    const row = await (c.env.MAIN ?? c.env.DB).prepare('UPDATE users SET failed_attempts = failed_attempts + 1 WHERE id = ? RETURNING failed_attempts').bind(user.id).first<{ failed_attempts: number }>();
+    const attempts = row?.failed_attempts ?? (user.failed_attempts ?? 0) + 1;
     if (attempts >= MAX_FAILED_ATTEMPTS) {
       const lockedUntil = new Date(Date.now() + LOCK_MINUTES * 60 * 1000).toISOString();
       await (c.env.MAIN ?? c.env.DB).prepare('UPDATE users SET failed_attempts = 0, locked_until = ? WHERE id = ?')
@@ -104,7 +106,6 @@ authRoutes.post('/login', async (c) => {
         .run();
       return c.redirect('/login?error=locked');
     }
-    await (c.env.MAIN ?? c.env.DB).prepare('UPDATE users SET failed_attempts = ? WHERE id = ?').bind(attempts, user.id).run();
     return c.redirect('/login?error=invalid');
   }
 
@@ -158,6 +159,7 @@ authRoutes.get('/setup', async (c) => {
             </div>
             <div class="lede mono">Prvo pokretanje: napravi svoj nalog</div>
             <form method="post" action="/setup">
+              <input type="hidden" name="setup_token" value={c.req.query('token') ?? ''} />
               <div class="field">
                 <label>Ime</label>
                 <input type="text" name="name" required autofocus />
@@ -194,12 +196,17 @@ authRoutes.post('/setup', async (c) => {
     return c.text('Potrebni su ime, email i lozinka od najmanje 10 karaktera.', 400);
   }
 
+  // First-run only, and only with the bootstrap secret (wrangler secret put SETUP_TOKEN), so a stranger who
+  // finds an empty database cannot claim the owner account. Insert is atomic: a second request inserts nothing.
+  const need = (c.env as any).SETUP_TOKEN as string | undefined;
+  if (!need || String(body.setup_token ?? c.req.query('token') ?? '') !== need) return c.text('Podešavanje je zaključano.', 403);
   const hash = await hashPassword(password);
   const result = await (c.env.MAIN ?? c.env.DB).prepare(
-    'INSERT INTO users (email, name, password_hash, role) VALUES (?, ?, ?, ?)',
+    "INSERT INTO users (email, name, password_hash, role) SELECT ?, ?, ?, 'admin' WHERE NOT EXISTS (SELECT 1 FROM users)",
   )
-    .bind(email, name, hash, 'admin')
+    .bind(email, name, hash)
     .run();
+  if (!result.meta.changes) return c.redirect('/login');
 
   const userId = result.meta.last_row_id as number;
   const sessionId = await createSession((c.env.MAIN ?? c.env.DB), userId);

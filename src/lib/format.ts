@@ -17,7 +17,7 @@ function parts(d: Date, withTime: boolean) {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-    ...(withTime ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}),
+    ...(withTime ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : {}),
   });
   const o: Record<string, string> = {};
   for (const p of f.formatToParts(d)) o[p.type] = p.value;
@@ -78,7 +78,7 @@ export function addDaysISO(iso: string, n: number): string {
 
 /** Offset (ms) of Belgrade from UTC at the given instant. */
 function belgradeOffsetMs(at: Date): number {
-  const f = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const f = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
   const o: Record<string, string> = {};
   for (const p of f.formatToParts(at)) o[p.type] = p.value;
   const asUtc = Date.UTC(+o.year, +o.month - 1, +o.day, +o.hour === 24 ? 0 : +o.hour, +o.minute, +o.second);

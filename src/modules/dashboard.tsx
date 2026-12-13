@@ -6,6 +6,7 @@ import { fmtDate, fmtDateTime, Flash } from '../views/helpers';
 import { statusCounts, followUpsDue, listJobs, setStatus, addEvent } from './jobs/service';
 import { upcomingInterviews } from './calendar/service';
 import { fmtWhen } from '../lib/tz';
+import { addDaysISO, todayISO } from '../lib/format';
 import { vocative } from '../lib/vocative';
 
 type Vars = { user: SessionUser | null };
@@ -90,8 +91,9 @@ dashboardRoutes.post('/danas/done', async (c) => {
     await addEvent(db, id, user.name, `Urađeno: ${prev?.todo ?? 'zadatak'}.`);
   } else if (kind === 'follow' && id) {
     await db
-      .prepare("UPDATE jobs SET follow_up_on = date('now','+10 days'), next_step = COALESCE(next_step || char(10), '') || ?, updated_at = datetime('now') WHERE id = ?")
-      .bind(`${stamp}: Follow-up poslat (označeno na Danas). Sledeći za 10 dana.`, id)
+      // Same rule as the agent and the job page: next follow-up in 7 Belgrade days, and the sent draft is cleared.
+      .prepare("UPDATE jobs SET follow_up_on = ?, follow_up_text = NULL, follow_up_subject = NULL, follow_up_to = NULL, next_step = COALESCE(next_step || char(10), '') || ?, updated_at = datetime('now') WHERE id = ?")
+      .bind(addDaysISO(todayISO(), 7), `${stamp}: Follow-up poslat (označeno na Danas). Sledeći za 7 dana.`, id)
       .run();
     await addEvent(db, id, user.name, 'Follow-up poslat.');
   } else if (kind === 'rej' && id) {
@@ -117,8 +119,9 @@ dashboardRoutes.get('/', async (c) => {
   const weekAgo = new Date(Date.now() - 7 * 86400e3).toISOString().slice(0, 10);
   const twoWeeksAgo = new Date(Date.now() - 14 * 86400e3).toISOString().slice(0, 10);
   // Nedeljni cilj (Faza B): prijave od ponedeljka
-  const nowB = new Date(Date.now() + 3600e3);
-  const monday = new Date(nowB.getTime() - ((nowB.getUTCDay() + 6) % 7) * 86400e3).toISOString().slice(0, 10);
+  // Monday of the current Belgrade week (correct in summer time too).
+  const todayB = todayISO();
+  const monday = addDaysISO(todayB, -((new Date(todayB + 'T12:00:00Z').getUTCDay() + 6) % 7));
   const [goalRow, appliedWeek] = await Promise.all([
     db.prepare("SELECT value FROM app_settings WHERE key = 'weekly_goal'").first<{ value: string }>(),
     db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE applied_at >= ?').bind(monday).first<{ n: number }>(),
@@ -233,7 +236,7 @@ dashboardRoutes.get('/', async (c) => {
   const [next, ...rest] = actions;
   const lede = (() => {
     const parts: string[] = [];
-    const ivToday = soon.filter((r) => fmtWhen(r.starts_at).startsWith('danas') || new Date(r.starts_at).getTime() < Date.now() + 86400e3).length;
+    const ivToday = soon.filter((r) => new Date(r.starts_at).getTime() < Date.now() + 86400e3).length;
     if (ivToday) parts.push(`${ivToday} ${plural(ivToday, 'intervju', 'intervjua', 'intervjua')} u naredna 24 sata`);
     if (ready.length) parts.push(`${ready.length} ${plural(ready.length, 'prijava je spremna', 'prijave su spremne', 'prijava je spremno')} za slanje`);
     if (due.length) parts.push(`${due.length} ${plural(due.length, 'follow-up čeka', 'follow-upa čekaju', 'follow-upa čeka')}`);

@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import { later } from '../../lib/later';
 import type { Env, SessionUser } from '../../types';
 import { getSessionCookie, loadSessionUser } from './session';
 
@@ -27,7 +28,7 @@ export const loadUser: MiddlewareHandler<{ Bindings: Env; Variables: { user: Ses
       .run()
       .catch(() => {});
     try {
-      c.executionCtx.waitUntil(touch);
+      later(c, touch);
     } catch {
       /* no execution context (e.g. tests) — the promise still runs */
     }

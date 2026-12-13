@@ -64,7 +64,7 @@ export async function sendPush(db: D1Database, note: Note): Promise<{ sent: numb
 // ------------------------------------------------------------------ what to notify about (cron, every 15 min)
 
 const belgradeDay = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Belgrade' }).format(d);
-const belgradeHour = (d = new Date()) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Belgrade', hour: '2-digit', hour12: false }).format(d));
+const belgradeHour = (d = new Date()) => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Belgrade', hour: '2-digit', hourCycle: 'h23' }).format(d));
 
 export async function runNotifications(db: D1Database): Promise<void> {
   await getRates(db).catch(() => null); // keeps the NBS rate fresh too

@@ -218,13 +218,16 @@ userRoutes.post('/invite/:token', async (c) => {
   const exists = await db.prepare('SELECT 1 AS x FROM users WHERE email = ?').bind(email).first();
   if (exists) return c.html(<InvitePage inv={inv} err="Nalog sa tim emailom već postoji." />, 400);
   if (!dbFor(c.env, inv.db)) return c.text('Mesto za ovaj nalog trenutno nije dostupno. Javi Alexu.', 503);
+  // Claim the invite first, atomically: only one of two parallel requests gets it.
+  const claimed = await db.prepare("UPDATE invites SET used_at = datetime('now') WHERE token = ? AND used_at IS NULL RETURNING token").bind(inv.token).first();
+  if (!claimed) return c.text('Pozivnica ne postoji ili je već iskorišćena.', 404);
   await prepareTenant(c.env, inv.db);
   const r = await db
     .prepare("INSERT INTO users (email, name, password_hash, role, db) VALUES (?, ?, ?, 'member', ?)")
     .bind(email, name, await hashPassword(password), inv.db)
     .run();
   const userId = r.meta.last_row_id as number;
-  await db.prepare("UPDATE invites SET used_at = datetime('now'), used_by = ? WHERE token = ?").bind(userId, inv.token).run();
+  await db.prepare('UPDATE invites SET used_by = ? WHERE token = ?').bind(userId, inv.token).run();
   setSessionCookie(c, await createSession(db, userId));
   return c.redirect('/onboarding');
 });

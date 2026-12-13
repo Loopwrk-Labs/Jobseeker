@@ -7,6 +7,8 @@
  * One call per mail instead of 3–5, and no long rules for the model to interpret.
  */
 
+import { belgradeDayOf, todayISO } from '../../lib/format';
+
 type Args = Record<string, any>;
 
 export class MailError extends Error {}
@@ -118,7 +120,9 @@ async function matchCore(db: D1Database, a: Args) {
     if (results?.length === 1) return { match: { job_id: results[0].id, company: results[0].company, title: results[0].title, status: results[0].status, how: 'thread' } };
     if (results && results.length > 1) return { candidates: results.map((r) => ({ job_id: r.id, company: r.company, title: r.title, status: r.status, how: 'thread' })) };
   }
-  const people = [...addrs(a.from), ...addrs(a.to)].filter((e) => !ME.test(e));
+  // The account owner's own addresses never identify a job (each tester DB passes its users' emails as _self).
+  const self = new Set((Array.isArray(a._self) ? a._self : []).map((x: unknown) => lower(x)));
+  const people = [...addrs(a.from), ...addrs(a.to)].filter((e) => !ME.test(e) && !self.has(e));
   const subject = lower(a.subject);
   const score = new Map<number, { s: number; how: Set<string> }>();
   const hit = (id: number, s: number, how: string) => {
@@ -127,10 +131,13 @@ async function matchCore(db: D1Database, a: Args) {
   };
   if (people.length) {
     const ph = people.map(() => '?').join(',');
-    const [ct, em] = await Promise.all([
+    const [ct, em, em2] = await Promise.all([
       db.prepare(`SELECT DISTINCT job_id FROM contacts WHERE job_id IS NOT NULL AND lower(email) IN (${ph})`).bind(...people).all<{ job_id: number }>(),
       db.prepare(`SELECT DISTINCT job_id FROM emails WHERE lower(from_email) IN (${ph})`).bind(...people).all<{ job_id: number }>(),
+      // Outbound mail stores the counterpart in to_emails: match those too.
+      db.prepare(`SELECT DISTINCT job_id FROM emails WHERE direction = 'out' AND (${people.map(() => 'instr(lower(to_emails), ?) > 0').join(' OR ')})`).bind(...people).all<{ job_id: number }>(),
     ]);
+    for (const r of em2.results ?? []) hit(r.job_id, 5, 'address');
     for (const r of ct.results ?? []) hit(r.job_id, 6, 'contact');
     for (const r of em.results ?? []) hit(r.job_id, 5, 'address');
   }
@@ -174,13 +181,18 @@ export async function recordEmail(db: D1Database, a: Args) {
   const job = await db.prepare('SELECT id, status, stage, next_step, applied_at, follow_up_on, todo, process, process_at FROM jobs WHERE id = ?').bind(id).first<JobRow>();
   if (!job) throw new MailError(`Oglas ${id} ne postoji.`);
 
-  const ins = await db
+  // Duplicate check first; every write below goes in ONE batch, so a failure leaves nothing half-done.
+  if (await db.prepare('SELECT 1 AS x FROM emails WHERE gmail_id = ?').bind(gmailId).first()) return { recorded: false, duplicate: true, note: 'Ovaj mejl je već obrađen; ništa nije menjano.' };
+  const sentIso = new Date(String(a.sent_at)).toISOString();
+  // A mail older than something already recorded for this job must not undo later progress (e.g. old rejection after an invite).
+  const newer = await db.prepare('SELECT 1 AS x FROM emails WHERE job_id = ? AND sent_at > ? LIMIT 1').bind(id, sentIso).first();
+  const pre: D1PreparedStatement[] = [];
+  const insEmail = db
     .prepare('INSERT OR IGNORE INTO emails (job_id, gmail_id, thread_id, direction, from_name, from_email, to_emails, subject, sent_at, body, attachments) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
     .bind(id, gmailId, a.thread_id ? String(a.thread_id) : null, dir, a.from_name ?? null, a.from_email ? lower(a.from_email) : null,
-      Array.isArray(a.to_emails) ? a.to_emails.join(', ') : a.to_emails ?? null, a.subject ?? null, new Date(String(a.sent_at)).toISOString(),
-      String(a.body ?? '').slice(0, 40000) || null, Array.isArray(a.attachments) ? a.attachments.join('\n') || null : a.attachments ?? null)
-    .run();
-  if (!ins.meta.changes) return { recorded: false, duplicate: true, note: 'Ovaj mejl je već obrađen; ništa nije menjano.' };
+      Array.isArray(a.to_emails) ? a.to_emails.join(', ') : a.to_emails ?? null, a.subject ?? null, sentIso,
+      String(a.body ?? '').slice(0, 40000) || null, Array.isArray(a.attachments) ? a.attachments.join('\n') || null : a.attachments ?? null);
+  pre.push(insEmail);
 
   const set: Record<string, unknown> = {};
   const changes: string[] = [];
@@ -196,6 +208,8 @@ export async function recordEmail(db: D1Database, a: Args) {
   const clearTodo = () => { if (job.todo) { set.todo = null; set.todo_due = null; changes.push('Zadatak obrisan'); } };
   const clearFollowUp = () => { if (job.follow_up_on) { set.follow_up_on = null; changes.push('Follow-up datum obrisan (proces je u toku)'); } };
   let hint: string | undefined;
+  // Any sign of a live process means the application exists, even if the confirmation mail was never seen.
+  const markApplied = () => { if (!job.applied_at) { set.applied_at = date; changes.push(`Datum prijave ${date}`); } };
 
   switch (kind) {
     case 'confirmation':
@@ -206,20 +220,25 @@ export async function recordEmail(db: D1Database, a: Args) {
       if (!job.stage) set.stage = 'applied';
       break;
     case 'rejection':
+      if (newer && ['interview', 'offer'].includes(job.status)) {
+        changes.push('Starija odbijenica: proces je posle nje odmakao, status nije menjan');
+        hint = 'Ova odbijenica je starija od kasnijih mejlova u kojima proces ide dalje. Proveri da li je za drugu poziciju; status nije diran.';
+        break;
+      }
       toStatus('rejected'); clearTodo(); clearFollowUp();
       {
         const rStage = ['final'].includes(job.stage ?? '') ? 'final' : ['screen', 'task', 'interview'].includes(job.stage ?? '') ? 'interview' : 'application';
-        await db.prepare("INSERT OR IGNORE INTO rejections (job_id, received_on, from_name, from_email, stage, message, source) VALUES (?, ?, ?, ?, ?, ?, 'agent')")
-          .bind(id, date, a.from_name ?? null, a.from_email ? lower(a.from_email) : null, rStage, String(a.body ?? '').slice(0, 4000) || null).run();
+        pre.push(db.prepare("INSERT OR IGNORE INTO rejections (job_id, received_on, from_name, from_email, stage, message, source) VALUES (?, ?, ?, ?, ?, ?, 'agent')")
+          .bind(id, date, a.from_name ?? null, a.from_email ? lower(a.from_email) : null, rStage, String(a.body ?? '').slice(0, 4000) || null));
       }
       hint = 'Odbijenica upisana. Po odeljku Postupka „Odbijenice“ popuni razlog i, ako je pošiljalac stvarna osoba, napravi Gmail DRAFT odgovora.';
       break;
-    case 'screen_invite': toStatus('interview'); toStage('screen'); clearFollowUp(); break;
-    case 'interview_invite': toStatus('interview'); toStage('interview'); clearFollowUp(); break;
-    case 'final_invite': toStatus('interview'); toStage('final'); clearFollowUp(); break;
-    case 'task': toStatus('interview'); toStage('task'); clearFollowUp(); break;
+    case 'screen_invite': toStatus('interview'); toStage('screen'); clearFollowUp(); markApplied(); break;
+    case 'interview_invite': toStatus('interview'); toStage('interview'); clearFollowUp(); markApplied(); break;
+    case 'final_invite': toStatus('interview'); toStage('final'); clearFollowUp(); markApplied(); break;
+    case 'task': toStatus('interview'); toStage('task'); clearFollowUp(); markApplied(); break;
     case 'task_done': clearTodo(); break;
-    case 'offer': toStatus('offer'); toStage('offer'); clearFollowUp(); break;
+    case 'offer': toStatus('offer'); toStage('offer'); clearFollowUp(); markApplied(); break;
     case 'followup': {
       const next = addDays(date, 7);
       set.follow_up_on = next; set.follow_up_text = null; set.follow_up_subject = null; set.follow_up_to = null;
@@ -227,15 +246,16 @@ export async function recordEmail(db: D1Database, a: Args) {
       break;
     }
     case 'rejection_reply': {
-      const r = await db.prepare("UPDATE rejections SET reply_status = 'sent', updated_at = datetime('now') WHERE job_id = ? AND reply_status <> 'sent'").bind(id).run();
-      if (r.meta.changes) changes.push('Odgovor na odbijenicu: poslato');
+      const open = await db.prepare("SELECT 1 AS x FROM rejections WHERE job_id = ? AND reply_status <> 'sent'").bind(id).first();
+      if (open) { pre.push(db.prepare("UPDATE rejections SET reply_status = 'sent', updated_at = datetime('now') WHERE job_id = ? AND reply_status <> 'sent'").bind(id)); changes.push('Odgovor na odbijenicu: poslato'); }
       break;
     }
     case 'delivered': clearTodo(); break;
     default: break; // recruiter_reply, info, reply, meeting_summary: only the line
   }
   if (a.todo && dir === 'in' && kind !== 'rejection') {
-    set.todo = String(a.todo).slice(0, 120); set.todo_due = a.todo_due ? String(a.todo_due).slice(0, 10) : null;
+    set.todo = String(a.todo).slice(0, 120); const due = String(a.todo_due ?? '').slice(0, 10);
+    set.todo_due = /^\d{4}-\d{2}-\d{2}$/.test(due) && !Number.isNaN(Date.parse(due)) ? due : null;
     changes.push(`Zadatak: ${set.todo}${set.todo_due ? ` (rok ${set.todo_due})` : ''}`);
   }
   // The company's own process: learn it from the mail if given, then move the current step forward.
@@ -252,7 +272,8 @@ export async function recordEmail(db: D1Database, a: Args) {
     set.process = given.join('\n'); set.process_at = at;
     changes.push(`Proces firme: ${given.join(' → ')}`);
   }
-  if (steps.length >= 3 && job.status !== 'rejected' && kind !== 'rejection') {
+  const finalStatus = String(set.status ?? job.status);
+  if (steps.length >= 3 && finalStatus !== 'rejected' && kind !== 'rejection') {
     const to = stepFor(kind, steps, at, a.process_step ? String(a.process_step) : undefined);
     if (to != null && to > at) { set.process_at = to; changes.push(`Korak: ${steps[at]} → ${steps[to]}`); }
   }
@@ -268,13 +289,14 @@ export async function recordEmail(db: D1Database, a: Args) {
   const cols = Object.keys(set);
   const stmts = [db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, `Mejl (${kind}${dir === 'out' ? ', poslat' : ''}): ${step || a.subject || ''}${changes.length ? ` · ${changes.join(' · ')}` : ''}`)];
   if (cols.length) stmts.unshift(db.prepare(`UPDATE jobs SET ${cols.map((k) => `${k} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`).bind(...cols.map((k) => set[k] ?? null), id));
-  await db.batch(stmts);
+  await db.batch([...pre, ...stmts]);
   return { recorded: true, job_id: id, changes, hint };
 }
 
 // ---------------------------------------------------------------- level per company
 
-const LEGAL = /\b(oü|ou|gmbh|d\.?o\.?o\.?|ltd|llc|inc|ag|bv|b\.v\.|sa|srl|ab|as|plc|corp|co|limited|group)\b\.?/gi;
+// Unicode-aware word edges: plain \b treats "ü" as a non-letter, so "OÜ" was never removed.
+const LEGAL = /(?<![\p{L}\p{N}])(oü|ou|gmbh|d\.?o\.?o\.?|ltd|llc|inc|ag|bv|b\.v\.|sa|srl|ab|as|plc|corp|co|limited|group)(?![\p{L}\p{N}])\.?/giu;
 /** Company name without legal suffixes and brackets; null for generic names ("Upwork klijent"). */
 export function normCompany(name: string | null | undefined): string | null {
   const s = String(name ?? '').toLowerCase();
@@ -321,12 +343,16 @@ export async function cvStats(db: D1Database) {
 export async function gmailQuery(db: D1Database) {
   const last = await db.prepare('SELECT started_at FROM agent_runs ORDER BY id DESC LIMIT 1').first<{ started_at: string }>();
   const now = Date.now();
-  const lastMs = last ? Date.parse(last.started_at.replace(' ', 'T') + 'Z') : NaN;
-  // Gmail (this connector) takes only whole dates, evaluated at midnight: start one day before the last run.
-  const from = Math.max(Number.isNaN(lastMs) ? now - 3 * 864e5 : lastMs - 864e5, now - 7 * 864e5);
-  const d = new Date(from).toISOString().slice(0, 10).replace(/-/g, '/');
+  const raw = String(last?.started_at ?? '').trim();
+  // started_at is SQLite UTC ("YYYY-MM-DD HH:MM:SS") or ISO with zone; parse both.
+  const lastMs = raw ? Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(raw) ? raw.replace(' ', 'T') : raw.replace(' ', 'T') + 'Z') : NaN;
+  // Gmail (this connector) takes only whole dates: start one Belgrade day before the last run.
+  // Cap at 30 days, so a long pause (vacation) does not silently skip mail; 3 days when there is no run yet.
+  const from = Math.max(Number.isNaN(lastMs) ? now - 3 * 864e5 : lastMs - 864e5, now - 30 * 864e5);
+  const d = belgradeDayOf(new Date(from).toISOString()).replace(/-/g, '/');
   return {
-    query: `after:${d} -in:drafts -category:promotions -category:social`,
+    // No category filters: ATS and recruiter mail often lands in Promotions or Updates.
+    query: `after:${d} -in:drafts`,
     last_run_utc: last?.started_at ?? null,
     note: 'Koristi query TAČNO ovako (dolazni i poslati zajedno), pageSize 50, pa pageToken dok ima niti. Preskoči job alertove i newslettere. Za svaku nit pošalji match_email sa message_ids iz pretrage: get_thread samo ako vrati new_ids.',
   };
@@ -344,12 +370,12 @@ async function higherActiveCached(db: D1Database, company: string, rank: number)
 
 export async function checkJobs(db: D1Database) {
   activeCache = null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const [active, rejMail] = await Promise.all([
     db.prepare("SELECT id, company, status, stage, next_step, follow_up_on, follow_up_text, todo, todo_due FROM jobs WHERE status IN ('applied','interview','offer')")
       .all<{ id: number; company: string; status: string; stage: string | null; next_step: string | null; follow_up_on: string | null; follow_up_text: string | null; todo: string | null; todo_due: string | null }>(),
     db.prepare(`SELECT DISTINCT j.id, j.company FROM emails e JOIN jobs j ON j.id = e.job_id
-      WHERE e.direction = 'in' AND j.status IN ('applied','interview') AND e.sent_at >= COALESCE(j.applied_at, '0')
+      WHERE e.direction = 'in' AND j.status IN ('applied','interview') AND e.sent_at >= COALESCE(date(j.applied_at, '-1 day'), '0')
       AND (lower(e.body) LIKE '%not moving forward%' OR lower(e.body) LIKE '%move forward with other candidates%' OR lower(e.body) LIKE '%decided to proceed with other%'
         OR lower(e.body) LIKE '%unfortunately, we%' OR lower(e.body) LIKE '%regret to inform%' OR lower(e.body) LIKE '%nažalost%')`)
       .all<{ id: number; company: string }>(),

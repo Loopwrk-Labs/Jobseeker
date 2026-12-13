@@ -5,6 +5,9 @@ import { Layout, Topbar } from '../../views/layout';
 import { Flash, safeUrl, fmtDate } from '../../views/helpers';
 import { notFoundPage } from '../../views/notfound';
 
+/** Same-site path only: "/tests" yes, "//evil.com" and "/\\evil.com" no. */
+const localPath = (v: unknown, fallback: string) => (typeof v === 'string' && /^\/(?![\/\\])/.test(v) ? v : fallback);
+
 type Vars = { user: SessionUser | null };
 export const assessmentRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
@@ -229,7 +232,7 @@ assessmentRoutes.get('/tests/:id', async (c) => {
   const r = await c.env.DB.prepare(`SELECT ${COLS} FROM assessments a LEFT JOIN jobs j ON j.id = a.job_id WHERE a.id = ?`).bind(id).first<AssessmentRow>();
   if (!r) return notFoundPage(c, 'Ovaj test ne postoji.', '/tests', 'Na testove');
   const jobs = (await c.env.DB.prepare('SELECT id, company, title FROM jobs ORDER BY company').all<{ id: number; company: string; title: string }>()).results ?? [];
-  const back = c.req.query('back')?.startsWith('/') ? c.req.query('back')! : '/tests';
+  const back = localPath(c.req.query('back'), '/tests');
   return c.html(
     <Layout title={`Test · ${r.provider}`} active="me" user={user}>
       <Topbar crumb={<><a href="/profile">Ja</a> / <a href="/tests">Testovi</a> / <b>{r.provider}</b></>} />
@@ -245,7 +248,7 @@ async function save(c: any, id: number | null) {
   const b = await c.req.parseBody();
   const db: D1Database = c.env.DB;
   const provider = s(b.provider, 120);
-  const back = typeof b.back === 'string' && b.back.startsWith('/') ? b.back : '/tests';
+  const back = localPath(b.back, '/tests');
   if (!provider) return c.redirect(back);
   const file = b.proof instanceof File && b.proof.size > 0 ? (b.proof as File) : null;
   const tooBig = !!file && file.size > MAX_FILE;

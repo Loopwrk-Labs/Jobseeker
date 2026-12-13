@@ -20,7 +20,7 @@ import { renderMarkdown } from '../../lib/markdown';
 import { raw } from 'hono/html';
 const fmtMoney = (n: number, cur: string) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(n)} ${cur}`;
 import { fmtWhen } from '../../lib/tz';
-import { parseDateInput, stripDashes } from '../../lib/format';
+import { parseDateInput, stripDashes, addDaysISO } from '../../lib/format';
 import { atsScan, atsTone, variantsFor } from '../../lib/ats';
 import { cvFor, jobCvLinks } from '../cv/service';
 import { notFoundPage } from '../../views/notfound';
@@ -44,6 +44,7 @@ import {
   savePackage,
   excludeJob,
   deleteJob,
+  statusSideEffects,
   type JobInput,
 } from './service';
 
@@ -1266,6 +1267,10 @@ jobRoutes.post('/jobs/:id/stage', async (c) => {
     `UPDATE jobs SET stage = ?, status = CASE WHEN ? IS NULL OR status IN ('rejected') THEN status ELSE ? END, updated_at = datetime('now') WHERE id = ?`,
   ).bind(st, status, status, id).run();
   if (!r.meta.changes) return c.redirect('/jobs');
+  if (status) {
+    const now = await c.env.DB.prepare('SELECT status FROM jobs WHERE id = ?').bind(id).first<{ status: string }>();
+    if (now?.status === status) await c.env.DB.batch(statusSideEffects(c.env.DB, id, status));
+  }
   await addEvent(c.env.DB, id, user.name, `Faza procesa: ${st}.`);
   return c.redirect(`/jobs/${id}?ok=stage#proces`);
 });
@@ -1317,7 +1322,7 @@ jobRoutes.post('/jobs/:id/follow-up', async (c) => {
   const user = c.get('user') as SessionUser;
   const text = String(b.follow_up_text ?? '').trim().slice(0, 6000);
   if (b.sent === '1') {
-    const next = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    const next = addDaysISO(todayISO(), 7);
     await c.env.DB.batch([
       c.env.DB.prepare("UPDATE jobs SET follow_up_text = NULL, follow_up_subject = NULL, follow_up_to = NULL, follow_up_on = ?, updated_at = datetime('now') WHERE id = ?").bind(next, id),
       c.env.DB.prepare('INSERT INTO job_events (job_id, actor, body) VALUES (?, ?, ?)').bind(id, user.name, `Follow-up poslat. Sledeća provera ${next.split('-').reverse().join('.')}.`),

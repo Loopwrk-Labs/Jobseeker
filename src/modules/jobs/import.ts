@@ -32,12 +32,34 @@ function findPosting(node: any): any {
 
 const PERIOD: Record<string, string> = { MONTH: 'month', YEAR: 'year', HOUR: 'hour' };
 
+/** Only public http(s) hosts: no localhost, private ranges, link-local or bare hostnames. */
+export function publicUrl(raw: string): URL | null {
+  let u: URL;
+  try { u = new URL(raw); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) return null;
+  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!h.includes('.') || /(^|\.)(localhost|local|internal|lan|home|corp)$/.test(h)) return null;
+  if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || /^(::1?|f[cd]|fe80)/.test(h) || h === '0.0.0.0') return null;
+  return u;
+}
+
 export async function importFromUrl(url: string): Promise<Imported> {
-  const res = await fetch(url, {
-    headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36', accept: 'text/html,application/xhtml+xml', 'accept-language': 'en' },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(8000),
-  });
+  let target = publicUrl(url);
+  if (!target) throw new Error('Link mora biti javna http(s) adresa.');
+  let res!: Response;
+  // Follow redirects by hand (max 5), checking every hop.
+  for (let hop = 0; hop < 6; hop++) {
+    res = await fetch(target.toString(), {
+      headers: { 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36', accept: 'text/html,application/xhtml+xml', 'accept-language': 'en' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(8000),
+    });
+    const loc = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+    if (!loc) break;
+    const next = publicUrl(new URL(loc, target).toString());
+    if (!next || hop === 5) throw new Error('Stranica preusmerava na adresu koja nije dozvoljena.');
+    target = next;
+  }
   if (!res.ok) throw new Error(`Stranica je vratila ${res.status}.`);
   const html = (await res.text()).slice(0, 3_000_000);
 

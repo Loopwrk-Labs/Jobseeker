@@ -13,7 +13,8 @@
 import { Hono } from 'hono';
 import type { Env } from '../../types';
 import { allDbs } from '../../lib/tenant';
-import { excludeJob } from '../jobs/service';
+import { todayISO } from '../../lib/format';
+import { excludeJob, statusSideEffects } from '../jobs/service';
 import { KINDS_IN, KINDS_OUT, MailError, checkJobs, cvStats, gmailQuery, higherActive, levelRank, matchEmail, normProcess, recordEmail } from './mail';
 
 type Json = Record<string, unknown>;
@@ -21,7 +22,7 @@ type Args = Record<string, any>;
 
 const PROTOCOL = '2025-06-18';
 const STATUSES = ['review', 'ready', 'applied', 'interview', 'offer', 'rejected'];
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayISO(); // Belgrade calendar day, not UTC
 const norm = (s: unknown) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 const normUrl = (u: unknown) => String(u ?? '').trim().replace(/#.*$/, '').replace(/[?&](utm_[a-z]+|ref|source|gh_src)=[^&]*/gi, '').replace(/\/+$/, '').toLowerCase();
 const str = (v: unknown, max = 20000): string | null => {
@@ -393,7 +394,7 @@ async function updateJob(db: D1Database, a: Args) {
   const bad = cols.filter((k) => !UPDATABLE.has(k));
   if (bad.length) throw new ToolError(`Ova polja ne mogu da se menjaju: ${bad.join(', ')}.`);
   if (set.status != null && !STATUSES.includes(set.status)) throw new ToolError(`Nepoznat status ${set.status}.`);
-  const exists = await db.prepare('SELECT id FROM jobs WHERE id = ?').bind(id).first();
+  const exists = await db.prepare('SELECT id, status FROM jobs WHERE id = ?').bind(id).first();
   if (!exists) throw new ToolError(`Oglas ${id} ne postoji.`);
   const extra: string[] = [];
   if ('cv_tailored' in set) extra.push(set.cv_tailored == null ? 'cv_tailored_at = NULL' : "cv_tailored_at = datetime('now')");
@@ -405,6 +406,12 @@ async function updateJob(db: D1Database, a: Args) {
   const stmts = [db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, event)];
   if (cols.length) stmts.unshift(db.prepare(sql).bind(...cols.map((k) => (set[k] == null || set[k] === '' ? null : set[k])), id));
   if (variant) stmts.push(db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, `CV verzija: ${variant}`));
+  if (set.status != null && set.status !== (exists as { status?: string }).status) {
+    // Same invariants as a manual change; explicit fields in this call still win (they are written first, side effects only fill gaps).
+    const fx = statusSideEffects(db, id, String(set.status), 'agent');
+    if (set.status === 'rejected' && ('todo' in set || 'follow_up_on' in set)) fx.shift();
+    stmts.splice(1, 0, ...fx);
+  }
   await db.batch(stmts);
   return { updated: true, job_id: id, fields: cols };
 }
@@ -461,22 +468,60 @@ async function logRun(db: D1Database, a: Args) {
   return { logged: true, run_id: r.meta.last_row_id };
 }
 
-const FORBIDDEN_TABLES = /\b(users|sessions|invites|d1_migrations|sqlite_master|sqlite_schema|_cf_kv|push_subscriptions)\b/i;
+const FORBIDDEN_TABLES = /\b(users|sessions|invites|d1_migrations|sqlite_master|sqlite_schema|sqlite_temp_master|_cf_kv|push_subscriptions)\b/i;
+/** app_settings keys that hold credentials: never readable or writable through the free-form tool. */
+const SECRET_KEYS = ['mcp_token', 'ics_token', 'vapid_keys', 'fathom', 'fire_gmail', 'fire_agent', 'gmail_bridge'];
+const SECRET_KEY_RX = new RegExp(`\\b(${SECRET_KEYS.join('|')}|fire_\\w+)\\b`, 'i');
 const FORBIDDEN_STMT = /^\s*(create|alter|drop|attach|detach|pragma|vacuum|reindex|analyze|begin|commit|rollback|savepoint|release)\b/i;
 
 /** Guard for the free-form tool: one statement, no schema, no auth tables, no jobs.notes. */
 export function guardSql(q: string): string | null {
-  const s = q.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').trim().replace(/;\s*$/, '');
+  // Normalize identifiers so "jobs", `jobs`, [jobs] and main.jobs are all checked as jobs.
+  const s = q.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').trim().replace(/;\s*$/, '')
+    .replace(/["`\[\]]/g, '').replace(/\b(main|temp)\./gi, '');
   if (!s) return 'Prazan upit.';
   if (s.replace(/'(?:[^']|'')*'/g, "''").includes(';')) return 'Samo JEDNA naredba po pozivu.';
   if (FORBIDDEN_STMT.test(s)) return 'Promena šeme i PRAGMA nisu dozvoljeni.';
   if (FORBIDDEN_TABLES.test(s)) return 'Tabele users, sessions, invites, d1_migrations i push_subscriptions nisu dostupne.';
   if (!/^\s*(select|with|insert|update|delete|replace)\b/i.test(s)) return 'Dozvoljeni su SELECT, INSERT, UPDATE, DELETE i REPLACE.';
-  const isUpd = /^\s*update\s+jobs\b/i.test(s) || /^\s*(insert|replace)\s+(or\s+\w+\s+)?into\s+jobs\b/i.test(s);
+  const writes = /\b(insert|replace|update|delete)\b/i.test(s.replace(/'(?:[^']|'')*'/g, "''")) && !/^\s*select\b/i.test(s);
+  // Checked anywhere in the statement, so a leading CTE (WITH …) cannot hide the real target.
+  const isUpd = /\bupdate\s+(or\s+\w+\s+)?jobs\b/i.test(s) || /\b(insert|replace)\s+(or\s+\w+\s+)?into\s+jobs\b/i.test(s);
   if (isUpd && /\bnotes\b/i.test(s.replace(/\btrust_notes\b/gi, ''))) return 'Kolona jobs.notes je samo Alexova.';
-  if (/^\s*delete\s+from\s+jobs\b/i.test(s)) return 'Za brisanje oglasa koristi close_job.';
-  if (/^\s*(update|delete)\b/i.test(s) && !/\bwhere\b/i.test(s)) return 'UPDATE i DELETE moraju imati WHERE.';
+  if (/\bdelete\s+from\s+jobs\b/i.test(s)) return 'Za brisanje oglasa koristi close_job.';
+  if (/\b(update|delete)\b/i.test(s) && writes) {
+    if (!/\bwhere\b/i.test(s)) return 'UPDATE i DELETE moraju imati WHERE.';
+    if (/\bwhere\s+(1|true|1\s*=\s*1|'[^']*'\s*=\s*'[^']*')\s*($|\)|order|limit|returning)/i.test(s)) return 'WHERE mora da bira konkretne redove.';
+  }
+  if (/\bapp_settings\b/i.test(s)) {
+    if (SECRET_KEY_RX.test(s)) return 'Ta podešavanja su tajna (tokeni i ključevi) i nisu dostupna.';
+    if (writes && !/\bkey\s*(=|in\b)/i.test(s)) return 'Izmena app_settings mora da navede key (key = ... ili key IN (...)).';
+    if (writes && /\bkey\s+(like|glob)\b/i.test(s)) return 'Izmena app_settings ne sme da koristi LIKE ili GLOB na key.';
+  }
   return null;
+}
+
+/** Current secret values, so any query result that carries one (aliased, joined, json_extract…) is masked. */
+async function secretValues(db: D1Database): Promise<string[]> {
+  const { results } = await db.prepare(`SELECT value FROM app_settings WHERE key IN (${SECRET_KEYS.map(() => '?').join(',')}) OR key LIKE 'fire\\_%' ESCAPE '\\'`).bind(...SECRET_KEYS).all<{ value: string }>();
+  const out: string[] = [];
+  for (const r of results ?? []) {
+    if (!r.value) continue;
+    out.push(r.value);
+    try { // JSON settings: mask every string inside too (privateKey, apiKey, secret…)
+      const walk = (v: unknown): void => { if (typeof v === 'string') out.push(v); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+      walk(JSON.parse(r.value));
+    } catch { /* plain string */ }
+  }
+  return out.filter((v) => v.length >= 12);
+}
+export function redactSecrets<T extends Record<string, unknown>>(rows: T[], secrets: string[]): T[] {
+  if (!secrets.length) return rows;
+  return rows.map((row) => {
+    const o: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(row)) o[k] = typeof v === 'string' && v.length >= 12 && secrets.some((sec) => v.includes(sec) || sec.includes(v)) ? '[skriveno]' : v;
+    return o as T;
+  });
 }
 
 async function runSql(db: D1Database, a: Args) {
@@ -484,10 +529,11 @@ async function runSql(db: D1Database, a: Args) {
   const why = guardSql(q);
   if (why) throw new ToolError(why);
   const params = Array.isArray(a.params) ? a.params.map((p: unknown) => (p === undefined ? null : typeof p === 'object' && p !== null ? JSON.stringify(p) : p)) : [];
+  if (/\bapp_settings\b/i.test(q) && params.some((p: unknown) => typeof p === 'string' && SECRET_KEY_RX.test(p))) throw new ToolError('Ta podešavanja su tajna (tokeni i ključevi) i nisu dostupna.');
   const stmt = db.prepare(q).bind(...params);
   if (/^\s*(select|with)\b/i.test(q)) {
     const { results } = await stmt.all();
-    const rows = results ?? [];
+    const rows = redactSecrets(results ?? [], await secretValues(db));
     return { rows: rows.slice(0, 200), truncated: rows.length > 200 ? `Prikazano 200 od ${rows.length}; suzi upit.` : undefined };
   }
   const r = await stmt.run();
@@ -502,18 +548,21 @@ const HANDLERS: Record<string, (db: D1Database, a: Args) => Promise<unknown>> = 
 
 // ---------------------------------------------------------------- transport
 
-async function dbForToken(env: Env, token: string): Promise<D1Database | null> {
+async function dbForToken(env: Env, token: string): Promise<{ db: D1Database; self: string[] } | null> {
   if (!/^[A-Za-z0-9_-]{24,}$/.test(token)) return null;
-  for (const { db } of allDbs(env)) {
+  for (const { db, key } of allDbs(env)) {
     const hit = await db.prepare("SELECT 1 AS x FROM app_settings WHERE key = 'mcp_token' AND value = ?").bind(token).first().catch(() => null);
-    if (hit) return db;
+    if (!hit) continue;
+    // Owners of this database: their own addresses must never be used to match a mail to a job.
+    const { results } = await (env.MAIN ?? env.DB).prepare("SELECT lower(email) AS email FROM users WHERE COALESCE(db, 'DB') = ?").bind(key).all<{ email: string }>().catch(() => ({ results: [] as { email: string }[] }));
+    return { db, self: (results ?? []).map((r) => r.email) };
   }
   return null;
 }
 
 const rpcError = (id: unknown, code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
-export async function handleRpc(db: D1Database, msg: Json): Promise<Json | null> {
+export async function handleRpc(db: D1Database, msg: Json, self: string[] = []): Promise<Json | null> {
   const id = msg.id;
   const method = String(msg.method ?? '');
   if (id === undefined || id === null) return null; // notification
@@ -537,7 +586,10 @@ export async function handleRpc(db: D1Database, msg: Json): Promise<Json | null>
     const fn = HANDLERS[name];
     if (!fn) return rpcError(id, -32602, `Nepoznat alat ${name}`);
     try {
-      const out = await fn(db, (p.arguments ?? {}) as Args);
+      const args = { ...((p.arguments ?? {}) as Args) };
+      delete args._self;
+      if (name === 'match_email') args._self = self;
+      const out = await fn(db, args);
       const text = typeof out === 'string' ? out : JSON.stringify(out);
       return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }] } };
     } catch (e) {
@@ -551,15 +603,15 @@ export async function handleRpc(db: D1Database, msg: Json): Promise<Json | null>
 export const mcpRoutes = new Hono<{ Bindings: Env }>();
 
 mcpRoutes.post('/mcp/:token', async (c) => {
-  const db = await dbForToken(c.env, c.req.param('token'));
-  if (!db) return c.json(rpcError(null, -32001, 'Nepoznat ili ugašen link.'), 401);
+  const hit = await dbForToken(c.env, c.req.param('token'));
+  if (!hit) return c.json(rpcError(null, -32001, 'Nepoznat ili ugašen link.'), 401);
   let body: unknown;
   try { body = await c.req.json(); } catch { return c.json(rpcError(null, -32700, 'Neispravan JSON'), 400); }
   if (Array.isArray(body)) {
-    const out = (await Promise.all(body.map((m) => handleRpc(db, m as Json)))).filter(Boolean);
+    const out = (await Promise.all(body.map((m) => handleRpc(hit.db, m as Json, hit.self)))).filter(Boolean);
     return out.length ? c.json(out) : c.body(null, 202);
   }
-  const res = await handleRpc(db, body as Json);
+  const res = await handleRpc(hit.db, body as Json, hit.self);
   return res ? c.json(res) : c.body(null, 202);
 });
 // No server-initiated stream: clients that try GET (SSE) get 405, as the spec allows.

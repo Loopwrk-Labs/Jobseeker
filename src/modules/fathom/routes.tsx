@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { later } from '../../lib/later';
 import { allDbs } from '../../lib/tenant';
 import type { Env, SessionUser } from '../../types';
 import { connect, disconnect, getConfig, verify, ingest, fetchContent } from './service';
@@ -37,7 +38,7 @@ fathomRoutes.post('/fathom/webhook', async (c) => {
   const { interviewId } = await ingest(c.env.DB, m);
   if (interviewId) {
     const iv = await c.env.DB.prepare('SELECT i.job_id, j.company FROM interviews i LEFT JOIN jobs j ON j.id = i.job_id WHERE i.id = ?').bind(interviewId).first<{ job_id: number | null; company: string | null }>();
-    c.executionCtx.waitUntil(
+    later(c, 
       sendPush(c.env.DB, {
         title: `🎙 Snimak intervjua stigao${iv?.company ? `: ${iv.company}` : ''}`,
         body: 'Transkript i rezime su u Jobseeker-u. Oceni intervju dok ti je sveže.',

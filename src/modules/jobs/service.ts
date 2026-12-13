@@ -132,7 +132,7 @@ export async function setStatus(db: D1Database, id: number, status: JobStatus, a
       .bind(status, today, addDaysISO(today, FOLLOW_UP_DAYS), id)
       .run();
   } else {
-    await db.prepare("UPDATE jobs SET status=?, updated_at=datetime('now') WHERE id=?").bind(status, id).run();
+    await db.batch([db.prepare("UPDATE jobs SET status=?, updated_at=datetime('now') WHERE id=?").bind(status, id), ...statusSideEffects(db, id, status)]);
   }
   await addEvent(db, id, actor, `Status: ${STATUS_LABEL[job.status]} → ${STATUS_LABEL[status]}`);
 }
@@ -185,4 +185,22 @@ export async function excludeJob(db: D1Database, id: number, reason: string | nu
 
 export async function deleteJob(db: D1Database, id: number): Promise<void> {
   await db.prepare('DELETE FROM jobs WHERE id = ?').bind(id).run();
+}
+
+/**
+ * What must always follow a status change, whoever makes it (agent, Kanban, stage buttons, calendar):
+ * rejected → rejection row, no open task or follow-up date; interview/offer → applied date kept, no follow-up date.
+ */
+export function statusSideEffects(db: D1Database, id: number, status: string, source: 'manual' | 'agent' = 'manual'): D1PreparedStatement[] {
+  if (status === 'rejected') {
+    return [
+      db.prepare("UPDATE jobs SET todo = NULL, todo_due = NULL, follow_up_on = NULL WHERE id = ?").bind(id),
+      db.prepare(`INSERT OR IGNORE INTO rejections (job_id, received_on, stage, source)
+        SELECT id, ?, CASE WHEN stage = 'final' THEN 'final' WHEN stage IN ('screen','task','interview') THEN 'interview' ELSE 'application' END, ? FROM jobs WHERE id = ?`).bind(todayISO(), source, id),
+    ];
+  }
+  if (status === 'interview' || status === 'offer') {
+    return [db.prepare('UPDATE jobs SET applied_at = COALESCE(applied_at, ?), follow_up_on = NULL WHERE id = ?').bind(todayISO(), id)];
+  }
+  return [];
 }

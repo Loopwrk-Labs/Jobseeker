@@ -1,16 +1,26 @@
 import { Hono } from 'hono';
+import { later } from '../../lib/later';
 import type { Env, SessionUser, JobStatus } from '../../types';
 import { STATUSES, STATUS_LABEL, STATUS_COLOR } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
 import { Flash, safeUrl } from '../../views/helpers';
 import { localToUtc, utcToLocal, fmtWhen } from '../../lib/tz';
 import { upcomingInterviews, pastInterviews, icsToken, buildIcs, allInterviews, extrasFor, avgRating, RATINGS, FEELINGS, type InterviewRow, type FeedbackRow, type RecordingRow } from './service';
+import { statusSideEffects } from '../jobs/service';
 import { raw } from 'hono/html';
 import { renderMarkdown } from '../../lib/markdown';
 import { AskClaude, PROMPTS } from '../../lib/claude';
 import { getConfig } from '../fathom/service';
 import { fmtDateTime } from '../../views/helpers';
 import { safeBack } from '../../lib/safe';
+
+/** Constant-time comparison, so response time does not reveal how much of the token matched. */
+function sameToken(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 
 type Vars = { user: SessionUser | null };
 export const calendarRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -198,7 +208,7 @@ export function InterviewForm({ r, jobId, jobs, back, defaultStart }: { r?: Inte
 
 const TZ = 'Europe/Belgrade';
 const dayKey = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
-const hhmm = (iso: string) => new Intl.DateTimeFormat('sr-Latn-RS', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
+const hhmm = (iso: string) => new Intl.DateTimeFormat('sr-Latn-RS', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 const MONTHS = ['januar', 'februar', 'mart', 'april', 'maj', 'jun', 'jul', 'avgust', 'septembar', 'oktobar', 'novembar', 'decembar'];
 const WD = ['pon', 'uto', 'sre', 'čet', 'pet', 'sub', 'ned'];
 
@@ -465,7 +475,8 @@ async function saveInterview(c: any, id: number | null) {
   else {
     await db.prepare('INSERT INTO interviews (job_id, title, starts_at, duration_min, location, with_whom, notes) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(...vals).run();
     if (jobId) {
-      await db.prepare(`UPDATE jobs SET status='interview', updated_at=datetime('now') WHERE id=? AND status IN ('review','ready','applied')`).bind(jobId).run();
+      const moved = await db.prepare(`UPDATE jobs SET status='interview', updated_at=datetime('now') WHERE id=? AND status IN ('review','ready','applied')`).bind(jobId).run();
+      if (moved.meta.changes) await db.batch(statusSideEffects(db, jobId, 'interview'));
       await db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, ?, ?)").bind(jobId, c.get('user')?.name ?? 'Alex', `Zakazan intervju: ${s(b.title) ?? 'Intervju'}, ${fmtWhen(startsAt)}`).run();
     }
   }
@@ -490,11 +501,11 @@ calendarRoutes.post('/interviews/:id/delete', async (c) => {
 calendarRoutes.get('/calendar.ics', async (c) => {
   const t = c.req.query('t') ?? '';
   const token = await icsToken(c.env.DB);
-  if (!t || t.length !== token.length || t !== token) return c.text('Not found', 404);
+  if (!t || !sameToken(t, token)) return c.text('Not found', 404);
   const rows = await allInterviews(c.env.DB);
   // Pamti kad je kalendar povučen (Google Calendar importer), za status na stranici Veze.
   if (/google|calendar|ical|dav/i.test(c.req.header('user-agent') ?? '')) {
-    c.executionCtx.waitUntil(
+    later(c, 
       c.env.DB.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('ics_last_fetch', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(new Date().toISOString()).run(),
     );
   }
