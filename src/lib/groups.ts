@@ -71,7 +71,8 @@ export const nextColor = (groups: SearchGroup[]) => COLORS.find((c) => !groups.s
 export function groupOfJob(groups: SearchGroup[], groupLine: string | null | undefined, level: string): SearchGroup | null {
   const g = String(groupLine ?? '').toLowerCase().trim();
   if (g) {
-    const exact = groups.find((x) => g === x.name.toLowerCase() || g.startsWith(x.name.toLowerCase()));
+    // Exact name, or the name followed by a non-letter („Mid. Part-time…“), never „Middle…“ for „Mid“.
+    const exact = groups.find((x) => g === x.name.toLowerCase()) ?? groups.find((x) => g.startsWith(x.name.toLowerCase()) && !/[\p{L}\p{N}]/u.test(g.charAt(x.name.length)));
     if (exact) return exact;
     if (g.includes('junior')) return groups.find((x) => x.level === 'junior') ?? null;
   }
@@ -81,5 +82,6 @@ export function groupOfJob(groups: SearchGroup[], groupLine: string | null | und
 /** Find a group by the name the agent passes to add_job (tolerant: name, id or legacy title). */
 export function findGroup(groups: SearchGroup[], name: string): SearchGroup | null {
   const n = String(name ?? '').trim().toLowerCase();
-  return groups.find((g) => g.name.toLowerCase() === n || g.id === n) ?? groups.find((g) => n.startsWith(g.name.toLowerCase()) || g.name.toLowerCase().startsWith(n)) ?? null;
+  if (!n) return null;
+  return groups.find((g) => g.name.toLowerCase() === n || g.id === n) ?? groups.find((g) => n.startsWith(g.name.toLowerCase()) && !/[\p{L}\p{N}]/u.test(n.charAt(g.name.length))) ?? null;
 }

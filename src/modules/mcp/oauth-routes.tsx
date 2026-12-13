@@ -140,6 +140,6 @@ oauthRoutes.post('/oauth/token', async (c) => {
   try {
     form = ct.includes('json') ? await c.req.json() : (Object.fromEntries(Object.entries(await c.req.parseBody()).map(([k, v]) => [k, String(v)])) as Record<string, string>);
   } catch { /* empty */ }
-  const r = await tokenExchange(c.env, c.env.DB, form);
+  const r = await tokenExchange(c.env, c.env.MAIN ?? c.env.DB, form); // signing key lives in the owner's DB, whoever calls
   return c.json(r.body, r.status as 200 | 400, { ...cors, 'cache-control': 'no-store' });
 });

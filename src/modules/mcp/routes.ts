@@ -16,7 +16,8 @@ import { allDbs } from '../../lib/tenant';
 import { todayISO } from '../../lib/format';
 import { findGroup, getGroups, groupKey, LEVEL_NAME, LEVEL_RANK } from '../../lib/groups';
 import { dbForBearer } from './oauth';
-import { agentSetup, testerProcedure } from './setup';
+import { agentSetup } from './setup';
+import testerProcedureMd from '../../seed/procedure-tester.md';
 import { excludeJob, statusSideEffects } from '../jobs/service';
 import { KINDS_IN, KINDS_OUT, MailError, checkJobs, cvStats, gmailQuery, higherActive, levelRank, matchEmail, normProcess, recordEmail } from './mail';
 
@@ -260,12 +261,8 @@ async function readRules(db: D1Database, a: Args): Promise<string> {
   const keys: string[] = wanted.flatMap((k) => (k === 'groups' ? groupKeys : all.includes(k) ? [k] : []));
   const { results } = await db.prepare(`SELECT key, value FROM app_settings WHERE key IN (${keys.map(() => '?').join(',')})`).bind(...keys).all<{ key: string; value: string }>();
   const byKey = new Map((results ?? []).map((r) => [r.key, r.value]));
-  // Testers without their own Postupak get the owner's, adapted (the agent rules stay in one place).
-  const cx = a._ctx as RpcCtx | undefined;
-  if (keys.includes('procedure') && !byKey.get('procedure') && cx && cx.key !== 'DB' && cx.env?.DB) {
-    const own = await (cx.env.MAIN ?? cx.env.DB).prepare("SELECT value FROM app_settings WHERE key = 'procedure'").first<{ value: string }>().catch(() => null);
-    if (own?.value) byKey.set('procedure', testerProcedure(own.value));
-  }
+  // Testers without their own Postupak get a generic one. Never the owner's: it holds his personal data (phone, career, CV).
+  if (keys.includes('procedure') && !byKey.get('procedure')) byKey.set('procedure', testerProcedureMd);
   const out: string[] = [];
   for (const k of keys) {
     let v = byKey.get(k) ?? '(prazno)';

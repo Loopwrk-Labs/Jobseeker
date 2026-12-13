@@ -42,10 +42,3 @@ export function agentSetup(a: Args) {
     ],
   };
 }
-
-/** For testers without their own Postupak: the owner's, minus what is only about him. */
-export function testerProcedure(ownerProcedure: string | null | undefined): string {
-  const parts = String(ownerProcedure ?? '').split(/\n(?=#{1,3} )/);
-  const kept = parts.filter((p) => !/quickbase|loopwrk/i.test(p.split('\n')[0]));
-  return `NAPOMENA: Ovaj Postupak je napisan za vlasnika aplikacije (Alex). Za tebe „Alex“ znači korisnika ove baze (vidi profile). Lična pravila o Alexovim rezultatima, firmi i platformama ne važe; važe kriterijumi i profil ovog korisnika.\n\n${kept.join('\n')}`;
-}

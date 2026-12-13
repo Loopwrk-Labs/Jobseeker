@@ -26,7 +26,7 @@ export async function listJobs(db: D1Database, f: JobFilter = {}): Promise<JobRo
   if (f.group?.id === 'head') where.push("level = 'head'");
   else if (f.group?.id === 'mid') where.push("level = 'mid' AND COALESCE(risks, '') NOT LIKE '%Grupa: Junior%'");
   else if (f.group?.id === 'junior') where.push("COALESCE(risks, '') LIKE '%Grupa: Junior%'");
-  else if (f.group) { where.push("COALESCE(risks, '') LIKE ?"); args.push(`%Grupa: ${f.group.name}%`); }
+  else if (f.group) { where.push("instr(COALESCE(risks, ''), ?) > 0"); args.push(`Grupa: ${f.group.name}`); }
   if (f.platform) {
     where.push('platform_id = ?');
     args.push(f.platform);

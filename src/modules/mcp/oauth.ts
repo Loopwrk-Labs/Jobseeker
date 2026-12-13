@@ -143,7 +143,7 @@ export async function tokenExchange(env: Env, main: D1Database, form: Record<str
 export async function dbForBearer(env: Env, header: string | undefined): Promise<{ key: string; db: D1Database } | null> {
   const m = String(header ?? '').match(/^Bearer\s+(\S+)$/i);
   if (!m) return null;
-  const c = await verify(env.DB, m[1], 'access');
+  const c = await verify(env.MAIN ?? env.DB, m[1], 'access');
   const db = c ? dbFor(env, c.k) : null;
   if (!c || !db || (await fingerprint(db)) !== c.v) return null;
   return { key: c.k, db };

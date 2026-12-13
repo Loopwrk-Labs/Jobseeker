@@ -173,13 +173,19 @@ searchRoutes.post('/search/:id', async (c) => {
   const groups = await getGroups(db);
   const g = groups.find((x) => x.id === id);
   if (!g) return c.redirect('/search');
-  const name = String(body.name ?? '').trim().slice(0, 40) || g.name;
+  let name = String(body.name ?? '').trim().replace(/[\r\n]+/g, ' ').slice(0, 40) || g.name;
+  // Names must stay unique: the agent and the „Grupa: …“ lines tell groups apart by name.
+  if (groups.some((x) => x.id !== g.id && x.name.toLowerCase() === name.toLowerCase())) name = g.name;
   const level = (['head', 'mid', 'junior'] as const).find((x) => x === body.level) ?? g.level;
   await setSetting(db, groupKey(g.id), value);
   await saveGroups(db, groups.map((x) => (x.id === g.id ? { ...x, name, level } : x)));
   // Renaming: keep existing jobs in the group by updating their „Grupa: …“ line.
   if (name !== g.name) {
-    await db.prepare("UPDATE jobs SET risks = replace(risks, ?, ?) WHERE risks LIKE ?").bind(`Grupa: ${g.name}`, `Grupa: ${name}`, `%Grupa: ${g.name}%`).run();
+    // Only whole lines „Grupa: <old name>“ (not „Grupa: <old name>X“).
+    const { results } = await db.prepare("SELECT id, risks FROM jobs WHERE instr(risks, ?) > 0").bind(`Grupa: ${g.name}`).all<{ id: number; risks: string }>();
+    const rx = new RegExp(`^Grupa: ${g.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[.\n])`, 'm');
+    const upd = (results ?? []).filter((r) => rx.test(r.risks)).map((r) => db.prepare('UPDATE jobs SET risks = ? WHERE id = ?').bind(r.risks.replace(rx, `Grupa: ${name}`), r.id));
+    for (let i = 0; i < upd.length; i += 50) await db.batch(upd.slice(i, i + 50));
   }
   return c.redirect(`/search/${g.id}?ok=1`);
 });

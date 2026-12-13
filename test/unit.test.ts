@@ -90,7 +90,7 @@ describe('cvName', () => {
 });
 
 import { allowedRedirect } from '../src/modules/mcp/oauth';
-import { testerProcedure, agentSetup } from '../src/modules/mcp/setup';
+import { agentSetup } from '../src/modules/mcp/setup';
 describe('AI connection', () => {
   it('only Claude/ChatGPT/localhost redirects', () => {
     expect(allowedRedirect('https://claude.ai/api/mcp/auth_callback')).toBe(true);
@@ -98,11 +98,6 @@ describe('AI connection', () => {
     expect(allowedRedirect('http://localhost:6274/cb')).toBe(true);
     expect(allowedRedirect('https://evil.com/claude.ai')).toBe(false);
     expect(allowedRedirect('https://claude.ai.evil.com/cb')).toBe(false);
-  });
-  it('tester procedure drops owner-only sections', () => {
-    const out = testerProcedure('# POSTUPAK\nx\n# Linkovi sa Quickbase Community-ja\nqb\n# Odbijenice\nr');
-    expect(out).toContain('# Odbijenice');
-    expect(out).not.toContain('qb');
   });
   it('agent_setup gives run instructions', () => {
     expect(String((agentSetup({ which: 'mali' }) as any).instructions)).toContain('gmail_query');
@@ -125,5 +120,13 @@ describe('search groups', () => {
   it('custom junior group ranks below mid', () => {
     expect(levelRank('mid', 'Grupa: Ops support\nnešto', gs)).toBe(1);
     expect(levelRank('mid', 'Grupa: Nešto drugo', gs)).toBe(2);
+  });
+});
+describe('group matching edges', () => {
+  const gs = [{ id: 'mid', name: 'Mid', level: 'mid' as const, color: '' }, { id: 'g1', name: 'Middle office', level: 'junior' as const, color: '' }];
+  it('Mid does not swallow Middle office', () => {
+    expect(groupOfJob(gs, 'Middle office', 'mid')?.id).toBe('g1');
+    expect(findGroup(gs, 'mid')?.id).toBe('mid');
+    expect(findGroup(gs, 'M')).toBeNull();
   });
 });
