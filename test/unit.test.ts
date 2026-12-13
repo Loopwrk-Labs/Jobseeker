@@ -88,3 +88,23 @@ describe('import URL guard', () => {
 describe('cvName', () => {
   it('reads the first heading', () => expect(cvName('# Ana Anić\nPM')).toBe('Ana Anić'));
 });
+
+import { allowedRedirect } from '../src/modules/mcp/oauth';
+import { testerProcedure, agentSetup } from '../src/modules/mcp/setup';
+describe('AI connection', () => {
+  it('only Claude/ChatGPT/localhost redirects', () => {
+    expect(allowedRedirect('https://claude.ai/api/mcp/auth_callback')).toBe(true);
+    expect(allowedRedirect('https://chatgpt.com/connector_platform_oauth_redirect')).toBe(true);
+    expect(allowedRedirect('http://localhost:6274/cb')).toBe(true);
+    expect(allowedRedirect('https://evil.com/claude.ai')).toBe(false);
+    expect(allowedRedirect('https://claude.ai.evil.com/cb')).toBe(false);
+  });
+  it('tester procedure drops owner-only sections', () => {
+    const out = testerProcedure('# POSTUPAK\nx\n# Linkovi sa Quickbase Community-ja\nqb\n# Odbijenice\nr');
+    expect(out).toContain('# Odbijenice');
+    expect(out).not.toContain('qb');
+  });
+  it('agent_setup gives run instructions', () => {
+    expect(String((agentSetup({ which: 'mali' }) as any).instructions)).toContain('gmail_query');
+  });
+});

@@ -14,6 +14,8 @@ import { Hono } from 'hono';
 import type { Env } from '../../types';
 import { allDbs } from '../../lib/tenant';
 import { todayISO } from '../../lib/format';
+import { dbForBearer } from './oauth';
+import { agentSetup, testerProcedure } from './setup';
 import { excludeJob, statusSideEffects } from '../jobs/service';
 import { KINDS_IN, KINDS_OUT, MailError, checkJobs, cvStats, gmailQuery, higherActive, levelRank, matchEmail, normProcess, recordEmail } from './mail';
 
@@ -186,6 +188,11 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {} },
   },
   {
+    name: 'agent_setup',
+    description: 'Podešavanje i pokretanje Jobseeker agenata. Bez argumenata: uputstvo kako da napraviš mali i veliki agent za korisnika. which="mali" ili "veliki": tačno uputstvo za to pokretanje (uvek ga pozovi na početku zakazanog zadatka). done=[...]: javi aplikaciji šta si napravio.',
+    inputSchema: { type: 'object', properties: { which: { type: 'string', enum: ['mali', 'veliki'] }, done: { type: 'array', items: { type: 'string' } }, scheduled: { type: 'boolean' } } },
+  },
+  {
     name: 'gmail_query',
     description: 'PRVI korak Gmail provere: vraća tačan Gmail upit za ovo pokretanje (od prethodnog pokretanja, sa preklapanjem). Ne sastavljaj datume sam.',
     inputSchema: { type: 'object', properties: {} },
@@ -247,6 +254,12 @@ async function readRules(db: D1Database, a: Args): Promise<string> {
   const keys: string[] = Array.isArray(a.keys) && a.keys.length ? a.keys.filter((k: string) => all.includes(k)) : all;
   const { results } = await db.prepare(`SELECT key, value FROM app_settings WHERE key IN (${keys.map(() => '?').join(',')})`).bind(...keys).all<{ key: string; value: string }>();
   const byKey = new Map((results ?? []).map((r) => [r.key, r.value]));
+  // Testers without their own Postupak get the owner's, adapted (the agent rules stay in one place).
+  const cx = a._ctx as RpcCtx | undefined;
+  if (keys.includes('procedure') && !byKey.get('procedure') && cx && cx.key !== 'DB' && cx.env?.DB) {
+    const own = await (cx.env.MAIN ?? cx.env.DB).prepare("SELECT value FROM app_settings WHERE key = 'procedure'").first<{ value: string }>().catch(() => null);
+    if (own?.value) byKey.set('procedure', testerProcedure(own.value));
+  }
   const out: string[] = [];
   for (const k of keys) {
     let v = byKey.get(k) ?? '(prazno)';
@@ -470,7 +483,7 @@ async function logRun(db: D1Database, a: Args) {
 
 const FORBIDDEN_TABLES = /\b(users|sessions|invites|d1_migrations|sqlite_master|sqlite_schema|sqlite_temp_master|_cf_kv|push_subscriptions)\b/i;
 /** app_settings keys that hold credentials: never readable or writable through the free-form tool. */
-const SECRET_KEYS = ['mcp_token', 'ics_token', 'vapid_keys', 'fathom', 'fire_gmail', 'fire_agent', 'gmail_bridge'];
+const SECRET_KEYS = ['oauth_key', 'mcp_token', 'ics_token', 'vapid_keys', 'fathom', 'fire_gmail', 'fire_agent', 'gmail_bridge'];
 const SECRET_KEY_RX = new RegExp(`\\b(${SECRET_KEYS.join('|')}|fire_\\w+)\\b`, 'i');
 const FORBIDDEN_STMT = /^\s*(create|alter|drop|attach|detach|pragma|vacuum|reindex|analyze|begin|commit|rollback|savepoint|release)\b/i;
 
@@ -543,26 +556,40 @@ async function runSql(db: D1Database, a: Args) {
 const HANDLERS: Record<string, (db: D1Database, a: Args) => Promise<unknown>> = {
   read_rules: readRules, list_jobs: listJobs, is_known: (db, a) => isKnown(db, a), add_job: addJob, update_job: updateJob, close_job: closeJob,
   exclude, platform_checked: platformChecked, add_lesson: addLesson, log_run: logRun, sql: runSql,
+  agent_setup: async (db, a) => {
+    if (Array.isArray(a.done)) {
+      const v = JSON.stringify({ done: a.done.map(String).slice(0, 4), scheduled: a.scheduled !== false, at: new Date().toISOString() });
+      await db.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('agents_ready', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(v).run();
+      return { saved: true, note: 'Aplikacija sada pokazuje da agenti rade. Napiši korisniku kratak rezime.' };
+    }
+    return agentSetup(a);
+  },
   match_email: matchEmail, record_email: recordEmail, check_jobs: (db) => checkJobs(db), gmail_query: (db) => gmailQuery(db), cv_stats: async (db) => ({ variants: await cvStats(db), note: 'Kad jedna verzija za istu grupu ima bar ~10 prijava i jasno bolji odziv, koristi nju.' }),
 };
 
 // ---------------------------------------------------------------- transport
 
-async function dbForToken(env: Env, token: string): Promise<{ db: D1Database; self: string[] } | null> {
+export type RpcCtx = { db: D1Database; key: string; self: string[]; env: Env };
+async function selfEmails(env: Env, key: string): Promise<string[]> {
+  const { results } = await (env.MAIN ?? env.DB).prepare("SELECT lower(email) AS email FROM users WHERE COALESCE(db, 'DB') = ?").bind(key).all<{ email: string }>().catch(() => ({ results: [] as { email: string }[] }));
+  return (results ?? []).map((r) => r.email);
+}
+async function dbForToken(env: Env, token: string): Promise<RpcCtx | null> {
   if (!/^[A-Za-z0-9_-]{24,}$/.test(token)) return null;
   for (const { db, key } of allDbs(env)) {
     const hit = await db.prepare("SELECT 1 AS x FROM app_settings WHERE key = 'mcp_token' AND value = ?").bind(token).first().catch(() => null);
     if (!hit) continue;
     // Owners of this database: their own addresses must never be used to match a mail to a job.
-    const { results } = await (env.MAIN ?? env.DB).prepare("SELECT lower(email) AS email FROM users WHERE COALESCE(db, 'DB') = ?").bind(key).all<{ email: string }>().catch(() => ({ results: [] as { email: string }[] }));
-    return { db, self: (results ?? []).map((r) => r.email) };
+    return { db, key, self: await selfEmails(env, key), env };
   }
   return null;
 }
 
 const rpcError = (id: unknown, code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
-export async function handleRpc(db: D1Database, msg: Json, self: string[] = []): Promise<Json | null> {
+export async function handleRpc(ctx: RpcCtx | D1Database, msg: Json): Promise<Json | null> {
+  const cx: RpcCtx = 'prepare' in ctx ? { db: ctx, key: 'DB', self: [], env: {} as Env } : ctx;
+  const db = cx.db;
   const id = msg.id;
   const method = String(msg.method ?? '');
   if (id === undefined || id === null) return null; // notification
@@ -574,7 +601,7 @@ export async function handleRpc(db: D1Database, msg: Json, self: string[] = []):
         protocolVersion: typeof p.protocolVersion === 'string' ? p.protocolVersion : PROTOCOL,
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'jobseeker', version: '1.0.0' },
-        instructions: 'Jobseeker: alati za agenta za traženje posla. Počni sa read_rules. Pre otvaranja kandidata pozovi is_known za sve odjednom. Nove oglase upisuj samo kroz add_job, zatvorene kroz close_job, izmene kroz update_job. Gmail: gmail_query daje tačan upit; svaki mejl o oglasu: match_email pa record_email (jedan poziv po mejlu). Posle ishoda prijave add_lesson; pred kraj check_jobs, pa log_run. Nikad ne šalji mejlove ni prijave.',
+        instructions: 'Jobseeker: alati za agenta za traženje posla. Ako korisnik traži da podesiš ili pokreneš agente, pozovi agent_setup. Inače počni sa read_rules. Pre otvaranja kandidata pozovi is_known za sve odjednom. Nove oglase upisuj samo kroz add_job, zatvorene kroz close_job, izmene kroz update_job. Gmail: gmail_query daje tačan upit; svaki mejl o oglasu: match_email pa record_email (jedan poziv po mejlu). Posle ishoda prijave add_lesson; pred kraj check_jobs, pa log_run. Nikad ne šalji mejlove ni prijave.',
       },
     };
   }
@@ -587,8 +614,9 @@ export async function handleRpc(db: D1Database, msg: Json, self: string[] = []):
     if (!fn) return rpcError(id, -32602, `Nepoznat alat ${name}`);
     try {
       const args = { ...((p.arguments ?? {}) as Args) };
-      delete args._self;
-      if (name === 'match_email') args._self = self;
+      for (const k of Object.keys(args)) if (k.startsWith('_')) delete args[k];
+      if (name === 'match_email') args._self = cx.self;
+      if (name === 'read_rules' || name === 'agent_setup') args._ctx = cx;
       const out = await fn(db, args);
       const text = typeof out === 'string' ? out : JSON.stringify(out);
       return { jsonrpc: '2.0', id, result: { content: [{ type: 'text', text }] } };
@@ -605,15 +633,30 @@ export const mcpRoutes = new Hono<{ Bindings: Env }>();
 mcpRoutes.post('/mcp/:token', async (c) => {
   const hit = await dbForToken(c.env, c.req.param('token'));
   if (!hit) return c.json(rpcError(null, -32001, 'Nepoznat ili ugašen link.'), 401);
+  return serveRpc(c, hit);
+});
+
+// One link for everyone: …/mcp with OAuth (Claude and ChatGPT ask the user to sign in and click „Dozvoli“).
+mcpRoutes.post('/mcp', async (c) => {
+  const b = await dbForBearer(c.env, c.req.header('authorization'));
+  const meta = `${new URL(c.req.url).origin}/.well-known/oauth-protected-resource`;
+  if (!b) return c.json(rpcError(null, -32001, 'Potrebna je prijava.'), 401, { 'www-authenticate': `Bearer resource_metadata="${meta}"`, 'access-control-allow-origin': '*', 'access-control-expose-headers': 'www-authenticate' });
+  await b.db.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('ai_last_call', datetime('now'), datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at WHERE app_settings.updated_at < datetime('now', '-5 minutes')").run().catch(() => null);
+  return serveRpc(c, { db: b.db, key: b.key, self: await selfEmails(c.env, b.key), env: c.env });
+});
+mcpRoutes.get('/mcp', (c) => c.body(null, 405, { Allow: 'POST' }));
+mcpRoutes.options('/mcp', (c) => c.body(null, 204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id', 'access-control-allow-methods': 'POST, OPTIONS' }));
+
+async function serveRpc(c: any, hit: RpcCtx) {
   let body: unknown;
   try { body = await c.req.json(); } catch { return c.json(rpcError(null, -32700, 'Neispravan JSON'), 400); }
   if (Array.isArray(body)) {
-    const out = (await Promise.all(body.map((m) => handleRpc(hit.db, m as Json, hit.self)))).filter(Boolean);
+    const out = (await Promise.all(body.map((m: unknown) => handleRpc(hit, m as Json)))).filter(Boolean);
     return out.length ? c.json(out) : c.body(null, 202);
   }
-  const res = await handleRpc(hit.db, body as Json, hit.self);
+  const res = await handleRpc(hit, body as Json);
   return res ? c.json(res) : c.body(null, 202);
-});
+}
 // No server-initiated stream: clients that try GET (SSE) get 405, as the spec allows.
 mcpRoutes.get('/mcp/:token', (c) => c.body(null, 405, { Allow: 'POST' }));
 mcpRoutes.delete('/mcp/:token', (c) => c.body(null, 405, { Allow: 'POST' }));

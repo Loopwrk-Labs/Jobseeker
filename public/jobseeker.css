@@ -1645,3 +1645,15 @@ html[data-private] :is([data-pii],.co,.jt-co,.job-co-line,.salary-offer,.mr-body
 html[data-private] :is(.prose,.prewrap,.dc-text,.dc-clip,.dc-list li,.dc-row .v,.trust-signals li,.dz-next-s,.todo-t,.sp-l,.fu-row,
   .ml-top b,.ml-subj,.ml-snip,.next-step .v,.rej-reason,.rej-msg,a.host,.v>a[href^="http"],.calx-e,.as-co,.as-res,.ag-sum,.cv-doc,.cv-tailor,.cvl-url){filter:blur(6px);user-select:none}
 html[data-private] .content :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=search]),textarea){filter:blur(5px)}
+
+/* Poveži AI (onboarding + Agent strana za testere) */
+.cn{display:grid;gap:14px;margin:6px 0 4px}
+.cn-step{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:14px;border-radius:14px;background:var(--glass)}
+.cn-n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:1px solid var(--line);color:var(--ink-dim)}
+.cn-n.ok{background:#54b948;border-color:#54b948;color:#0c2309}
+.cn-body h3{margin:2px 0 6px;font-size:1rem}
+.cn-body p{margin:6px 0;font-size:.9rem}
+.cn-ol{margin:0 0 10px;padding-left:1.1rem;font-size:.9rem;line-height:1.55;color:var(--ink-dim)}
+.cn-link{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.cn-link code{font-size:.85rem;padding:6px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--line);word-break:break-all}
+.cn-ok{color:#54b948;font-weight:600}

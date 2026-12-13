@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { ConnectAI, aiStatus } from './connect';
 import type { Env, SessionUser } from '../../types';
 import { getSetting, setSetting } from '../settings/service';
 import { vocative } from '../../lib/vocative';
@@ -35,7 +36,8 @@ const STEPS = [
   ['cilj', 'Šta tražiš'],
   ['platforme', 'Platforme'],
   ['ai', 'Tvoj AI'],
-  ['kraj', 'Gotovo'],
+  ['kraj', 'Pregled'],
+  ['povezi', 'Poveži AI'],
 ] as const;
 type Step = (typeof STEPS)[number][0];
 const isStep = (v: unknown): v is Step => STEPS.some(([k]) => k === v);
@@ -311,7 +313,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
   if (step === 'cv') {
     return c.html(
       <Shell user={user} step="cv">
-        <div class="ob-kicker">Korak 1 od 6</div>
+        <div class="ob-kicker">Korak 1 od 7</div>
         <h1 class="ob-h">Dobro došao, {first}.</h1>
         <p class="ob-lede">Kreni od CV-a. Pročitam ga i popunim tvoj profil, a ti samo proveriš. Na osnovu njega agent kasnije piše prijave, pa iz CV-a uzima samo ono što zaista piše u njemu.</p>
         <form method="post" action="/onboarding/cv" enctype="multipart/form-data" class="ob-form" id="obCv">
@@ -335,7 +337,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
   if (step === 'cilj') {
     return c.html(
       <Shell user={user} step="cilj">
-        <div class="ob-kicker">Korak 3 od 6</div>
+        <div class="ob-kicker">Korak 3 od 7</div>
         <h1 class="ob-h">Šta tražiš?</h1>
         <p class="ob-lede">Ovo agent koristi kao filter. Sve kasnije možeš da promeniš u Agent → Grupe pretrage.</p>
         <form method="post" action="/onboarding/cilj" class="ob-form">
@@ -371,7 +373,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
     const fromCv = !!d.cvParsed;
     return c.html(
       <Shell user={user} step="iskustvo">
-        <div class="ob-kicker">Korak 2 od 6</div>
+        <div class="ob-kicker">Korak 2 od 7</div>
         <h1 class="ob-h">Tvoje iskustvo, tvojim rečima.</h1>
         <p class="ob-lede">{fromCv ? 'Popunio sam ovo iz tvog CV-a. Samo proveri i ispravi ako nešto ne štima.' : 'Popuni ukratko.'} Agent u prijavama koristi samo ono što ovde piše i ništa ne izmišlja, pa su rezultati najvažniji deo.</p>
         <form method="post" action="/onboarding/iskustvo" class="ob-form">
@@ -396,7 +398,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
     const groups = [...new Set((results ?? []).map((p) => p.kind))];
     return c.html(
       <Shell user={user} step="platforme">
-        <div class="ob-kicker">Korak 4 od 6</div>
+        <div class="ob-kicker">Korak 4 od 7</div>
         <h1 class="ob-h">Gde da agent traži?</h1>
         <p class="ob-lede">Uključene su platforme koje se najčešće isplate. Isključi ono što ti ne treba; kasnije sve menjaš u Agent → Platforme.</p>
         <form method="post" action="/onboarding/platforme" class="ob-form">
@@ -414,19 +416,36 @@ onboardingRoutes.get('/onboarding', async (c) => {
   if (step === 'ai') {
     const AIS: [string, string, string][] = [
       ['claude', 'Claude', 'Besplatan nalog radi; Pro je bolji za redovno pokretanje.'],
-      ['chatgpt', 'ChatGPT', 'Potreban Plus ili Pro, sa uključenim Developer mode.'],
+      ['chatgpt', 'ChatGPT', 'Potreban Plus ili Pro i ChatGPT na webu; agente pokrećeš porukom.'],
       ['other', 'Nešto drugo', 'Javi Alexu koji AI koristiš.'],
     ];
     return c.html(
       <Shell user={user} step="ai">
-        <div class="ob-kicker">Korak 5 od 6</div>
+        <div class="ob-kicker">Korak 5 od 7</div>
         <h1 class="ob-h">Koji AI koristiš?</h1>
         <p class="ob-lede">Agent radi u tvom AI nalogu, ne u Alexovom: tvoj Claude ili ChatGPT dobije vezu sa tvojim Jobseekerom, traži oglase i upisuje ih ovde. Tako troši tvoje tokene i vidi samo tvoje podatke.</p>
         <form method="post" action="/onboarding/ai" class="ob-form">
           <div class="ob-group">{AIS.map(([k, t, h]) => <Rad name="ai" value={k} label={`${t} · ${h}`} on={(d.ai ?? 'claude') === k} />)}</div>
-          <div class="ob-note">Vezu povezuješ posle onboardinga, na stranici Agent, za par klikova (stiže uskoro). Do tada sve ostalo u aplikaciji radi: dodaj oglase ručno, prati prijave, kalendar i platu.</div>
+          <div class="ob-note">Posle pregleda profila povezuješ svoj AI u tri klika: dodaš link, klikneš „Dozvoli“ i pokreneš agente jednom porukom. Ne moraš ništa da znaš o agentima.</div>
           <Nav back="platforme" />
         </form>
+      </Shell>,
+    );
+  }
+
+  if (step === 'povezi') {
+    const st = await aiStatus(db);
+    const origin = new URL(c.req.url).origin;
+    return c.html(
+      <Shell user={user} step="povezi">
+        <div class="ob-kicker">Korak 7 od 7</div>
+        <h1 class="ob-h">Poveži svoj AI, {first}</h1>
+        <p class="ob-lede">Agenti rade u tvom {d.ai === 'chatgpt' ? 'ChatGPT' : 'Claude'} nalogu: traže oglase po tvojim kriterijumima i prate mejlove o prijavama. Ova strana se sama osvežava kad koraci budu gotovi.</p>
+        <ConnectAI origin={origin} ai={d.ai ?? 'claude'} st={st} />
+        <div class="ob-nav">
+          <a href="/onboarding?step=kraj" class="btn btn-line">← Nazad</a>
+          <a href="/how?welcome=1" class={`btn ${st.agents.length ? 'btn-go' : 'btn-line'} ob-next`}>{st.agents.length ? 'Gotovo → Kako radi' : 'Preskoči, povezaću kasnije'}</a>
+        </div>
       </Shell>,
     );
   }
@@ -435,9 +454,9 @@ onboardingRoutes.get('/onboarding', async (c) => {
   const lv = (d.levels ?? []).map((k) => LEVEL_TEXT[k as keyof typeof LEVEL_TEXT]?.[0]).filter(Boolean).join(', ');
   return c.html(
     <Shell user={user} step="kraj">
-      <div class="ob-kicker">Korak 6 od 6</div>
+      <div class="ob-kicker">Korak 6 od 7</div>
       <h1 class="ob-h">Spremno, {first}.</h1>
-      <p class="ob-lede">Ovo je tvoj profil. Kad klikneš „Sačuvaj“, pravi se tvoj Jobseeker, a prvo ti pokažemo kako radi, korak po korak.</p>
+      <p class="ob-lede">Ovo je tvoj profil. Kad klikneš „Sačuvaj“, pravi se tvoj Jobseeker, a u poslednjem koraku povezuješ svoj AI.</p>
       <dl class="ob-sum">
         <div><dt>Pozicija</dt><dd>{d.headline || '—'}{d.location ? ` · ${d.location}` : ''}</dd></div>
         <div><dt>Traži</dt><dd>{(d.roles ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4).join(', ') || '—'}</dd></div>
@@ -515,5 +534,7 @@ onboardingRoutes.post('/onboarding/finish', async (c) => {
   await setSetting(db, 'profile', buildProfile(user.name, d));
   for (const [k, v] of Object.entries(buildCriteria(d))) await setSetting(db, k, v);
   await setSetting(db, 'onboarding_done', new Date().toISOString());
-  return c.redirect('/how?welcome=1');
+  return c.redirect('/onboarding?step=povezi');
 });
+
+onboardingRoutes.get('/onboarding/ai-status', async (c) => c.json(await aiStatus(c.env.DB)));

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser, RunRow } from '../../types';
+import { ConnectAI, aiStatus } from '../onboarding/connect';
 import { belgradeDayOf, todayISO, addDaysISO } from '../../lib/format';
 import { Layout, Topbar } from '../../views/layout';
 import { fmtDateTime } from '../../views/helpers';
@@ -80,16 +81,20 @@ agentRoutes.get('/agent', async (c) => {
   const tok = await c.env.DB.prepare("SELECT value FROM app_settings WHERE key = 'mcp_token'").first<{ value: string }>();
   const mcpLink = tok ? `${new URL(c.req.url).origin}/mcp/${tok.value}` : null;
   if ((user.db ?? 'DB') !== 'DB') {
-    // Tester: agent radi u njegovom AI nalogu (Claude ili ChatGPT), povezivanje stiže u sledećoj fazi.
+    // Tester: agenti rade u njegovom AI nalogu (Claude ili ChatGPT), povezani kroz OAuth i agent_setup.
+    const st = await aiStatus(c.env.DB);
+    const ob = await c.env.DB.prepare("SELECT value FROM app_settings WHERE key = 'onboarding'").first<{ value: string }>();
+    let ai = 'claude';
+    try { ai = JSON.parse(ob?.value ?? '{}').ai ?? 'claude'; } catch { /* default */ }
     return c.html(
       <Layout title="Agent" active="agent" user={user}>
         <Topbar crumb={<b>Agent</b>} />
         <div class="content" style="max-width:820px">
           <div class="page-head"><div><h1>Tvoj agent</h1><div class="sub">Agent radi u tvom AI nalogu, ne u Alexovom, i vidi samo tvoje podatke.</div></div></div>
           <div class="panel">
-            <div class="panel-head"><h3>Poveži svoj AI</h3><span class="vz-h vz-warn"><span class="vz-i">!</span>uskoro</span></div>
-            <p class="faint" style="font-size:.9rem">Uskoro ovde dobijaš lični link za vezu i gotovo uputstvo za Claude ili ChatGPT. Tvoj AI će tada sam tražiti oglase po tvojim kriterijumima i upisivati ih ovde. Do tada dodaj oglase ručno (Oglasi → Dodaj oglas); sve ostalo u aplikaciji već radi.</p>
-            <div class="inline-actions"><a href="/search" class="btn btn-line btn-sm">Pregledaj kriterijume pretrage →</a><a href="/platforms" class="btn btn-line btn-sm">Platforme →</a></div>
+            <div class="panel-head"><h3>Poveži svoj AI</h3>{st.agents.length ? <span class="vz-h vz-ok">agenti rade</span> : st.connected ? <span class="vz-h vz-warn"><span class="vz-i">!</span>pokreni agente</span> : <span class="vz-h vz-warn"><span class="vz-i">!</span>nije povezano</span>}</div>
+            <ConnectAI origin={new URL(c.req.url).origin} ai={ai} st={st} />
+            <div class="inline-actions" style="margin-top:12px"><a href="/search" class="btn btn-line btn-sm">Kriterijumi pretrage →</a><a href="/platforms" class="btn btn-line btn-sm">Platforme →</a><a href="/agent/log" class="btn btn-line btn-sm">Dnevnik agenta →</a></div>
           </div>
           <McpPanel link={mcpLink} tester />
         </div>

@@ -116,7 +116,7 @@ authRoutes.post('/login', async (c) => {
   if (nextCookie) {
     const to = decodeURIComponent(nextCookie[1]);
     c.header('set-cookie', 'js_next=; Path=/; Max-Age=0; SameSite=Lax; Secure; HttpOnly', { append: true });
-    if (to.startsWith('/share?')) return c.redirect(to);
+    if (to.startsWith('/share?') || to.startsWith('/oauth/authorize?')) return c.redirect(to);
   }
   return c.redirect('/');
 });
