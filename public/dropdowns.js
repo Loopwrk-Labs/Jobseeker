@@ -177,8 +177,9 @@ document.addEventListener('click', function (e) {
     if (!l) { var t = (document.title || '').split('·')[0].trim(); l = t || 'Nazad'; }
     if (u.pathname === '/jobs') {
       var g = u.searchParams.get('grp'), col = u.searchParams.get('col');
-      if (g && GRP[g]) l += ' · ' + GRP[g];
-      if (col) { var h = document.querySelector('.board-focus .col-head .t'); if (h) l += ' · ' + h.textContent.trim(); }
+      if (g) { var s = document.querySelector('[data-sub="/jobs?grp=' + g + '"]'); var gn = s ? s.textContent.trim() : GRP[g]; if (gn) l += ' · ' + gn; }
+      if (col) { var h = document.querySelector('.board-focus .col-head .t'); l = (h ? h.textContent.trim() : 'Oglasi') + (g ? l.replace(/^Svi oglasi/, '') : ''); }
+      else if (!g) l = 'Kanban';
     }
     return l;
   }
@@ -186,7 +187,8 @@ document.addEventListener('click', function (e) {
     var isJob = /^\/jobs\/\d+\/?$/.test(location.pathname);
     if (!isJob) {
       if (/^\/(login|logout|onboarding|invite|cv\/)/.test(location.pathname)) return;
-      try { sessionStorage.setItem('js_back', JSON.stringify({ href: location.pathname + location.search, label: label(location) })); } catch (e) {}
+      // new URL(): window.location has no searchParams, which silently broke this for the Kanban (/jobs) page.
+      try { sessionStorage.setItem('js_back', JSON.stringify({ href: location.pathname + location.search, label: label(new URL(location.href)) })); } catch (e) {}
       return;
     }
     var crumb = document.querySelector('.crumb'); if (!crumb || crumb.querySelector('.crumb-back')) return;
