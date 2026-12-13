@@ -108,3 +108,22 @@ describe('AI connection', () => {
     expect(String((agentSetup({ which: 'mali' }) as any).instructions)).toContain('gmail_query');
   });
 });
+
+import { findGroup, groupOfJob, type SearchGroup } from '../src/lib/groups';
+import { levelRank } from '../src/modules/mcp/mail';
+describe('search groups', () => {
+  const gs: SearchGroup[] = [
+    { id: 'g1', name: 'Customer Success leadership', level: 'head', color: '' },
+    { id: 'g2', name: 'Ops support', level: 'junior', color: '' },
+  ];
+  it('finds by name, tolerant', () => {
+    expect(findGroup(gs, 'customer success leadership')?.id).toBe('g1');
+    expect(findGroup(gs, 'g2')?.id).toBe('g2');
+    expect(findGroup(gs, 'Nepostojeća')).toBeNull();
+  });
+  it('job group from risks line', () => expect(groupOfJob(gs, 'Ops support', 'mid')?.id).toBe('g2'));
+  it('custom junior group ranks below mid', () => {
+    expect(levelRank('mid', 'Grupa: Ops support\nnešto', gs)).toBe(1);
+    expect(levelRank('mid', 'Grupa: Nešto drugo', gs)).toBe(2);
+  });
+});

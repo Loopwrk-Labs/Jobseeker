@@ -9,7 +9,7 @@ import { initials } from './helpers';
  */
 const NAV_ITEMS = [
   { href: '/', key: 'dashboard', label: 'Danas', also: [] as string[], sub: [] as [string, string][] },
-  { href: '/jobs', key: 'jobs', label: 'Oglasi', also: ['excluded'], sub: [['/jobs', 'Svi oglasi'], ['/jobs?grp=head', 'Head/Senior'], ['/jobs?grp=mid', 'Mid'], ['/jobs?grp=junior', 'Junior ops'], ['/jobs/new', 'Dodaj oglas'], ['/excluded', 'Izbačeni']] as [string, string][] },
+  { href: '/jobs', key: 'jobs', label: 'Oglasi', also: ['excluded'], sub: [['/jobs', 'Svi oglasi'], ['/jobs/new', 'Dodaj oglas'], ['/excluded', 'Izbačeni']] as [string, string][] },
   { href: '/calendar', key: 'calendar', label: 'Kalendar', also: ['contacts'], sub: [] as [string, string][] },
   { href: '/profile', key: 'me', label: 'Ja', also: ['profile', 'materials', 'tests', 'calculator', 'stats'], sub: [['/profile', 'Profil'], ['/materials', 'CV i materijali'], ['/tests', 'Testovi'], ['/calculator', 'Kalkulator plate'], ['/stats', 'Statistika']] as [string, string][] },
   { href: '/how', key: 'how', label: 'Kako radi', also: [] as string[], sub: [] as [string, string][] },
@@ -181,7 +181,7 @@ export const Layout: FC<{ title: string; active: string; user: SessionUser; chil
             {NAV_ITEMS.map((item) => {
               const on = active === item.key || (item.also as readonly string[]).includes(active);
               const owner = user.role === 'admin' && (user.db ?? 'DB') === 'DB';
-              const sub = item.key === 'me' && owner ? [...item.sub, ['/users', 'Korisnici'] as [string, string]] : item.key === 'agent' && owner ? [...item.sub.slice(0, 4), ['/ml', 'Model ukusa'] as [string, string], ...item.sub.slice(4)] : item.key === 'how' && owner ? [['/how', 'Onboarding'], ['/how/tech', 'Tehnički prikaz']] as [string, string][] : item.sub;
+              const sub = item.key === 'jobs' ? [item.sub[0], ...(user?.groups ?? []).map((g) => [`/jobs?grp=${g.id}`, g.name] as [string, string]), ...item.sub.slice(1)] : item.key === 'me' && owner ? [...item.sub, ['/users', 'Korisnici'] as [string, string]] : item.key === 'agent' && owner ? [...item.sub.slice(0, 4), ['/ml', 'Model ukusa'] as [string, string], ...item.sub.slice(4)] : item.key === 'how' && owner ? [['/how', 'Onboarding'], ['/how/tech', 'Tehnički prikaz']] as [string, string][] : item.sub;
               return (
                 <>
                   <a href={item.href} class={on ? 'active' : ''}>

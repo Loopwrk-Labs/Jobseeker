@@ -38,7 +38,7 @@ function settingPage(key: 'profile' | 'procedure') {
               <div class="sub">{pg.sub}</div>
             </div>
           </div>
-          {key === 'procedure' && <a href="/search" class="panel pl-link"><b>Grupe pretrage →</b><span class="faint">Head/Senior, Mid, Junior ops/admin i zajednička pravila. Šta agent traži i šta ulazi u tracker.</span></a>}
+          {key === 'procedure' && <a href="/search" class="panel pl-link"><b>Grupe pretrage →</b><span class="faint">Tvoje grupe (1–5) i zajednička pravila. Šta agent traži i šta ulazi u tracker.</span></a>}
           {key === 'profile' && raw(`<script>if(location.hash==='#procedure')location.replace('/procedure')</script>`)}
           <div class="panel" id={key}>
             <div class="panel-head">

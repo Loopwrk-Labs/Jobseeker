@@ -34,6 +34,7 @@ import { mlTick } from './lib/ml';
 import { atsTick } from './lib/atsTick';
 import { onboardingRoutes, onboardingDone } from './modules/onboarding/routes';
 import { dbFor, allDbs } from './lib/tenant';
+import { getGroups } from './lib/groups';
 import { ensureMigrated } from './lib/migrate';
 import { mcpRoutes } from './modules/mcp/routes';
 import { oauthRoutes } from './modules/mcp/oauth-routes';
@@ -55,6 +56,9 @@ app.use('*', async (c, next) => {
     c.env = { ...c.env, MAIN: main, DB: own, AI: undefined, AI_ONBOARD: c.env.AI };
   } else {
     c.env = { ...c.env, MAIN: main };
+  }
+  if (u && c.req.method === 'GET' && !/\.[a-z0-9]+$/i.test(c.req.path)) {
+    u.groups = (await getGroups(c.env.DB).catch(() => [])).map((g) => ({ id: g.id, name: g.name }));
   }
   return next();
 });

@@ -20,6 +20,7 @@ import { renderMarkdown } from '../../lib/markdown';
 import { raw } from 'hono/html';
 const fmtMoney = (n: number, cur: string) => `${new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }).format(n)} ${cur}`;
 import { fmtWhen } from '../../lib/tz';
+import { getGroups } from '../../lib/groups';
 import { parseDateInput, stripDashes, addDaysISO } from '../../lib/format';
 import { atsScan, atsTone, variantsFor } from '../../lib/ats';
 import { cvFor, jobCvLinks } from '../cv/service';
@@ -213,7 +214,6 @@ export function calcLink(j: JobRow): string {
   return `/calculator?${q}`;
 }
 
-const GRP_TITLE = { head: 'Head/Senior', mid: 'Mid', junior: 'Junior ops/admin' } as const;
 const SORT_LABEL = { fit: 'Po oceni', found: 'Najnoviji', updated: 'Izmenjeni', company: 'Firma A–Z' } as const;
 
 function dueTag(j: JobRow) {
@@ -293,7 +293,8 @@ jobRoutes.get('/jobs', async (c) => {
   const q = (c.req.query('q') ?? '').trim();
   // Nivo se bira u meniju levo (Svi oglasi → Head/Senior, Mid, Junior ops/admin). Stari ?level= i dalje radi.
   const grpQ = c.req.query('grp') ?? c.req.query('level');
-  const grp = grpQ === 'head' || grpQ === 'mid' || grpQ === 'junior' ? grpQ : undefined;
+  const grpObj = grpQ ? (await getGroups(c.env.DB)).find((g) => g.id === grpQ) : undefined;
+  const grp = grpObj?.id;
   const sortQ = c.req.query('sort');
   const sort = sortQ === 'found' || sortQ === 'updated' || sortQ === 'company' ? sortQ : 'fit';
   const stQ = c.req.queries('status') ?? [];
@@ -304,7 +305,7 @@ jobRoutes.get('/jobs', async (c) => {
     ? (await c.env.DB.prepare('SELECT name FROM platforms WHERE id = ?').bind(platformQ).first<{ name: string }>())?.name ?? null
     : null;
   const platform = platformName ? platformQ : undefined;
-  const jobs = await listJobs(c.env.DB, { status: active, group: grp, q: q || undefined, sort, platform });
+  const jobs = await listJobs(c.env.DB, { status: active, group: grpObj, q: q || undefined, sort, platform });
   const nextIv = new Map<number, string>();
   const mailInfo = new Map<number, { n: number; waiting: boolean }>();
   const hasPkg = new Set<number>();
@@ -353,7 +354,7 @@ jobRoutes.get('/jobs', async (c) => {
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
         <div class="page-head">
           <div>
-            <h1>{grp ? GRP_TITLE[grp] : 'Svi oglasi'}</h1>
+            <h1>{grpObj ? grpObj.name : 'Svi oglasi'}</h1>
             <div class="sub">
               {jobs.length} {statusSel.length ? 'u izabranim statusima' : view === 'board' ? 'ukupno' : 'aktivnih (bez odbijenih)'}
               {q ? ` · pretraga „${q}"` : ''}

@@ -1657,3 +1657,9 @@ html[data-private] .content :is(input:not([type=hidden]):not([type=checkbox]):no
 .cn-link{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
 .cn-link code{font-size:.85rem;padding:6px 8px;border-radius:8px;background:var(--bg);border:1px solid var(--line);word-break:break-all}
 .cn-ok{color:#54b948;font-weight:600}
+
+/* Grupe pretrage u onboardingu i na Pretrazi */
+.ob-grp{padding:14px;border-radius:14px;background:var(--glass);margin-bottom:12px}
+.ob-grp .field:last-of-type{margin-bottom:6px}
+.ob-del{font-size:.85rem;opacity:.8}
+.pl-card.pl-add{border-style:dashed;cursor:default;display:flex;flex-direction:column;gap:10px;align-items:flex-start}

@@ -44,6 +44,8 @@ function group(j: J): string {
   const g = parseRisks(j.risks).facts.find((f) => f.key === 'group')?.head;
   if (g) {
     const s = g.toLowerCase();
+    // Custom group names (testers, new groups) are shown as they are.
+    if (!/junior ops|quickbase|low-code|paralel|head|senior|\bmid\b/.test(s)) return g.replace(/\.$/, '').trim();
     if (s.includes('junior ops')) return 'Junior ops/admin';
     if (s.includes('quickbase') || s.includes('low-code')) return 'Quickbase / low-code';
     if (s.includes('paralel')) return 'Paralelno / Mid';

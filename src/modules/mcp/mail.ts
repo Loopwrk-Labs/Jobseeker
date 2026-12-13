@@ -8,6 +8,7 @@
  */
 
 import { belgradeDayOf, todayISO } from '../../lib/format';
+import { findGroup, getGroups, LEVEL_RANK, type SearchGroup } from '../../lib/groups';
 
 type Args = Record<string, any>;
 
@@ -304,10 +305,16 @@ export function normCompany(name: string | null | undefined): string | null {
   const n = s.replace(/\(.*?\)/g, ' ').replace(LEGAL, ' ').replace(/[^a-z0-9čćšđž]+/gi, ' ').trim();
   return n.length >= 2 ? n : null;
 }
-/** Head/Senior 3, Mid 2, Junior ops/admin 1. */
-export function levelRank(level: string | null | undefined, groupOrRisks?: string | null): number {
+/** Head/Senior 3, Mid 2, Junior 1. With the user's groups, a job's „Grupa: …“ line decides (custom names). */
+export function levelRank(level: string | null | undefined, groupOrRisks?: string | null, groups: SearchGroup[] = []): number {
   if (level === 'head') return 3;
-  return /junior ops/i.test(String(groupOrRisks ?? '')) ? 1 : 2;
+  const text = String(groupOrRisks ?? '');
+  if (groups.length) {
+    const line = /Grupa:\s*([^\n.]+)/i.exec(text)?.[1] ?? (text.includes('\n') ? '' : text);
+    const g = line ? findGroup(groups, line) : null;
+    if (g) return LEVEL_RANK[g.level];
+  }
+  return /junior/i.test(text) ? 1 : 2;
 }
 const RANK_SR = ['', 'Junior ops/admin', 'Mid', 'Head/Senior'];
 
@@ -315,9 +322,10 @@ const RANK_SR = ['', 'Junior ops/admin', 'Mid', 'Head/Senior'];
 export async function higherActive(db: D1Database, company: string, rank: number) {
   const key = normCompany(company);
   if (!key) return null;
+  const groups = await getGroups(db);
   const { results } = await db.prepare("SELECT id, company, title, level, risks, status FROM jobs WHERE status IN ('applied','interview','offer')")
     .all<{ id: number; company: string; title: string; level: string | null; risks: string | null; status: string }>();
-  return (results ?? []).find((j) => normCompany(j.company) === key && levelRank(j.level, j.risks) > rank) ?? null;
+  return (results ?? []).find((j) => normCompany(j.company) === key && levelRank(j.level, j.risks, groups) > rank) ?? null;
 }
 
 // ---------------------------------------------------------------- CV variant stats (learning)
@@ -361,15 +369,17 @@ export async function gmailQuery(db: D1Database) {
 // ---------------------------------------------------------------- check_jobs
 
 let activeCache: { id: number; company: string; title: string; level: string | null; risks: string | null }[] | null = null;
+let groupsCache: SearchGroup[] = [];
 async function higherActiveCached(db: D1Database, company: string, rank: number) {
   const key = normCompany(company);
   if (!key) return null;
   activeCache ??= ((await db.prepare("SELECT id, company, title, level, risks FROM jobs WHERE status IN ('applied','interview','offer')").all<any>()).results ?? []);
-  return activeCache.find((j) => normCompany(j.company) === key && levelRank(j.level, j.risks) > rank) ?? null;
+  return activeCache.find((j) => normCompany(j.company) === key && levelRank(j.level, j.risks, groupsCache) > rank) ?? null;
 }
 
 export async function checkJobs(db: D1Database) {
   activeCache = null;
+  groupsCache = await getGroups(db);
   const today = todayISO();
   const [active, rejMail] = await Promise.all([
     db.prepare("SELECT id, company, status, stage, next_step, follow_up_on, follow_up_text, todo, todo_due FROM jobs WHERE status IN ('applied','interview','offer')")
@@ -392,7 +402,7 @@ export async function checkJobs(db: D1Database) {
   const { results: waiting } = await db.prepare("SELECT id, company, level, risks FROM jobs WHERE status IN ('review','ready')")
     .all<{ id: number; company: string; level: string | null; risks: string | null }>();
   for (const w of waiting ?? []) {
-    const hi = await higherActiveCached(db, w.company, levelRank(w.level, w.risks));
+    const hi = await higherActiveCached(db, w.company, levelRank(w.level, w.risks, groupsCache));
     if (hi) issues.push({ job_id: w.id, company: w.company, issue: `Niža pozicija, a već si prijavljen na višu u istoj firmi (#${hi.id} ${hi.title}).`, fix: `close_job sa razlogom „Već prijavljen na višu poziciju u ovoj firmi (#${hi.id})“.` });
   }
   for (const r of noProc ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'Oglas opisuje hiring proces, a kockice procesa nisu upisane.', fix: 'Pročitaj deo description oko tog izraza i upiši korake: update_job process (jedan korak po redu) i process_at (trenutni korak, 0 = Prijava). Ako oglas zapravo ne opisuje korake, upiši sql: INSERT INTO job_events (job_id, actor, body) VALUES (<id>, \'agent\', \'Proces firme nije opisan u oglasu.\'), da se ne proverava ponovo.' });

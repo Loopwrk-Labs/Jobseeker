@@ -25,6 +25,8 @@ export interface SessionUser {
   leads_view: string | null;
   /** Binding name of this user's database ('DB' = owner). */
   db: string;
+  /** The user's search groups (for the sidebar); filled on page requests. */
+  groups?: { id: string; name: string }[];
 }
 
 export type JobStatus = 'review' | 'ready' | 'applied' | 'interview' | 'offer' | 'rejected';

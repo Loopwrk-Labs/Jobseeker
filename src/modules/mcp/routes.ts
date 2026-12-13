@@ -14,6 +14,7 @@ import { Hono } from 'hono';
 import type { Env } from '../../types';
 import { allDbs } from '../../lib/tenant';
 import { todayISO } from '../../lib/format';
+import { findGroup, getGroups, groupKey, LEVEL_NAME, LEVEL_RANK } from '../../lib/groups';
 import { dbForBearer } from './oauth';
 import { agentSetup, testerProcedure } from './setup';
 import { excludeJob, statusSideEffects } from '../jobs/service';
@@ -41,11 +42,11 @@ const TOOLS = [
   {
     name: 'read_rules',
     description:
-      'Pravila iz aplikacije: criteria (zajednička pravila i tvrdi filteri), criteria_head / criteria_mid / criteria_junior (grupe pretrage), procedure (Postupak), profile (profil), lessons (lekcije iz ishoda prijava: šta je donelo odgovor, a šta nije). Za Postupak možeš tražiti samo neke odeljke (procedure_sections: delovi naslova odeljaka), da ne čitaš ceo. Bez argumenata vraća sve.',
+      'Pravila iz aplikacije: criteria (zajednička pravila i tvrdi filteri), groups (korisnikove grupe pretrage, 1–5, svaka sa imenom, nivoom, ulogama i upitima), procedure (Postupak), profile (profil), lessons (lekcije iz ishoda prijava: šta je donelo odgovor, a šta nije). Za Postupak možeš tražiti samo neke odeljke (procedure_sections: delovi naslova odeljaka), da ne čitaš ceo. Bez argumenata vraća sve.',
     inputSchema: {
       type: 'object',
       properties: {
-        keys: { type: 'array', items: { type: 'string', enum: ['criteria', 'criteria_head', 'criteria_mid', 'criteria_junior', 'procedure', 'profile', 'lessons'] } },
+        keys: { type: 'array', items: { type: 'string', enum: ['criteria', 'groups', 'procedure', 'profile', 'lessons'] } },
         procedure_sections: { type: 'array', items: { type: 'string' }, description: 'Npr. ["Gmail", "Odbijenice", "Testovi"]. Vraća samo odeljke Postupka čiji naslov sadrži neku od reči.' },
         list_procedure_sections: { type: 'boolean', description: 'Vrati samo spisak naslova odeljaka Postupka.' },
       },
@@ -91,7 +92,7 @@ const TOOLS = [
         url: { type: 'string', description: 'Link na ORIGINALNI oglas (poslodavac, ATS ili platforma), ne agregator.' },
         level: { type: 'string', enum: ['head', 'mid'] },
         fit: { type: 'number', minimum: 1, maximum: 10 },
-        group: { type: 'string', enum: ['Head/Senior', 'Mid', 'Junior ops/admin'] },
+        group: { type: 'string', description: 'Ime grupe pretrage tačno kao u read_rules (korisnik ima 1–5 svojih grupa). Nivo (level) se uzima iz grupe.' },
         location: { type: 'string' },
         contract_type: { type: 'string' },
         domain: { type: 'string' },
@@ -250,8 +251,13 @@ const TOOLS = [
 // ---------------------------------------------------------------- tools
 
 async function readRules(db: D1Database, a: Args): Promise<string> {
-  const all = ['criteria', 'criteria_head', 'criteria_mid', 'criteria_junior', 'procedure', 'profile', 'lessons'];
-  const keys: string[] = Array.isArray(a.keys) && a.keys.length ? a.keys.filter((k: string) => all.includes(k)) : all;
+  // Search groups are per user (1–5): 'groups' returns all of them; old keys criteria_head/mid/junior still work.
+  const groups = await getGroups(db);
+  const groupKeys = groups.map((g) => groupKey(g.id));
+  const all = ['criteria', 'groups', 'procedure', 'profile', 'lessons'];
+  let wanted: string[] = Array.isArray(a.keys) && a.keys.length ? a.keys.map(String) : all;
+  if (wanted.some((k) => /^criteria_/.test(k))) wanted = [...new Set(wanted.map((k) => (/^criteria_/.test(k) ? 'groups' : k)))];
+  const keys: string[] = wanted.flatMap((k) => (k === 'groups' ? groupKeys : all.includes(k) ? [k] : []));
   const { results } = await db.prepare(`SELECT key, value FROM app_settings WHERE key IN (${keys.map(() => '?').join(',')})`).bind(...keys).all<{ key: string; value: string }>();
   const byKey = new Map((results ?? []).map((r) => [r.key, r.value]));
   // Testers without their own Postupak get the owner's, adapted (the agent rules stay in one place).
@@ -272,7 +278,8 @@ async function readRules(db: D1Database, a: Args): Promise<string> {
         v = parts.filter((p, i) => i === 0 || want.some((w: string) => p.split('\n')[0].toLowerCase().includes(w))).join('\n');
       }
     }
-    out.push(`===== ${k} =====\n${v}`);
+    const g = groups.find((x) => groupKey(x.id) === k);
+    out.push(g ? `===== Grupa pretrage: ${g.name} (nivo ${LEVEL_NAME[g.level]}; u add_job: group "${g.name}", level "${g.level === 'head' ? 'head' : 'mid'}") =====\n${v}` : `===== ${k} =====\n${v}`);
   }
   return out.join('\n\n');
 }
@@ -346,6 +353,11 @@ function hardFilter(a: Args): string | null {
 async function addJob(db: D1Database, a: Args) {
   for (const k of ['company', 'title', 'url', 'level', 'group']) if (!str(a[k])) throw new ToolError(`Fali polje ${k}.`);
   if (!/^https?:\/\//i.test(String(a.url))) throw new ToolError('url mora da počinje sa https://');
+  const groups = await getGroups(db);
+  const grp = findGroup(groups, String(a.group));
+  if (!grp) throw new ToolError(`Nepoznata grupa „${a.group}“. Grupe ovog korisnika: ${groups.map((g) => g.name).join(', ')}.`);
+  a.group = grp.name;
+  a.level = grp.level === 'head' ? 'head' : 'mid'; // level always follows the group
   if (!['head', 'mid'].includes(a.level)) throw new ToolError("level mora biti 'head' ili 'mid'.");
   const rejected = hardFilter(a);
   if (rejected) return { added: false, reason: rejected };
@@ -353,7 +365,7 @@ async function addJob(db: D1Database, a: Args) {
   if (known.known !== 'new') return { added: false, reason: known.known === 'tracker' ? `Već u trackeru (job_id ${known.job_id}, ${known.status}).` : `Na listi Izbačenih: ${known.why}.` };
 
   // Never a lower position in a company where Alex already applied higher.
-  const hi = await higherActive(db, String(a.company), levelRank(a.level, a.group));
+  const hi = await higherActive(db, String(a.company), LEVEL_RANK[grp.level]);
   if (hi) return { added: false, reason: `Već si prijavljen na višu poziciju u ovoj firmi (#${hi.id} ${hi.title}, ${hi.status}); niži oglas se ne upisuje.` };
 
   const c = a.checks as Args;

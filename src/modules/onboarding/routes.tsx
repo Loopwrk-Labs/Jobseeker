@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { groupKey, LEVEL_NAME, LEVELS, MAX_GROUPS, nextColor, nextGroupId, type GroupLevel, type SearchGroup } from '../../lib/groups';
+import { newGroupText } from '../profile/search';
 import { ConnectAI, aiStatus } from './connect';
 import type { Env, SessionUser } from '../../types';
 import { getSetting, setSetting } from '../settings/service';
@@ -18,6 +20,8 @@ interface Draft {
   results?: string;
   languages?: string;
   levels?: string[];
+  /** Search groups chosen in step „Šta tražiš“ (1–5). */
+  groups?: { name: string; level: GroupLevel; roles: string }[];
   workMode?: string;
   countries?: string;
   contracts?: string[];
@@ -199,6 +203,14 @@ const LEVEL_TEXT = {
   mid: ['Mid', 'mid', 'Manager, Specialist i Consultant uloge srednjeg nivoa.'],
   junior: ['Junior ops/admin', 'mid', 'Operations, admin i podrška; dobro za paralelni prihod.'],
 } as const;
+/** Groups from the draft; older drafts (roles + levels) become one group per chosen level. */
+function draftGroups(d: Draft): { name: string; level: GroupLevel; roles: string }[] {
+  if (d.groups?.length) return d.groups;
+  const lv = (d.levels?.length ? d.levels : ['mid']).filter((k) => k in LEVEL_TEXT) as GroupLevel[];
+  return [{ name: 'Moja pretraga', level: lv[0] ?? 'mid', roles: d.roles ?? '' }]; // highest chosen level
+}
+const allRoles = (d: Draft) => draftGroups(d).map((g) => g.roles).join('\n');
+
 const CONTRACTS: [string, string][] = [['full', 'Full-time'], ['part', 'Part-time'], ['contract', 'Contract / freelance'], ['fractional', 'Fractional / interim']];
 const MODES: [string, string][] = [['remote', 'Samo potpuno remote'], ['hybrid', 'Remote ili hibrid'], ['any', 'Svejedno (i kancelarija)']];
 
@@ -215,7 +227,7 @@ function buildProfile(name: string, d: Draft): string {
     d.results ? `## Ključni rezultati (piši ih tačno ovako)\n${bullets(d.results)}\n` : '',
     d.skills ? `## Veštine i alati\n${d.skills}\n` : '',
     d.languages ? `## Jezici\n${d.languages}\n` : '',
-    `## Šta tražim\n${bullets(d.roles)}`,
+    `## Šta tražim\n${draftGroups(d).map((g) => `### ${g.name} (${LEVEL_NAME[g.level]})\n${bullets(g.roles)}`).join('\n\n')}`,
   ].filter((x) => x !== '').join('\n');
 }
 
@@ -241,12 +253,13 @@ ${salary ? `- Minimalna plata: ${salary}. Ako je plata u oglasu jasno ispod, upi
 # Izvori
 Platforme iz tabele platforms (in_search = 1), prvo API i RSS, browser poslednji. Ne loguj se nigde i ne šalji ništa.`;
   const out: Record<string, string> = { criteria: common };
-  for (const [k, [title, level, blurb]] of Object.entries(LEVEL_TEXT)) {
-    const on = (d.levels ?? []).includes(k);
-    out[`criteria_${k}`] = on
-      ? `# Grupa: ${title} (level '${level}'${k === 'junior' ? ', u risks „Grupa: Junior ops/admin“' : ''})\n${blurb}\n\n## Uloge\n${bullets(d.roles)}\n\n## Upiti\nNapravi 6–10 upita iz uloga iznad (engleski), uz „remote“ gde platforma to podržava. Najmanje 6 upita po pokretanju.`
-      : `# Grupa: ${title}\nOva grupa nije uključena u onboardingu. Agent je preskače dok ga ne popuniš.`;
+  const meta: SearchGroup[] = [];
+  for (const g of draftGroups(d).slice(0, MAX_GROUPS)) {
+    const sg: SearchGroup = { id: nextGroupId(meta), name: g.name, level: g.level, color: nextColor(meta) };
+    meta.push(sg);
+    out[groupKey(sg.id)] = newGroupText(g.name, g.level, bullets(g.roles));
   }
+  out.search_groups = JSON.stringify(meta);
   return out;
 }
 
@@ -341,10 +354,23 @@ onboardingRoutes.get('/onboarding', async (c) => {
         <h1 class="ob-h">Šta tražiš?</h1>
         <p class="ob-lede">Ovo agent koristi kao filter. Sve kasnije možeš da promeniš u Agent → Grupe pretrage.</p>
         <form method="post" action="/onboarding/cilj" class="ob-form">
-          <div class="field"><label>Uloge koje te zanimaju (jedna po redu)</label><textarea name="roles" rows={5} placeholder={'Project Manager\nDelivery Manager\nOperations Manager'}>{d.roles ?? ''}</textarea></div>
-          <div class="ob-group"><div class="ob-gl">Nivo</div>
-            {Object.entries(LEVEL_TEXT).map(([k, [t, , b]]) => <Chk name="levels" value={k} label={`${t} · ${b}`} on={(d.levels ?? ['mid']).includes(k)} />)}
-          </div>
+          <div class="ob-gl">Grupe pretrage</div>
+          <p class="faint" style="margin:-4px 0 12px;font-size:.9rem">Grupa je jedna vrsta posla koju tražiš: svoje ime, nivo i uloge. Agent za svaku pravi posebne upite. Jedna grupa je sasvim u redu; možeš ih imati do {MAX_GROUPS}.</p>
+          {(() => {
+            const gs = draftGroups(d);
+            const rows = c.req.query('add') && gs.length < MAX_GROUPS ? [...gs, { name: '', level: 'mid' as GroupLevel, roles: '' }] : gs;
+            return rows.map((g, i) => (
+              <div class="ob-grp">
+                <div class="ob-row">
+                  <div class="field"><label>Ime grupe {i + 1}</label><input name={`g${i}_name`} value={g.name} maxlength={40} placeholder="npr. Customer Success leadership" /></div>
+                  <div class="field"><label>Nivo</label><select name={`g${i}_level`}>{LEVELS.map(([k, t]) => <option value={k} selected={g.level === k}>{t}</option>)}</select></div>
+                </div>
+                <div class="field"><label>Uloge (jedna po redu)</label><textarea name={`g${i}_roles`} rows={4} placeholder={'Project Manager\nDelivery Manager'}>{g.roles}</textarea></div>
+                {rows.length > 1 && <label class="ob-chk ob-del"><input type="checkbox" name={`g${i}_del`} value="1" /><span>Ukloni ovu grupu</span></label>}
+              </div>
+            ));
+          })()}
+          {draftGroups(d).length < MAX_GROUPS && <button type="submit" name="add" value="1" class="btn btn-line btn-sm" style="margin-bottom:16px">+ Još jedna grupa</button>}
           <div class="ob-group"><div class="ob-gl">Način rada</div>
             {MODES.map(([k, t]) => <Rad name="workMode" value={k} label={t} on={(d.workMode ?? 'remote') === k} />)}
           </div>
@@ -451,7 +477,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
   }
 
   // kraj
-  const lv = (d.levels ?? []).map((k) => LEVEL_TEXT[k as keyof typeof LEVEL_TEXT]?.[0]).filter(Boolean).join(', ');
+  const lv = draftGroups(d).map((g) => `${g.name} (${LEVEL_NAME[g.level]})`).join(', ');
   return c.html(
     <Shell user={user} step="kraj">
       <div class="ob-kicker">Korak 6 od 7</div>
@@ -459,8 +485,8 @@ onboardingRoutes.get('/onboarding', async (c) => {
       <p class="ob-lede">Ovo je tvoj profil. Kad klikneš „Sačuvaj“, pravi se tvoj Jobseeker, a u poslednjem koraku povezuješ svoj AI.</p>
       <dl class="ob-sum">
         <div><dt>Pozicija</dt><dd>{d.headline || '—'}{d.location ? ` · ${d.location}` : ''}</dd></div>
-        <div><dt>Traži</dt><dd>{(d.roles ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4).join(', ') || '—'}</dd></div>
-        <div><dt>Nivo</dt><dd>{lv || '—'}</dd></div>
+        <div><dt>Traži</dt><dd>{allRoles(d).split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4).join(', ') || '—'}</dd></div>
+        <div><dt>Grupe pretrage</dt><dd>{lv || '—'}</dd></div>
         <div><dt>Način rada</dt><dd>{MODES.find(([k]) => k === d.workMode)?.[1] ?? 'Samo potpuno remote'}{d.countries ? ` · ${d.countries}` : ''}</dd></div>
         <div><dt>Minimalna plata</dt><dd>{d.salaryMin ? `${d.salaryMin} ${d.salaryCur ?? 'EUR'}` : 'nije postavljena'}</dd></div>
         <div><dt>Rezultati</dt><dd>{(d.results ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).length} upisanih</dd></div>
@@ -498,10 +524,22 @@ onboardingRoutes.get('/onboarding/skip-cv', async (c) => {
 
 onboardingRoutes.post('/onboarding/cilj', async (c) => {
   const b = await c.req.parseBody({ all: true });
+  const groups: { name: string; level: GroupLevel; roles: string }[] = [];
+  for (let i = 0; i < MAX_GROUPS + 1; i++) {
+    const name = str(b[`g${i}_name`], 40);
+    const roles = str(b[`g${i}_roles`], 2000);
+    if ((!name && !roles) || b[`g${i}_del`]) continue;
+    const level = (['head', 'mid', 'junior'] as const).find((x) => x === b[`g${i}_level`]) ?? 'mid';
+    if (groups.length < MAX_GROUPS) groups.push({ name: name || `Grupa ${groups.length + 1}`, level, roles });
+  }
+  if (!groups.length) groups.push({ name: 'Moja pretraga', level: 'mid', roles: '' });
+  // Unique names (the agent tells groups apart by name).
+  groups.forEach((g, i) => { if (groups.findIndex((x) => x.name.toLowerCase() === g.name.toLowerCase()) < i) g.name = `${g.name} ${i + 1}`; });
   await saveDraft(c.env.DB, {
-    roles: str(b.roles, 2000), levels: list(b.levels).filter((x) => x in LEVEL_TEXT), workMode: str(b.workMode, 20), countries: str(b.countries, 200),
+    groups, roles: groups.map((g) => g.roles).join('\n'), workMode: str(b.workMode, 20), countries: str(b.countries, 200),
     contracts: list(b.contracts), salaryMin: str(b.salaryMin, 20).replace(/[^\d.,]/g, ''), salaryCur: str(b.salaryCur, 4), salaryPer: str(b.salaryPer, 6), avoid: str(b.avoid, 300),
   });
+  if (b.add) return c.redirect('/onboarding?step=cilj&add=1');
   return c.redirect('/onboarding?step=platforme');
 });
 
