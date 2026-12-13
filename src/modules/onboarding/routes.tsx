@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { prepareTenant } from '../users/routes';
 import { groupKey, LEVEL_NAME, LEVELS, MAX_GROUPS, nextColor, nextGroupId, type GroupLevel, type SearchGroup } from '../../lib/groups';
 import { newGroupText } from '../profile/search';
 import { ConnectAI, aiStatus } from './connect';
@@ -318,6 +319,8 @@ const Rad = ({ name, value, label, on }: { name: string; value: string; label: s
 onboardingRoutes.get('/onboarding', async (c) => {
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
+  // A reset tester account has no platforms: copy the current public list again.
+  if ((user.db ?? 'DB') !== 'DB' && !(await db.prepare('SELECT COUNT(*) AS n FROM platforms').first<{ n: number }>())?.n) await prepareTenant(c.env, user.db);
   const d = await getDraft(db);
   const q = c.req.query('step');
   const step: Step = isStep(q) ? q : d.cvDone ? 'iskustvo' : 'cv';
