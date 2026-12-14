@@ -2,14 +2,15 @@
   "name": "jobseeker",
   "version": "0.1.0",
   "private": true,
-  "description": "Alex's personal job-search tracker — standalone, Cloudflare Workers + D1. Fed by a scheduled Claude agent.",
+  "description": "Alex's personal job-search tracker \u2014 standalone, Cloudflare Workers + D1. Fed by a scheduled Claude agent.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply jobseeker-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply jobseeker-db --remote",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "graph": "node scripts/agent-graph.mjs"
   },
   "dependencies": {
     "@block65/webcrypto-web-push": "^2.0.0",
@@ -18,6 +19,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.0.0",
+    "d3-force-3d": "^3.0.8",
     "typescript": "^5.6.3",
     "vitest": "^3.2.7",
     "wrangler": "^4.0.0"
