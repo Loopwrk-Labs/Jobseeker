@@ -1,9 +1,10 @@
 /* Spatial Architecture (14.12.2026): vizuelni jezik po uzoru na atharv1205/synapse (MIT):
    „darkfield“ pozadina, prigušene boje kao fluorescentne boje pod mikroskopom, poluprovidni paneli. */
 .ag-root{
-  --field:#0b1020; --raised:rgba(18,26,51,.82); --control:#18213f; --control-hover:#1f2a4f;
-  --edge:#243056; --edge-strong:#34416e; --text:#e6eaf2; --text-dim:#a6afc8; --text-faint:#8590ae;
-  --cyan:#4fd1e8; --green:#7be08a; --amber:#f2b84b; --ease-out:cubic-bezier(.16,1,.3,1);
+  /* Loopwrk boje (iste kao u aplikaciji): skoro crna, topla bela, crvena iz logotipa, „go“ zelena */
+  --field:#070708; --raised:rgba(19,19,21,.86); --control:#1c1c1f; --control-hover:#26262a;
+  --edge:rgba(255,255,255,.10); --edge-strong:rgba(255,255,255,.24); --text:#f4f3f1; --text-dim:#bdbcc2; --text-faint:#97969d;
+  --cyan:#f4f3f1; --green:#54b948; --amber:#ff0800; --red:#ff0800; --ease-out:cubic-bezier(.16,1,.3,1);
   position:relative;height:calc(100dvh - 60px);min-height:520px;background:var(--field);overflow:hidden;color:var(--text);
   font-family:'IBM Plex Sans',system-ui,sans-serif;
 }
@@ -12,12 +13,13 @@
 .ag-hud{position:absolute;z-index:2;background:var(--raised);border:1px solid var(--edge);border-radius:10px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 40px rgba(0,0,0,.35)}
 .ag-top{top:14px;left:14px;display:flex;align-items:center;gap:8px;padding:6px 8px;max-width:calc(100% - 28px)}
 .ag-brand{display:flex;flex-direction:column;line-height:1.15;padding:0 6px 0 2px}
-.ag-brand b{font-family:'Archivo',sans-serif;font-size:.92rem;letter-spacing:.01em}
+.ag-brand b{font-family:'Archivo',sans-serif;font-weight:800;font-size:.92rem;letter-spacing:.01em}
+.ag-brand b::after{content:'.';color:var(--red)}
 .ag-brand span{font-family:'IBM Plex Mono',monospace;font-size:.62rem;color:var(--text-faint);text-transform:uppercase;letter-spacing:.08em}
 .ag-search{position:relative}
 .ag-search input{width:230px;height:32px;border-radius:7px;border:1px solid var(--edge);background:var(--control);color:var(--text);padding:0 10px;font:inherit;font-size:.84rem;outline:none}
-.ag-search input:focus{border-color:var(--edge-strong);box-shadow:0 0 0 2px color-mix(in srgb,var(--cyan) 25%,transparent)}
-.ag-search ul{position:absolute;top:36px;left:0;right:0;margin:0;padding:4px;list-style:none;background:#121a33;border:1px solid var(--edge);border-radius:8px;max-height:300px;overflow:auto;z-index:4}
+.ag-search input:focus{border-color:var(--edge-strong);box-shadow:0 0 0 2px rgba(244,243,241,.12)}
+.ag-search ul{position:absolute;top:36px;left:0;right:0;margin:0;padding:4px;list-style:none;background:#131315;border:1px solid var(--edge);border-radius:8px;max-height:300px;overflow:auto;z-index:4}
 .ag-search li{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;font-size:.82rem;cursor:pointer}
 .ag-search li:hover,.ag-search li.on{background:var(--control-hover)}
 .ag-search li small{margin-left:auto;color:var(--text-faint);font-family:'IBM Plex Mono',monospace;font-size:.64rem}
@@ -26,12 +28,12 @@
 .ag-filter>summary{list-style:none;cursor:pointer;height:32px;display:flex;align-items:center;padding:0 12px;border-radius:7px;border:1px solid var(--edge);background:var(--control);font-size:.82rem;color:var(--text-dim);user-select:none}
 .ag-filter>summary::-webkit-details-marker{display:none}
 .ag-filter[open]>summary,.ag-filter>summary:hover{background:var(--control-hover);color:var(--text)}
-.ag-filter.partial>summary{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,var(--edge))}
-#ag-types{position:absolute;top:38px;left:0;min-width:230px;background:#121a33;border:1px solid var(--edge);border-radius:8px;padding:6px;z-index:4;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.ag-filter.partial>summary{color:var(--text);border-color:rgba(255,8,0,.55)}
+#ag-types{position:absolute;top:38px;left:0;min-width:230px;background:#131315;border:1px solid var(--edge);border-radius:8px;padding:6px;z-index:4;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 #ag-types label{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:6px;font-size:.84rem;cursor:pointer}
 #ag-types label:hover{background:var(--control-hover)}
 #ag-types label small{margin-left:auto;color:var(--text-faint);font-family:'IBM Plex Mono',monospace;font-size:.66rem}
-#ag-types input{accent-color:var(--cyan)}
+#ag-types input{accent-color:var(--green)}
 #ag-types .ag-all{display:flex;gap:6px;padding:4px 6px 8px;border-bottom:1px solid var(--edge);margin-bottom:4px}
 #ag-types .ag-all button{flex:1;background:none;border:1px solid var(--edge);color:var(--text-dim);border-radius:6px;padding:4px;font-size:.74rem;cursor:pointer}
 #ag-types .ag-all button:hover{color:var(--text);border-color:var(--edge-strong)}
@@ -40,7 +42,8 @@
 .ag-legend{left:14px;bottom:14px;padding:9px 12px;font-size:.74rem;color:var(--text-dim);display:flex;flex-direction:column;gap:6px;max-width:min(560px,calc(100% - 28px))}
 .ag-legend .row{display:flex;flex-wrap:wrap;gap:4px 14px}
 .ag-legend .row span{display:inline-flex;align-items:center;gap:6px}
-.ag-legend .grad{display:inline-block;width:46px;height:3px;border-radius:2px;background:linear-gradient(90deg,#1c2645,#4fa8c4)}
+.ag-legend .grad{display:inline-block;width:46px;height:3px;border-radius:2px;background:linear-gradient(90deg,#26262a,#8f8d88)}
+.ag-legend .flow-in{color:var(--red)} .ag-legend .flow-out{color:var(--green)}
 .ag-legend .meta{font-family:'IBM Plex Mono',monospace;font-size:.62rem;color:var(--text-faint)}
 .ag-panel{top:14px;right:14px;bottom:14px;width:380px;padding:16px 16px 18px;overflow:auto;animation:ag-in .35s var(--ease-out)}
 @keyframes ag-in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
@@ -53,7 +56,7 @@
 .ag-x:hover{color:var(--text);border-color:var(--edge-strong)}
 .ag-sec{margin-top:16px}
 .ag-sec h3{margin:0 0 7px;font-family:'IBM Plex Mono',monospace;font-size:.64rem;font-weight:500;text-transform:uppercase;letter-spacing:.1em;color:var(--text-faint)}
-.ag-path{display:block;font-family:'IBM Plex Mono',monospace;font-size:.74rem;color:var(--cyan);background:rgba(79,209,232,.07);border:1px solid rgba(79,209,232,.18);border-radius:6px;padding:6px 8px;word-break:break-all}
+.ag-path{display:block;font-family:'IBM Plex Mono',monospace;font-size:.74rem;color:var(--text);background:rgba(255,255,255,.04);border:1px solid var(--edge);border-radius:6px;padding:6px 8px;word-break:break-all}
 .ag-kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:.8rem;margin:0}
 .ag-kv dt{color:var(--text-faint)} .ag-kv dd{margin:0;color:var(--text)}
 .ag-live dd{color:var(--green)}
@@ -62,11 +65,11 @@
 .ag-links li:hover{background:var(--control);border-color:var(--edge)}
 .ag-links li em{font-style:normal;color:var(--text-faint);font-family:'IBM Plex Mono',monospace;font-size:.64rem;margin-left:auto;white-space:nowrap}
 .ag-links .dir{font-family:'IBM Plex Mono',monospace;font-size:.7rem;width:14px;flex:none}
-.ag-links .in .dir{color:var(--amber)} .ag-links .out .dir{color:var(--cyan)}
+.ag-links .in .dir{color:var(--red)} .ag-links .out .dir{color:var(--green)}
 .ag-instr{white-space:pre-wrap;font-family:'IBM Plex Mono',monospace;font-size:.72rem;line-height:1.55;color:var(--text-dim);background:rgba(0,0,0,.22);border:1px solid var(--edge);border-radius:8px;padding:10px;max-height:300px;overflow:auto;margin:0}
 .ag-labels{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
-.ag-label{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:2px 7px;border-radius:5px;font-size:.7rem;white-space:nowrap;color:var(--text-dim);background:rgba(11,16,32,.72);border:1px solid rgba(52,65,110,.7);transition:opacity .25s;will-change:transform}
-.ag-label.sel{color:#fff;border-color:var(--cyan);background:rgba(18,26,51,.92);font-weight:500}
+.ag-label{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:2px 7px;border-radius:4px;font-size:.7rem;white-space:nowrap;color:var(--text-dim);background:rgba(7,7,8,.78);border:1px solid rgba(255,255,255,.14);transition:opacity .25s;will-change:transform}
+.ag-label.sel{color:#fff;border-color:var(--red);background:rgba(19,19,21,.94);font-weight:500}
 .ag-label.nb{color:var(--text)}
 .ag-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-dim)}
 @media (max-width:760px){

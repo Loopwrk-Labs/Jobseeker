@@ -11,15 +11,15 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-const FIELD = '#0b1020';
+const FIELD = '#070708'; // Loopwrk: skoro crna, neutralna
 const TYPES = {
-  orchestrator: { label: 'Orkestrator', color: '#f2b84b' },
-  agent: { label: 'Agent', color: '#7be08a' },
-  tool: { label: 'Alat (MCP)', color: '#4fd1e8' },
-  worker: { label: 'Radnik (cron)', color: '#7aa2ff' },
-  config: { label: 'Pravila i config', color: '#b9a3ff' },
-  data: { label: 'Podaci (D1)', color: '#3f8aa3' },
-  external: { label: 'Spoljno', color: '#e59bb6' },
+  orchestrator: { label: 'Orkestrator', color: '#ff0800' }, // crvena tačka iz Loopwrk logotipa
+  agent: { label: 'Agent', color: '#54b948' },             // Loopwrk „go“ zelena
+  tool: { label: 'Alat (MCP)', color: '#5b9dff' },
+  worker: { label: 'Radnik (cron)', color: '#ffb020' },
+  config: { label: 'Pravila i config', color: '#b98bff' },
+  data: { label: 'Podaci (D1)', color: '#8d8c92' },
+  external: { label: 'Spoljno', color: '#c9c6bf' },
 };
 const REL = {
   delegates_to: 'pokreće', uses_tool: 'koristi alat', reads_from: 'čita', writes_to: 'upisuje',
@@ -81,7 +81,7 @@ async function main() {
       p.set([center.x + r * Math.sin(b) * Math.cos(a), center.y + r * Math.cos(b), center.z + r * Math.sin(b) * Math.sin(a)], i * 3);
     }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x8590ae, size: 1.4, sizeAttenuation: false, transparent: true, opacity: 0.35, fog: false, depthWrite: false })));
+    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x97969d, size: 1.4, sizeAttenuation: false, transparent: true, opacity: 0.35, fog: false, depthWrite: false })));
   }
 
   // ---------------------------------------------------------------- čvorovi (jedan InstancedMesh)
@@ -105,7 +105,7 @@ async function main() {
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0x4fd1e8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xf4f3f1, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   scene.add(glow);
 
   // ---------------------------------------------------------------- veze (jedan LineSegments)
@@ -116,7 +116,7 @@ async function main() {
   eGeo.setAttribute('color', new THREE.BufferAttribute(eCol, 3).setUsage(THREE.DynamicDrawUsage));
   const eMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.6, depthWrite: false });
   scene.add(new THREE.LineSegments(eGeo, eMat));
-  const TAIL = new THREE.Color('#1c2645'), HEAD = new THREE.Color('#4fa8c4'), IN_HEAD = new THREE.Color('#f2b84b'), OUT_HEAD = new THREE.Color('#4fd1e8');
+  const TAIL = new THREE.Color('#26262a'), HEAD = new THREE.Color('#8f8d88'), IN_HEAD = new THREE.Color('#ff2a1a'), OUT_HEAD = new THREE.Color('#54b948'); // ulaz crveno, izlaz zeleno
   const eAmt = new Float32Array(E.length).fill(1), eAmtT = new Float32Array(E.length).fill(1); // 1 = normalno, 0 = ugašeno, 2 = istaknuto
 
   // ---------------------------------------------------------------- čestice toka (samo veze izabranog)
@@ -236,7 +236,7 @@ async function main() {
 
   $('ag-legend').innerHTML =
     `<div class="row">${types.map((t) => `<span><span class="ag-dot" style="--c:${TYPES[t].color}"></span>${TYPES[t].label}</span>`).join('')}</div>` +
-    `<div class="row"><span><i class="grad"></i>smer veze: od izvora ka cilju</span><span>veličina = broj veza</span><span>klik na čvor = fokus</span></div>` +
+    `<div class="row"><span><i class="grad"></i>smer veze: od izvora ka cilju</span><span><b class="flow-in">●</b> ulaz <b class="flow-out">●</b> izlaz</span><span>veličina = broj veza</span><span>klik na čvor = fokus</span></div>` +
     `<div class="meta">${N.length} čvorova · ${E.length} veza · generisano ${esc(graph.generatedAt.slice(0, 16).replace('T', ' '))}${graph.repo?.commit ? ` · ${esc(graph.repo.commit)}` : ''} · osvežavanje: npm run graph</div>`;
 
   const qEl = $('ag-q'), res = $('ag-res');
