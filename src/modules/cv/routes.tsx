@@ -8,6 +8,7 @@ import { sendPush } from '../push/service';
 import { cvFor, newToken } from './service';
 import { cvHtml, CV_DESIGN_CSS } from './view';
 import { fire } from '../agent/fire';
+import { invalidateGaps } from '../../lib/gapsStore';
 
 type Vars = { user: SessionUser | null };
 export const cvRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -117,6 +118,7 @@ cvRoutes.post('/jobs/:id/cv-tailored', async (c) => {
       .bind(clear || !md ? null : md.slice(0, 40000), clear || !md ? null : 1, id),
     c.env.DB.prepare(`INSERT INTO job_events (job_id, actor, body) VALUES (?, ?, ?)`).bind(id, user.name, clear ? 'Prilagođen CV uklonjen.' : 'Prilagođen CV izmenjen.'),
   ]);
+  await invalidateGaps(c.env.DB, id);
   return c.redirect(`/jobs/${id}?tab=prijava&ok=cv#cv`);
 });
 

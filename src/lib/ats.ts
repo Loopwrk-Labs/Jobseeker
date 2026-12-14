@@ -162,6 +162,17 @@ export function atsScan(adText: string | null, cvText: string | null, agentKeywo
   return { score, matched, missing, mode };
 }
 
+/** True when a requirement's term (or its dictionary synonyms, or all its meaningful words) is in an already norm()-ed text. */
+export function termHit(normText: string, term: string): boolean {
+  const t = term.trim();
+  if (!t) return false;
+  const syn = LABEL_INDEX.get(norm(t));
+  if ([t, ...(syn ?? [])].some((v) => has(normText, v))) return true;
+  const STOPW = new Set(['and', 'the', 'for', 'with', 'of', 'in', 'to', 'or', 'a', 'an', 'on', 'experience', 'skills', 'knowledge', 'strong', 'proven', 'ability', 'years', 'using', 'tools']);
+  const words = norm(t).trim().split(' ').filter((w) => w.length > 2 && !STOPW.has(w));
+  return words.length > 1 && words.every((w) => has(normText, w));
+}
+
 export function atsTone(score: number): 'good' | 'warn' | 'bad' {
   return score >= 75 ? 'good' : score >= 50 ? 'warn' : 'bad';
 }

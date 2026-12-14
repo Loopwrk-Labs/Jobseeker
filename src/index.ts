@@ -33,6 +33,7 @@ import { howTechRoutes } from './modules/how/tech';
 import { spatialRoutes } from './modules/how/spatial';
 import { mlTick } from './lib/ml';
 import { atsTick } from './lib/atsTick';
+import { gapTick } from './lib/gapsStore';
 import { onboardingRoutes, onboardingDone } from './modules/onboarding/routes';
 import { dbFor, allDbs } from './lib/tenant';
 import { getGroups } from './lib/groups';
@@ -168,9 +169,10 @@ export default {
   // Every 15 min: push notifications (status changes, interview reminders,
   // morning digest) and the daily NBS rate refresh.
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    for (const { db } of allDbs(env)) {
+    for (const { key, db } of allDbs(env)) {
       ctx.waitUntil(runNotifications(db).catch(() => null));
       ctx.waitUntil(maybeRunHealth(db).catch(() => null));
+      ctx.waitUntil((key === 'DB' ? Promise.resolve() : ensureMigrated(key, db)).then(() => gapTick(db)).catch(() => 0));
     }
     // learned "taste" model: owner database only (testers have no Workers AI)
     ctx.waitUntil(mlTick(env.DB, env.AI).catch(() => null));

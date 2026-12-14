@@ -89,14 +89,15 @@ userRoutes.get('/users', async (c) => {
           </div>
         )}
 
+        <div class="xg-bar"><span class="faint xg-hint">Klikni na ime ili email i izmeni, čuva se samo (Enter ili klik van ćelije). Email je adresa za prijavu.</span></div>
         <div class="panel flush table-wrap">
-          <table class="compact">
+          <table class="compact xg" id="ug">
             <thead><tr><th>Ime</th><th>Email</th><th>Uloga</th><th>Baza</th><th>Poslednja poseta</th><th></th></tr></thead>
             <tbody>
               {(users ?? []).map((u) => (
-                <tr>
-                  <td class="job-title" data-pii>{u.name}</td>
-                  <td data-pii>{u.email}</td>
+                <tr data-id={u.id}>
+                  <td data-pii><input class="xg-c strong" data-field="name" value={u.name} required maxlength={80} aria-label="Ime" /></td>
+                  <td data-pii><input class="xg-c" data-field="email" type="email" value={u.email} required aria-label="Email" /></td>
                   <td>{u.db === 'DB' ? 'vlasnik' : 'tester'}</td>
                   <td class="mono" style="font-size:.74rem">{u.db === 'DB' ? 'glavna' : `mesto ${u.db.replace('DB_U', '')}`}</td>
                   <td class="mono" style="font-size:.74rem">{u.last_seen_at ? fmtDateTime(u.last_seen_at) : '—'}</td>
@@ -112,9 +113,35 @@ userRoutes.get('/users', async (c) => {
             </tbody>
           </table>
         </div>
+        <script src="/usersgrid.js" defer></script>
       </div>
     </Layout>,
   );
+});
+
+// Grid izmena (#5): ime i email korisnika. Samo vlasnik. Ime se menja samo na listi i u meniju,
+// a profil (koji agent čita) korisnik menja sam.
+userRoutes.post('/users/:id/field', async (c) => {
+  if (!isOwner(c.get('user'))) return c.json({ ok: false, error: 'Samo vlasnik.' }, 403);
+  const id = Number(c.req.param('id'));
+  let b: { field?: string; value?: string } = {};
+  try { b = await c.req.json(); } catch { /* empty */ }
+  const v = String(b.value ?? '').trim();
+  const db = main(c.env);
+  if (b.field === 'name') {
+    if (!v || v.length > 80) return c.json({ ok: false, error: 'Ime mora imati 1–80 znakova.' }, 400);
+    await db.prepare('UPDATE users SET name = ? WHERE id = ?').bind(v, id).run();
+    return c.json({ ok: true });
+  }
+  if (b.field === 'email') {
+    const e = v.toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || e.length > 200) return c.json({ ok: false, error: 'Neispravan email.' }, 400);
+    const taken = await db.prepare('SELECT id FROM users WHERE lower(email) = ? AND id <> ?').bind(e, id).first();
+    if (taken) return c.json({ ok: false, error: 'Taj email već koristi drugi nalog.' }, 409);
+    await db.prepare('UPDATE users SET email = ? WHERE id = ?').bind(e, id).run();
+    return c.json({ ok: true });
+  }
+  return c.json({ ok: false, error: 'Ovo polje ne može da se menja.' }, 400);
 });
 
 userRoutes.post('/users/invite', async (c) => {

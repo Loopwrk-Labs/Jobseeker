@@ -2,6 +2,7 @@ import type { FC } from 'hono/jsx';
 import type { SessionUser } from '../types';
 import { BrandLogo } from './logo';
 import { initials } from './helpers';
+import { Legend, LegendButton } from './legend';
 
 /**
  * Navigation: five sections around Alex's day. Each section lists its own pages in the
@@ -184,12 +185,13 @@ export const Layout: FC<{ title: string; active: string; user: SessionUser; chil
               const sub = item.key === 'jobs' ? [item.sub[0], ...(user?.groups ?? []).map((g) => [`/jobs?grp=${g.id}`, g.name] as [string, string]), ...item.sub.slice(1)] : item.key === 'me' && owner ? [...item.sub, ['/users', 'Korisnici'] as [string, string]] : item.key === 'agent' && owner ? [...item.sub.slice(0, 4), ['/ml', 'Model ukusa'] as [string, string], ...item.sub.slice(4)] : item.key === 'how' && owner ? [['/how', 'Onboarding'], ['/how/tech', 'Tehnički prikaz'], ['/how/spatial', 'Spatial Architecture']] as [string, string][] : item.sub;
               return (
                 <>
-                  <a href={item.href} class={on ? 'active' : ''}>
+                  <a href={item.href} class={on ? (sub.length ? 'active open' : 'active') : ''} data-has-sub={sub.length > 0 ? '1' : undefined}>
                     <NavIcon name={item.key} />
                     {item.label}
+                    {sub.length > 0 && <span class="nav-caret" aria-hidden="true"></span>}
                   </a>
-                  {on && sub.length > 0 && (
-                    <div class="subnav">
+                  {sub.length > 0 && (
+                    <div class={`subnav${on ? ' sub-on' : ''}`}>
                       {sub.map(([href, label]) => <a href={href} data-sub={href} class={href.includes('?') ? 'sub2' : undefined}>{label}</a>)}
                     </div>
                   )}
@@ -197,8 +199,8 @@ export const Layout: FC<{ title: string; active: string; user: SessionUser; chil
               );
             })}
           </nav>
-          <button type="button" class="kbd-hint" data-kbd-help>
-            Prečice · pritisni ?
+          <button type="button" class="kbd-hint" data-legend-open>
+            ❓ Legenda · pritisni ?
           </button>
           <div class="sidebar-foot">
             <span class="avatar">{initials(user.name)}</span>
@@ -220,6 +222,7 @@ export const Layout: FC<{ title: string; active: string; user: SessionUser; chil
           {children}
         </main>
       </div>
+      <Legend />
     </body>
   </html>
 );
@@ -263,6 +266,7 @@ export const Topbar: FC<{ crumb?: any; right?: any; q?: string }> = ({ crumb, ri
       <a href="/lang/sr" data-l="sr">SR</a>
       <a href="/lang/en" data-l="en">EN</a>
     </span>
+    <LegendButton />
     <details class="notif-pop" id="pushBox">
       <summary aria-label="Notifikacije" title="Notifikacije na ovom uređaju">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"></path><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"></path></svg>

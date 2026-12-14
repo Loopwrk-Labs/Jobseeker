@@ -19,6 +19,10 @@ import { dbForBearer } from './oauth';
 import { agentSetup } from './setup';
 import testerProcedureMd from '../../seed/procedure-tester.md';
 import { excludeJob, statusSideEffects } from '../jobs/service';
+import { validateAnalysis, factsMarkdown, cleanFacts } from '../../lib/gaps';
+import { getFacts, saveFacts, invalidateGaps, refreshReport } from '../../lib/gapsStore';
+import { parseProfile, buildProfileMd, resultItems, tagItems } from '../../lib/profileDoc';
+import { ensureMigrated } from '../../lib/migrate';
 import { KINDS_IN, KINDS_OUT, MailError, checkJobs, cvStats, gmailQuery, higherActive, levelRank, matchEmail, normProcess, recordEmail } from './mail';
 
 type Json = Record<string, unknown>;
@@ -121,6 +125,53 @@ const TOOLS = [
             upwork_ok: { type: 'boolean', description: 'Samo za Upwork: plaćanje verifikovano i manje od 20 proposala.' },
           },
         },
+      },
+    },
+  },
+  {
+    name: 'analyze_job',
+    description:
+      'Analiza oglasa za izveštaj o rupama (zamena za ATS procenat). Pozovi ODMAH posle add_job za svaki upisan oglas, i za oglase koje check_jobs navede. Pročitaj tekst oglasa i razdvoji: must = obavezni zahtevi (bez kojih oglas ne prolazi; obično „requirements“, „must have“, „you have“), nice = poželjni („nice to have“, „bonus“, „preferred“). Svaki zahtev: text (kratko), kind, terms (1–6 izraza KAKO BI STAJALI U CV-u, npr. ["Salesforce", "CRM"], ne cele rečenice) i quote (kratak citat iz oglasa). Knockout: samo uslovi koji izbacuju kandidata (lokacija/zemlje, vremenska zona, radna dozvola, jezici, plata, tip ugovora, ostalo). Ne izmišljaj: ako oglas nešto ne navodi, izostavi. Korisnikov CV i profil NE upoređuješ ti: to radi aplikacija.',
+    inputSchema: {
+      type: 'object',
+      required: ['job_id', 'must'],
+      properties: {
+        job_id: { type: 'number' },
+        must: { type: 'array', items: { type: 'object', required: ['text', 'kind', 'terms'], properties: { text: { type: 'string' }, kind: { type: 'string', enum: ['skill', 'tool', 'experience', 'domain', 'cert', 'language', 'other'] }, terms: { type: 'array', items: { type: 'string' } }, quote: { type: 'string' } } } },
+        nice: { type: 'array', items: { type: 'object', required: ['text', 'kind', 'terms'], properties: { text: { type: 'string' }, kind: { type: 'string', enum: ['skill', 'tool', 'experience', 'domain', 'cert', 'language', 'other'] }, terms: { type: 'array', items: { type: 'string' } }, quote: { type: 'string' } } } },
+        years_min: { type: 'number', description: 'Minimum godina iskustva ako oglas navodi.' },
+        title: { type: 'string', description: 'Naziv uloge kako ga oglas zove.' },
+        level: { type: 'string', description: 'Npr. Head, Senior, Mid, Junior.' },
+        posted_at: { type: 'string', description: 'YYYY-MM-DD ako oglas navodi datum objave.' },
+        knockout: {
+          type: 'object',
+          properties: {
+            location: { type: 'string', description: 'Npr. „EU/EEA only“, „US“, „Worldwide“, „Europe“.' },
+            timezone: { type: 'string', description: 'Npr. „CET ±2“, „4h overlap with US Eastern“.' },
+            work_permit: { type: 'string', description: 'Npr. „Right to work in the UK“.' },
+            languages: { type: 'array', items: { type: 'string' } },
+            salary: { type: 'object', properties: { min: { type: 'number' }, max: { type: 'number' }, currency: { type: 'string' }, period: { type: 'string', enum: ['year', 'month', 'hour', 'day'] } } },
+            contract: { type: 'string', description: 'Npr. „Full-time employee“, „B2B contractor“.' },
+            other: { type: 'string', description: 'Drugi uslovi koji izbacuju (security clearance, obavezna putovanja…).' },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'update_profile',
+    description:
+      'Menja JEDAN deo korisnikovog profila (stranica Profil), kad korisnik to traži, npr. posle dugmeta „Pričaj“. Prvo read_rules keys ["profile"] da vidiš trenutni tekst. Upiši samo ono što je korisnik rekao ili što već piše u profilu: ništa ne izmišljaj, rezultate prepiši tačno kako ih je rekao, i ne briši delove koje nije pomenuo. section: name, intro (red ispod imena: lokacija, kontakt), headline, summary, results (niz rezultata, svaki jedna rečenica sa brojem), competencies (niz kratkih oblasti), tools (tekst), facts (uslovi: location, timezone, work_auth, languages, years, salary_min, salary_currency, salary_period, contract, notice, relocation) ili other (sekcija po naslovu: title + content, npr. Experience, Education). mode: replace (podrazumevano) ili append (dodaje na postojeće; za results i competencies dodaje nove stavke).',
+    inputSchema: {
+      type: 'object',
+      required: ['section'],
+      properties: {
+        section: { type: 'string', enum: ['name', 'intro', 'headline', 'summary', 'results', 'competencies', 'tools', 'facts', 'other'] },
+        content: { type: 'string', description: 'Tekst (Markdown: **podebljano**, liste sa „- “) za name, intro, headline, summary, tools i other.' },
+        items: { type: 'array', items: { type: 'string' }, description: 'Za results i competencies.' },
+        title: { type: 'string', description: 'Za other: naslov sekcije (postojeće ili nove).' },
+        facts: { type: 'object', description: 'Za facts: samo polja koja menjaš.' },
+        mode: { type: 'string', enum: ['replace', 'append'] },
       },
     },
   },
@@ -275,6 +326,10 @@ async function readRules(db: D1Database, a: Args): Promise<string> {
         v = parts.filter((p, i) => i === 0 || want.some((w: string) => p.split('\n')[0].toLowerCase().includes(w))).join('\n');
       }
     }
+    if (k === 'profile') {
+      const fm = factsMarkdown(await getFacts(db));
+      if (fm) v = `${v}\n\n${fm}`;
+    }
     const g = groups.find((x) => groupKey(x.id) === k);
     out.push(g ? `===== Grupa pretrage: ${g.name} (nivo ${LEVEL_NAME[g.level]}; u add_job: group "${g.name}", level "${g.level === 'head' ? 'head' : 'mid'}") =====\n${v}` : `===== ${k} =====\n${v}`);
   }
@@ -389,7 +444,7 @@ async function addJob(db: D1Database, a: Args) {
     .run();
   const id = r.meta.last_row_id as number;
   await db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, `Agent je našao oglas (${a.group}, fit ${fit}).`).run();
-  return { added: true, job_id: id, fit, note: fit !== Math.round(Number(a.fit)) ? 'Fit spušten na 6: Srbija nije potvrđena.' : undefined };
+  return { added: true, job_id: id, fit, note: fit !== Math.round(Number(a.fit)) ? 'Fit spušten na 6: Srbija nije potvrđena.' : undefined, next: `Sada pozovi analyze_job za job_id ${id} (obavezno/poželjno, knockout).` };
 }
 
 const UPDATABLE = new Set([
@@ -435,7 +490,8 @@ async function updateJob(db: D1Database, a: Args) {
     stmts.splice(1, 0, ...fx);
   }
   await db.batch(stmts);
-  return { updated: true, job_id: id, fields: cols };
+  if ('cv_tailored' in set) await invalidateGaps(db, id);
+  return { updated: true, job_id: id, fields: cols, next: 'description' in set ? `Tekst oglasa je promenjen: pozovi analyze_job za job_id ${id}.` : undefined };
 }
 
 async function closeJob(db: D1Database, a: Args) {
@@ -562,7 +618,81 @@ async function runSql(db: D1Database, a: Args) {
   return { changes: r.meta.changes, last_row_id: r.meta.last_row_id };
 }
 
+async function updateProfile(db: D1Database, a: Args) {
+  const section = String(a.section ?? '');
+  const append = a.mode === 'append';
+  const row = await db.prepare("SELECT value FROM app_settings WHERE key = 'profile'").first<{ value: string }>();
+  const doc = parseProfile(row?.value ?? '# Profil\n');
+  const text = (max: number) => {
+    const t = String(a.content ?? '').replace(/\r\n/g, '\n').trim();
+    if (!t) throw new ToolError('Fali content.');
+    return t.slice(0, max);
+  };
+  const items = (max: number) => {
+    const v = (Array.isArray(a.items) ? a.items : String(a.content ?? '').split('\n')).map((x: unknown) => String(x).replace(/^[-*•]\s+/, '').replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, max);
+    if (!v.length) throw new ToolError('Fali items (niz stavki).');
+    return v as string[];
+  };
+  let changed = '';
+  if (section === 'facts') {
+    if (!a.facts || typeof a.facts !== 'object') throw new ToolError('Fali facts (objekat sa poljima koja menjaš).');
+    const cur = await getFacts(db);
+    const next = { ...cur, ...cleanFacts({ ...cur, ...(a.facts as Args) }) };
+    await saveFacts(db, next);
+    return { saved: true, section, facts: next };
+  }
+  if (section === 'name') { doc.name = text(120).replace(/\n+/g, ' '); changed = doc.name; }
+  else if (section === 'intro') { doc.intro = append && doc.intro ? `${doc.intro}\n${text(600)}` : text(600); changed = doc.intro; }
+  else if (section === 'headline') { doc.fixed.headline.body = text(200).replace(/\n+/g, ' '); changed = doc.fixed.headline.body; }
+  else if (section === 'summary' || section === 'tools') {
+    const f = doc.fixed[section];
+    f.body = append && f.body ? `${f.body}\n\n${text(3000)}` : text(3000);
+    changed = f.body;
+  } else if (section === 'results') {
+    const prev = append ? resultItems(doc.fixed.results.body) : [];
+    doc.fixed.results.body = [...prev, ...items(12)].map((r) => `- ${r}`).join('\n');
+    changed = doc.fixed.results.body;
+  } else if (section === 'competencies') {
+    const prev = append ? tagItems(doc.fixed.competencies.body) : [];
+    doc.fixed.competencies.body = [...new Set([...prev, ...items(30)])].join('; ');
+    changed = doc.fixed.competencies.body;
+  } else if (section === 'other') {
+    const title = String(a.title ?? '').replace(/^#+\s*/, '').trim().slice(0, 120);
+    if (!title) throw new ToolError('Za other treba title (naslov sekcije).');
+    const ex = doc.other.find((x) => x.title.toLowerCase() === title.toLowerCase());
+    if (ex) ex.body = append && ex.body ? `${ex.body}\n${text(8000)}` : text(8000);
+    else doc.other.push({ title, body: text(8000) });
+    changed = (ex ?? doc.other[doc.other.length - 1]).body;
+  } else throw new ToolError('Nepoznata sekcija.');
+  await db
+    .prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('profile', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+    .bind(buildProfileMd(doc))
+    .run();
+  await invalidateGaps(db);
+  return { saved: true, section, now: changed, note: 'Reci korisniku kratko šta je upisano i da osveži stranicu Profil.' };
+}
+
+async function analyzeJob(db: D1Database, a: Args) {
+  const id = Number(a.job_id);
+  if (!id) throw new ToolError('Fali job_id.');
+  const job = await db.prepare('SELECT id FROM jobs WHERE id = ?').bind(id).first();
+  if (!job) throw new ToolError(`Oglas ${id} ne postoji.`);
+  const v = validateAnalysis(a);
+  if (typeof v === 'string') throw new ToolError(v);
+  await db
+    .prepare("INSERT INTO job_analysis (job_id, data, source, version, created_at, report_at) VALUES (?, ?, 'agent', 1, datetime('now'), NULL) ON CONFLICT(job_id) DO UPDATE SET data = excluded.data, source = excluded.source, version = job_analysis.version + 1, created_at = excluded.created_at, report_at = NULL")
+    .bind(id, JSON.stringify(v))
+    .run();
+  const r = await refreshReport(db, id).catch(() => null);
+  return {
+    saved: true, job_id: id, must: v.must.length, nice: v.nice.length,
+    report: r ? { obavezno: `${r.mustHave}/${r.mustTotal}`, u_profilu_a_ne_u_cv: r.inProfile, knockout: r.koState } : 'izveštaj će biti izračunat uskoro',
+  };
+}
+
 const HANDLERS: Record<string, (db: D1Database, a: Args) => Promise<unknown>> = {
+  analyze_job: analyzeJob,
+  update_profile: updateProfile,
   read_rules: readRules, list_jobs: listJobs, is_known: (db, a) => isKnown(db, a), add_job: addJob, update_job: updateJob, close_job: closeJob,
   exclude, platform_checked: platformChecked, add_lesson: addLesson, log_run: logRun, sql: runSql,
   agent_setup: async (db, a) => {
@@ -657,6 +787,7 @@ mcpRoutes.get('/mcp', (c) => c.body(null, 405, { Allow: 'POST' }));
 mcpRoutes.options('/mcp', (c) => c.body(null, 204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id', 'access-control-allow-methods': 'POST, OPTIONS' }));
 
 async function serveRpc(c: any, hit: RpcCtx) {
+  if (hit.key !== 'DB') await ensureMigrated(hit.key, hit.db).catch(() => {});
   let body: unknown;
   try { body = await c.req.json(); } catch { return c.json(rpcError(null, -32700, 'Neispravan JSON'), 400); }
   if (Array.isArray(body)) {

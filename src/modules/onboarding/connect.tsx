@@ -50,12 +50,12 @@ export function ConnectAI({ origin, ai, st }: { origin: string; ai: string; st: 
       <div class="cn-step">
         <Mark ok={done} n={2} />
         <div class="cn-body">
-          <h3>Pokreni agente</h3>
+          <h3>Pokreni automatsku pretragu</h3>
           <p class="faint">Otvara novi razgovor sa već upisanom porukom. Samo pritisni Enter{gpt ? '' : ', pa odobri dva zakazana zadatka kad te Claude pita'}.</p>
-          {!gpt && <p class="faint">Poveži i <b>Gmail</b> u istim podešavanjima (Connectors → Gmail), da mali agent vidi mejlove o prijavama.</p>}
+          {!gpt && <p class="faint">Poveži i <b>Gmail</b> u istim podešavanjima (Connectors → Gmail), da Jobseeker vidi odgovore firmi na tvoje prijave.</p>}
           {gpt && <p class="faint">ChatGPT ne pokreće agente sam po rasporedu: kad hoćeš nove oglase ili proveru mejla, napiši mu „Pokreni veliki agent“ ili „Pokreni mali agent“.</p>}
-          <a class={`btn btn-sm ${st.connected ? 'btn-go' : 'btn-line'}`} href={chatUrl} target="_blank" rel="noopener">Pokreni agente u {gpt ? 'ChatGPT-u' : 'Claude-u'} →</a>
-          <p class="cn-ok" hidden={!done}>Agenti rade: {st.agents.join(' i ')}{st.scheduled ? ', po rasporedu' : ', pokrećeš ih porukom'}.</p>
+          <a class={`btn btn-sm ${st.connected ? 'btn-go' : 'btn-line'}`} href={chatUrl} target="_blank" rel="noopener">Pokreni u {gpt ? 'ChatGPT-u' : 'Claude-u'} →</a>
+          <p class="cn-ok" hidden={!done}>Radi: {st.scheduled ? 'svako jutro sam traži oglase i proverava mejlove' : 'pokrećeš porukom „Pokreni veliki agent“ (oglasi) ili „Pokreni mali agent“ (mejlovi)'}.</p>
         </div>
       </div>
       <script dangerouslySetInnerHTML={{ __html: `(()=>{const el=document.querySelector('[data-cn]');if(!el||(el.dataset.connected&&el.dataset.agents))return;let n=0;const t=setInterval(async()=>{if(document.hidden)return;if(++n>150)return clearInterval(t);try{const r=await fetch('/onboarding/ai-status',{credentials:'same-origin'});if(!r.ok)return;const s=await r.json();const was=(el.dataset.connected?1:0)+(el.dataset.agents?1:0);const now=(s.connected?1:0)+(s.agents.length?1:0);if(now>was)location.reload();}catch(e){}},4000);})();` }} />

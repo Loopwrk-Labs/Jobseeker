@@ -30,8 +30,11 @@ import { TrustBadge, TrustPanel } from '../trust/view';
 import { scamSignals } from '../trust/signals';
 import { StageDots, TodoChip, NextIvChip, StagePanel, STAGE_KEYS } from './stage';
 import { ReadyHero, ReviewHero, DetailCards, CvRequest, NextSteps } from './overview';
+import { GapChip, GapPanel } from './gapsView';
+import { KCard } from './card';
 import { jobEmails } from '../emails/routes';
 import { lastStep } from '../../lib/mailfmt';
+import { invalidateGaps, reportFor, cardGaps, type CardGap } from '../../lib/gapsStore';
 import {
   listJobs,
   getJob,
@@ -230,6 +233,7 @@ interface CardExtra {
   est?: { target: number | null; min: number | null; max: number | null; cur: string; conf: string | null };
   ivN?: number;
   platform?: string;
+  gap?: CardGap;
 }
 
 /** Pull one labelled line out of risks, e.g. riskLine(j, 'Prijava') → "lako, kratka forma". */
@@ -247,7 +251,8 @@ function CardIcons({ job, x, full = false }: { job: JobRow; x: CardExtra; full?:
   if (cvQueued) items.push(['cvq', 'CV', `Agent je primio zahtev (${fmtDate(job.cv_requested_at!.slice(0, 10))}) i napraviće prilagođen CV pri sledećem pokretanju.`]);
   else if (job.cv_tailored) items.push(['cv', 'CV', 'Prilagođen CV je spreman']);
   if (x.pkg) items.push(['pkg', 'Paket', 'Cover letter i odgovori su spremni']);
-  if (job.ats_score != null && job.ats_score >= 0) items.push([job.ats_score >= 70 ? 'atshi' : job.ats_score >= 45 ? 'ats' : 'atslo', `ATS ${job.ats_score}%`, `Poklapanje CV-a sa ključnim rečima iz oglasa: ${job.ats_score}%.${job.ats_score < 45 ? ' Prilagođen CV bi pomogao.' : ''}`]);
+  if (x.gap?.total) items.push([x.gap.have / x.gap.total >= 0.8 ? 'atshi' : x.gap.have / x.gap.total >= 0.5 ? 'ats' : 'atslo', `🎯 ${x.gap.have}/${x.gap.total}`, `Obavezni zahtevi iz oglasa koje pokriva tvoj CV: ${x.gap.have} od ${x.gap.total}.${x.gap.ko === 'risk' ? ' Neki knockout uslov možda ne prolazi.' : ''}`]);
+  else if (job.ats_score != null && job.ats_score >= 0) items.push([job.ats_score >= 70 ? 'atshi' : job.ats_score >= 45 ? 'ats' : 'atslo', `ATS ${job.ats_score}%`, `Poklapanje CV-a sa ključnim rečima iz oglasa: ${job.ats_score}%.${job.ats_score < 45 ? ' Prilagođen CV bi pomogao.' : ''}`]);
   else if (job.ats_keywords) items.push(['ats', 'ATS', 'Ima ključne reči iz oglasa za ATS']);
   const ageDays = job.found_at ? Math.floor((Date.now() - Date.parse(job.found_at.slice(0, 10) + 'T12:00:00Z')) / 86400e3) : 0;
   if ((job.status === 'review' || job.status === 'ready') && ageDays >= 21) items.push(['old', `${ageDays} d`, `Oglas je nađen pre ${ageDays} dana. Možda je zatvoren ili „večiti“ oglas: proveri pre prijave.`]);
@@ -312,6 +317,7 @@ jobRoutes.get('/jobs', async (c) => {
   const estInfo = new Map<number, NonNullable<CardExtra['est']>>();
   const ivCount = new Map<number, number>();
   const platName = new Map<number, string>();
+  let gaps = new Map<number, CardGap>();
   const colQ = c.req.query('col');
   const focus = view === 'board' && isStatus(colQ) ? (colQ as JobStatus) : undefined;
   if (view === 'board') {
@@ -329,6 +335,7 @@ jobRoutes.get('/jobs', async (c) => {
     for (const r of est.results ?? []) estInfo.set(r.job_id, { target: r.target_amount, min: r.market_min, max: r.market_max, cur: r.market_currency ?? 'EUR', conf: r.confidence });
     for (const r of ivc.results ?? []) ivCount.set(r.job_id, r.n);
     for (const r of pl.results ?? []) platName.set(r.id, r.name);
+    gaps = await cardGaps(c.env.DB);
   }
   const ok = c.req.query('ok');
 
@@ -349,7 +356,7 @@ jobRoutes.get('/jobs', async (c) => {
 
   return c.html(
     <Layout title="Oglasi" active="jobs" user={user}>
-      <Topbar q={q} right={<a href="/jobs/new" class="btn btn-solid btn-sm">+ Dodaj posao</a>} />
+      <Topbar q={q} right={<a href="/jobs/new" class="btn btn-solid btn-sm tb-add" aria-label="Dodaj posao">+<span> Dodaj posao</span></a>} />
       <div class={view === 'board' ? 'content content-full' : 'content content-wide'}>
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
         <div class="page-head">
@@ -392,7 +399,7 @@ jobRoutes.get('/jobs', async (c) => {
           <div class="panel">
             <div class="empty-state">
               <div class="es-title">Nema poslova ovde</div>
-              <div class="es-text">Jutarnji agent puni ovu listu radnim danima u 7:43. Možeš i ručno da dodaš posao.</div>
+              <div class="es-text">Agent puni ovu listu svakog radnog dana ujutru. Možeš i ručno da dodaš posao.</div>
               <div class="es-actions">
                 <a href="/jobs/new" class="btn btn-solid btn-sm">Dodaj posao</a>
               </div>
@@ -412,7 +419,9 @@ jobRoutes.get('/jobs', async (c) => {
                   </a>
                   <div class="col-body">
                     {col.length === 0 && <div class="col-empty">Prazno</div>}
-                    {col.map((j) => (
+                    {col.map((j) => !focus ? (
+                      <KCard j={j} x={{ mail: mailInfo.get(j.id), pkg: hasPkg.has(j.id), ivAt: nextIv.get(j.id), gap: gaps.get(j.id) }} />
+                    ) : (
                       <a href={`/jobs/${j.id}`} class="card-mini" data-id={j.id} draggable="false">
                         <div class="name">{j.title}</div>
                         <div class="co">{j.company}</div>
@@ -426,7 +435,7 @@ jobRoutes.get('/jobs', async (c) => {
                           <TrustBadge trust={j.trust} compact />
                         </div>
                         {dueTag(j) && <div style="margin-top:6px">{dueTag(j)}</div>}
-                        <CardIcons job={j} full={!!focus} x={{ mail: mailInfo.get(j.id), pkg: hasPkg.has(j.id), est: estInfo.get(j.id), ivN: ivCount.get(j.id), platform: j.platform_id ? platName.get(j.platform_id) : undefined }} />
+                        <CardIcons job={j} full={!!focus} x={{ mail: mailInfo.get(j.id), pkg: hasPkg.has(j.id), est: estInfo.get(j.id), ivN: ivCount.get(j.id), platform: j.platform_id ? platName.get(j.platform_id) : undefined, gap: gaps.get(j.id) }} />
                       </a>
                     ))}
                   </div>
@@ -771,7 +780,8 @@ jobRoutes.get('/jobs/:id', async (c) => {
   const refs = { contacts: refC.results ?? [], mails: (refM.results ?? []).filter((m) => !(refC.results ?? []).some((x) => x.email && x.email.toLowerCase() === m.from_email.toLowerCase())) };
   const refCount = refs.contacts.length + refs.mails.length;
   const cvSrc = await cvFor(c.env.DB, job);
-  const ats = atsScan(job.description, cvSrc ? `${cvSrc.markdown}\n${pkg?.cv_bullets ?? ''}` : null, job.ats_keywords);
+  const gap = await reportFor(c.env.DB, job, pkg?.cv_bullets ?? '').catch(() => null);
+  const ats = gap ? null : atsScan(job.description, cvSrc ? `${cvSrc.markdown}\n${pkg?.cv_bullets ?? ''}` : null, job.ats_keywords);
   const cvLinks = tab === 'prijava' ? await jobCvLinks(c.env.DB, id) : [];
   const origin = new URL(c.req.url).origin;
   const plat = job.platform_id
@@ -819,7 +829,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
               <LevelTag level={job.level} />
               <FitBadge fit={job.fit} />
               {job.ml_score != null && !job.applied_at && <a href="/ml" class={`ml-score ${job.ml_score >= 65 ? 'hi' : job.ml_score >= 40 ? 'mid' : 'lo'}`} data-tip={`Model ukusa: koliko liči na oglase na koje se prijavljuješ.\n${job.ml_explain ?? ''}`}>♥ {job.ml_score}%</a>}
-              {ats && <a href={`/jobs/${id}?tab=prijava#ats`} class={`chip-s ats-chip ats-${atsTone(ats.score)}`} title="Poklapanje CV-a sa ključnim rečima iz oglasa">ATS {ats.score}%</a>}
+              {gap ? <GapChip r={gap.report} href={`/jobs/${id}?tab=prijava#ats`} /> : ats && <a href={`/jobs/${id}?tab=prijava#ats`} class={`chip-s ats-chip ats-${atsTone(ats.score)}`} data-tip="Stara procena: poklapanje ključnih reči. Agent će uskoro analizirati oglas (obavezno / poželjno / knockout).">ATS {ats.score}% · stara procena</a>}
               {refCount > 0 && <a href={`/jobs/${id}?tab=intervjui#preporuke`} class="ref-chip" data-tip="Ljudi iz ove firme koje već imaš u kontaktima ili prepisci">👥 {refCount} {refCount === 1 ? 'poznanik' : 'poznanika'} u firmi</a>}
               {salary && <SalaryTag job={job} />}
               <a href="#legitimnost" class="trust-link"><TrustBadge trust={job.trust} /></a>
@@ -884,8 +894,8 @@ jobRoutes.get('/jobs/:id', async (c) => {
 
             {tab === 'pregled' && (
               <div class="ov">
-                {job.status === 'ready' && <ReadyHero job={job} pkg={pkg} cvSrc={cvSrc} ats={ats} link={link} />}
-                {job.status === 'review' && <ReviewHero job={job} link={link} />}
+                {job.status === 'ready' && <ReadyHero job={job} pkg={pkg} cvSrc={cvSrc} ats={ats} gap={gap?.report ?? null} link={link} />}
+                {job.status === 'review' && <ReviewHero job={job} link={link} gap={gap?.report ?? null} />}
                 {['applied', 'interview', 'offer'].includes(job.status) && <StagePanel job={job} />}
                 {(job.status === 'rejected' || rej) && <RejectionPanel job={job} r={rej} rounds={pastRounds} />}
                 {trustTop && <TrustPanel job={job} signals={signals} />}
@@ -910,10 +920,11 @@ jobRoutes.get('/jobs/:id', async (c) => {
             {tab !== 'pregled' && (
             <div class="layout">
               <div class="stack">
+                {tab === 'prijava' && gap && <GapPanel r={gap.report} a={gap.analysis} source={gap.source} />}
                 {tab === 'prijava' && (
-                  <div class="panel" id="ats">
+                  <div class="panel" id={gap ? 'oglas-tekst' : 'ats'}>
                     <div class="panel-head">
-                      <h3>ATS poklapanje</h3>
+                      <h3>{gap ? 'Tekst oglasa' : 'ATS poklapanje · stara procena'}</h3>
                       {ats && <span class="faint mono" style="font-size:.68rem">{ats.mode === 'agent' ? 'ključni zahtevi iz oglasa (agent)' : 'rečnik pojmova iz oglasa'}</span>}
                     </div>
                     {ats ? (
@@ -927,7 +938,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                         </div>
                         <div class="faint" style="font-size:.8rem;margin-top:8px">Dodaj u CV samo ono što stvarno radiš. Proverava se {cvSrc?.origin === 'tailored' ? 'prilagođen CV' : `CV „${cvSrc?.versionName}“`}{pkg?.cv_bullets ? ' i CV bulleti iz paketa' : ''}.</div>
                       </>
-                    ) : (
+                    ) : gap ? null : (
                       <div class="faint" style="font-size:.88rem">{cvSrc ? 'Nema teksta oglasa. Agent ga upisuje za nove oglase; za ovaj ga nalepi ispod.' : 'Nema CV teksta. Dodaj CV verziju u Materijalima.'}</div>
                     )}
                     {job.description && (
@@ -1225,6 +1236,7 @@ jobRoutes.post('/jobs/:id/cv', async (c) => {
   const b = await c.req.parseBody();
   const cv = Number(b.cv_version_id) || null;
   await c.env.DB.prepare(`UPDATE jobs SET cv_version_id = ?, updated_at = datetime('now') WHERE id = ?`).bind(cv, id).run();
+  await invalidateGaps(c.env.DB, id);
   return c.redirect(`/jobs/${id}?tab=prijava&ok=saved`);
 });
 

@@ -86,17 +86,36 @@ agentRoutes.get('/agent', async (c) => {
     const ob = await c.env.DB.prepare("SELECT value FROM app_settings WHERE key = 'onboarding'").first<{ value: string }>();
     let ai = 'claude';
     try { ai = JSON.parse(ob?.value ?? '{}').ai ?? 'claude'; } catch { /* default */ }
+    const pick = c.req.query('ai');
+    if (pick === 'claude' || pick === 'chatgpt') ai = pick;
     return c.html(
       <Layout title="Agent" active="agent" user={user}>
         <Topbar crumb={<b>Agent</b>} />
         <div class="content" style="max-width:820px">
-          <div class="page-head"><div><h1>Tvoj agent</h1><div class="sub">Agent radi u tvom AI nalogu, ne u Alexovom, i vidi samo tvoje podatke.</div></div></div>
+          <div class="page-head"><div><h1>Automatska pretraga</h1><div class="sub">Jobseeker svako jutro sam traži oglase po tvojim grupama pretrage i prati mejlove o prijavama. Za to koristi tvoj Claude ili ChatGPT: tvoj nalog, tvoji podaci, niko drugi ih ne vidi.</div></div></div>
+          {!st.agents.length && (
+            <div class="panel ag-intro">
+              <div class="ag-steps">
+                <div><b>1</b><span>Izaberi AI koji već koristiš</span></div>
+                <div><b>2</b><span>Dodaj Jobseeker i klikni „Dozvoli“</span></div>
+                <div><b>3</b><span>Jedna poruka i radi</span></div>
+              </div>
+              <p class="faint" style="margin:10px 0 0;font-size:.86rem">⏱️ Jednom, oko 10 minuta. <b>Radi se sa računara</b>, ne sa telefona. Do tada Jobseeker radi normalno: oglase dodaješ ručno.</p>
+              <p class="ag-phone">📱 Na telefonu si? Otvori ovu stranu kasnije na računaru: jobseeker.aleks-lukovic.workers.dev/agent</p>
+            </div>
+          )}
           <div class="panel">
-            <div class="panel-head"><h3>Poveži svoj AI</h3>{st.agents.length ? <span class="vz-h vz-ok">agenti rade</span> : st.connected ? <span class="vz-h vz-warn"><span class="vz-i">!</span>pokreni agente</span> : <span class="vz-h vz-warn"><span class="vz-i">!</span>nije povezano</span>}</div>
+            <div class="panel-head"><h3>Poveži svoj AI</h3>{st.agents.length ? <span class="vz-h vz-ok">radi</span> : st.connected ? <span class="vz-h vz-warn"><span class="vz-i">!</span>još jedan korak</span> : <span class="vz-h vz-warn"><span class="vz-i">!</span>nije povezano</span>}</div>
+            {!st.connected && (
+              <div class="ag-pick">
+                <a href="/agent?ai=claude" class={ai !== 'chatgpt' ? 'on' : ''}><b>Claude</b><span>Preporučeno: radi i sa telefona, sam se pokreće svako jutro.</span></a>
+                <a href="/agent?ai=chatgpt" class={ai === 'chatgpt' ? 'on' : ''}><b>ChatGPT</b><span>Treba Plus ili Pro i računar. Ne radi sam po rasporedu: pokrećeš ga porukom.</span></a>
+              </div>
+            )}
             <ConnectAI origin={new URL(c.req.url).origin} ai={ai} st={st} />
             <div class="inline-actions" style="margin-top:12px"><a href="/search" class="btn btn-line btn-sm">Kriterijumi pretrage →</a><a href="/platforms" class="btn btn-line btn-sm">Platforme →</a><a href="/agent/log" class="btn btn-line btn-sm">Dnevnik agenta →</a></div>
           </div>
-          <McpPanel link={mcpLink} tester />
+          <details class="panel ag-adv"><summary class="panel-sum">Napredno: lični link za AI</summary><McpPanel link={mcpLink} tester /></details>
         </div>
       </Layout>,
     );

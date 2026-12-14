@@ -6,6 +6,8 @@ import { ConnectAI, aiStatus } from './connect';
 import type { Env, SessionUser } from '../../types';
 import { getSetting, setSetting } from '../settings/service';
 import { vocative } from '../../lib/vocative';
+import { cleanFacts, type ProfileFacts } from '../../lib/gaps';
+import { saveFacts } from '../../lib/gapsStore';
 
 type Vars = { user: SessionUser | null };
 export const onboardingRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -31,21 +33,55 @@ interface Draft {
   salaryPer?: string;
   avoid?: string;
   ai?: string;
+  timezone?: string;
+  workAuth?: string;
+  notice?: string;
+  relocation?: string;
   cvDone?: boolean;
   cvParsed?: boolean;
 }
 
+// 14.12.: „Poveži AI“ više nije deo onboardinga (radi se kasnije, sa računara, na strani Agent),
+// pa onboarding može da se završi i sa telefona. Novi korak „Uslovi“ (knockout odgovori).
 const STEPS = [
   ['cv', 'CV'],
   ['iskustvo', 'Iskustvo'],
+  ['uslovi', 'Uslovi'],
   ['cilj', 'Šta tražiš'],
   ['platforme', 'Platforme'],
-  ['ai', 'Tvoj AI'],
   ['kraj', 'Pregled'],
-  ['povezi', 'Poveži AI'],
 ] as const;
 type Step = (typeof STEPS)[number][0];
 const isStep = (v: unknown): v is Step => STEPS.some(([k]) => k === v);
+const kicker = (st: Step) => `Korak ${STEPS.findIndex(([k]) => k === st) + 1} od ${STEPS.length}`;
+
+/** Obavezna polja po koraku (#4: onboarding vodi kroz sve, da korisnik ne mora da se vraća). */
+export function obMissing(d: Draft, which: 'iskustvo' | 'uslovi'): string[] {
+  const m: string[] = [];
+  const lines = (v?: string) => (v ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).length;
+  if (which === 'iskustvo') {
+    if (!d.headline?.trim()) m.push('headline');
+    if (!d.location?.trim()) m.push('location');
+    if (!d.years?.trim()) m.push('years');
+    if ((d.summary ?? '').trim().length < 40) m.push('summary');
+    if (lines(d.results) < 2) m.push('results');
+    if (!d.skills?.trim()) m.push('skills');
+  } else {
+    if (!d.timezone?.trim()) m.push('timezone');
+    if (!d.workAuth?.trim()) m.push('workAuth');
+    if (!d.languages?.trim()) m.push('languages');
+    if (!(d.contracts ?? []).length) m.push('contracts');
+    if (!d.salaryMin?.trim()) m.push('salaryMin');
+  }
+  return m;
+}
+const MISS_LABEL: Record<string, string> = {
+  headline: 'naziv pozicije', location: 'lokacija', years: 'godine iskustva', summary: 'ukratko o tebi (bar 2 rečenice)', results: 'bar 2 rezultata', skills: 'veštine i alati',
+  timezone: 'vremenska zona', workAuth: 'državljanstvo i radne dozvole', languages: 'jezici', contracts: 'tip ugovora', salaryMin: 'minimalna plata',
+};
+const Why = ({ children }: { children: any }) => <div class="pe-why">💡 {children}</div>;
+const Err = ({ miss }: { miss: string[] }) => (miss.length ? <div class="flash err" style="margin-bottom:14px"><span>Fali: <b>{miss.map((k) => MISS_LABEL[k] ?? k).join(', ')}</b>. Bez ovoga agent ne može dobro da bira oglase i piše prijave.</span></div> : null);
+const Req = () => <span class="pe-req" title="Obavezno">*</span>;
 
 export async function onboardingDone(db: D1Database): Promise<boolean> {
   return !!(await getSetting(db, 'onboarding_done'));
@@ -224,6 +260,7 @@ function buildProfile(name: string, d: Draft): string {
     `# ${name}`,
     [d.headline, d.location, d.years ? `${d.years} godina iskustva` : ''].filter(Boolean).join(' · '),
     '',
+    d.headline ? `## Headline\n${d.headline}\n` : '',
     d.summary ? `## Ukratko\n${d.summary}\n` : '',
     d.results ? `## Ključni rezultati (piši ih tačno ovako)\n${bullets(d.results)}\n` : '',
     d.skills ? `## Veštine i alati\n${d.skills}\n` : '',
@@ -264,6 +301,15 @@ Platforme iz tabele platforms (in_search = 1), prvo API i RSS, browser poslednji
   return out;
 }
 
+/** Uslovi iz onboardinga → strukturisana polja profila (knockout provera i odgovori u prijavama). */
+export function draftFacts(d: Draft): ProfileFacts {
+  const contract = (d.contracts ?? []).map((k) => CONTRACTS.find(([x]) => x === k)?.[1]).filter(Boolean).join(', ');
+  return cleanFacts({
+    location: d.location, timezone: d.timezone, work_auth: d.workAuth, languages: d.languages, years: d.years,
+    salary_min: d.salaryMin?.replace(/[.,](?=\d{3}\b)/g, ''), salary_currency: d.salaryCur, salary_period: d.salaryPer, contract, notice: d.notice, relocation: d.relocation,
+  });
+}
+
 // ------------------------------------------------------------------ prikaz
 
 function Shell({ user, step, children }: { user: SessionUser; step: Step; children: any }) {
@@ -295,6 +341,7 @@ function Shell({ user, step, children }: { user: SessionUser; step: Step; childr
           <div class="ob-card">{children}</div>
         </main>
         <script src="/copy.js" defer></script>
+        <script src="/profile-edit.js" defer></script>
       </body>
     </html>
   );
@@ -323,13 +370,14 @@ onboardingRoutes.get('/onboarding', async (c) => {
   if ((user.db ?? 'DB') !== 'DB' && !(await db.prepare('SELECT COUNT(*) AS n FROM platforms').first<{ n: number }>())?.n) await prepareTenant(c.env, user.db);
   const d = await getDraft(db);
   const q = c.req.query('step');
+  if (q === 'povezi' || q === 'ai') return c.redirect((await onboardingDone(db)) ? '/agent' : '/onboarding?step=kraj');
   const step: Step = isStep(q) ? q : d.cvDone ? 'iskustvo' : 'cv';
   const first = vocative(user.name.split(' ')[0]);
 
   if (step === 'cv') {
     return c.html(
       <Shell user={user} step="cv">
-        <div class="ob-kicker">Korak 1 od 7</div>
+        <div class="ob-kicker">{kicker('cv')}</div>
         <h1 class="ob-h">Dobro došao, {first}.</h1>
         <p class="ob-lede">Kreni od CV-a. Pročitam ga i popunim tvoj profil, a ti samo proveriš. Na osnovu njega agent kasnije piše prijave, pa iz CV-a uzima samo ono što zaista piše u njemu.</p>
         <form method="post" action="/onboarding/cv" enctype="multipart/form-data" class="ob-form" id="obCv">
@@ -353,9 +401,9 @@ onboardingRoutes.get('/onboarding', async (c) => {
   if (step === 'cilj') {
     return c.html(
       <Shell user={user} step="cilj">
-        <div class="ob-kicker">Korak 3 od 7</div>
+        <div class="ob-kicker">{kicker('cilj')}</div>
         <h1 class="ob-h">Šta tražiš?</h1>
-        <p class="ob-lede">Ovo agent koristi kao filter. Sve kasnije možeš da promeniš u Agent → Grupe pretrage.</p>
+        <p class="ob-lede">Ovo agent koristi kao filter: za svaku grupu pravi posebne pretrage. Sve kasnije možeš da promeniš u Agent → Grupe pretrage.</p>
         <form method="post" action="/onboarding/cilj" class="ob-form">
           <div class="ob-gl">Grupe pretrage</div>
           <p class="faint" style="margin:-4px 0 12px;font-size:.9rem">Grupa je jedna vrsta posla koju tražiš: svoje ime, nivo i uloge. Agent za svaku pravi posebne upite. Jedna grupa je sasvim u redu; možeš ih imati do {MAX_GROUPS}.</p>
@@ -378,16 +426,8 @@ onboardingRoutes.get('/onboarding', async (c) => {
             {MODES.map(([k, t]) => <Rad name="workMode" value={k} label={t} on={(d.workMode ?? 'remote') === k} />)}
           </div>
           <div class="field"><label>Zemlje ili vremenske zone koje ti odgovaraju</label><input name="countries" value={d.countries ?? ''} placeholder="npr. EU, UK, CET ±3h" /></div>
-          <div class="ob-group"><div class="ob-gl">Tip ugovora</div>
-            {CONTRACTS.map(([k, t]) => <Chk name="contracts" value={k} label={t} on={(d.contracts ?? ['full', 'contract']).includes(k)} />)}
-          </div>
-          <div class="ob-row">
-            <div class="field"><label>Minimalna plata (opciono)</label><input name="salaryMin" inputmode="decimal" value={d.salaryMin ?? ''} placeholder="npr. 3000" /></div>
-            <div class="field"><label>Valuta</label><select name="salaryCur">{['EUR', 'USD', 'GBP', 'RSD'].map((x) => <option selected={(d.salaryCur ?? 'EUR') === x}>{x}</option>)}</select></div>
-            <div class="field"><label>Period</label><select name="salaryPer">{[['month', 'mesečno'], ['year', 'godišnje'], ['hour', 'po satu']].map(([v, l]) => <option value={v} selected={(d.salaryPer ?? 'month') === v}>{l}</option>)}</select></div>
-          </div>
           <div class="field"><label>Šta sigurno ne želiš (opciono)</label><input name="avoid" value={d.avoid ?? ''} placeholder="npr. crypto, kockanje, cold calling" /></div>
-          <Nav back="iskustvo" />
+          <Nav back="uslovi" />
         </form>
       </Shell>,
     );
@@ -400,22 +440,69 @@ onboardingRoutes.get('/onboarding', async (c) => {
       if (cv?.content && cv.content.length >= 100) Object.assign(d, await saveDraft(db, { ...(await parseCv(c.env.AI_ONBOARD ?? c.env.AI, cv.content)), cvParsed: true }));
     }
     const fromCv = !!d.cvParsed;
+    const miss = c.req.query('err') ? obMissing(d, 'iskustvo') : [];
+    const bad = (k: string) => (miss.includes(k) ? ' pe-err' : '');
+    const res = (d.results ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
     return c.html(
       <Shell user={user} step="iskustvo">
-        <div class="ob-kicker">Korak 2 od 7</div>
+        <div class="ob-kicker">{kicker('iskustvo')}</div>
         <h1 class="ob-h">Tvoje iskustvo, tvojim rečima.</h1>
-        <p class="ob-lede">{fromCv ? 'Popunio sam ovo iz tvog CV-a. Samo proveri i ispravi ako nešto ne štima.' : 'Popuni ukratko.'} Agent u prijavama koristi samo ono što ovde piše i ništa ne izmišlja, pa su rezultati najvažniji deo.</p>
+        <p class="ob-lede">{fromCv ? 'Popunio sam ovo iz tvog CV-a. Proveri i dopuni.' : 'Popuni ukratko.'} Ovo je najvažniji korak: agent u prijavama koristi <b>samo</b> ono što ovde piše i ništa ne izmišlja. Što je bolje popunjeno, to su bolji oglasi i prijave.</p>
+        <Err miss={miss} />
         <form method="post" action="/onboarding/iskustvo" class="ob-form">
           <div class="ob-row">
-            <div class="field"><label>Naziv pozicije</label><input name="headline" value={d.headline ?? ''} /></div>
-            <div class="field"><label>Lokacija</label><input name="location" value={d.location ?? ''} /></div>
-            <div class="field" style="max-width:140px"><label>Godine iskustva</label><input name="years" inputmode="numeric" value={d.years ?? ''} /></div>
+            <div class={`field${bad('headline')}`}><label>Naziv pozicije<Req /></label><input name="headline" value={d.headline ?? ''} placeholder="npr. Implementation Manager" /></div>
+            <div class={`field${bad('location')}`}><label>Grad, država<Req /></label><input name="location" value={d.location ?? ''} placeholder="Belgrade, Serbia" /></div>
+            <div class={`field${bad('years')}`} style="max-width:140px"><label>Godine iskustva<Req /></label><input name="years" inputmode="numeric" value={d.years ?? ''} /></div>
           </div>
-          <div class="field"><label>Ukratko o tebi (2–3 rečenice)</label><textarea name="summary" rows={3}>{d.summary ?? ''}</textarea></div>
-          <div class="field"><label>Ključni rezultati sa brojevima (jedan po redu)</label><textarea name="results" rows={5} placeholder="Smanjio vreme implementacije za 50%…">{d.results ?? ''}</textarea></div>
-          <div class="field"><label>Veštine i alati</label><textarea name="skills" rows={2}>{d.skills ?? ''}</textarea></div>
-          <div class="field"><label>Jezici</label><input name="languages" value={d.languages ?? ''} placeholder="Engleski C1, Srpski maternji" /></div>
+          <Why>Naziv pozicije piši kako ga firme zovu u oglasima. ATS sistemi i recruiteri najviše gledaju baš njega.</Why>
+          <div class={`field${bad('summary')}`} style="margin-top:12px"><label>Ukratko o tebi (2–3 rečenice)<Req /></label><textarea name="summary" rows={3}>{d.summary ?? ''}</textarea></div>
+          <div class={`field${bad('results')}`}>
+            <label>Ključni rezultati sa brojevima (bar 2)<Req /></label>
+            <div class="pe-list" data-list="results" data-ph="npr. Smanjio vreme implementacije za 50% uvođenjem standardnog procesa.">
+              {(res.length ? res : ['', '']).map((r) => <div class="pe-li"><textarea name="results" rows={2}>{r}</textarea><button type="button" class="pe-x" aria-label="Ukloni">×</button></div>)}
+              <button type="button" class="btn btn-line btn-sm" data-add>+ Dodaj rezultat</button>
+            </div>
+          </div>
+          <Why>Rezultati se prepisuju <b>doslovno</b> u CV, cover letter i odgovore. Sa brojevima: %, broj ljudi, vreme, novac. Ovo najviše razlikuje dobru prijavu od generičke.</Why>
+          <div class={`field${bad('skills')}`} style="margin-top:12px"><label>Veštine i alati<Req /></label><textarea name="skills" rows={2} placeholder="Salesforce, Jira, SQL, Team leadership…">{d.skills ?? ''}</textarea></div>
+          <Why>Alati su često obavezni zahtevi u oglasu. Za svaki oglas aplikacija pokazuje koje zahteve pokrivaš, a koji ti fale.</Why>
           <Nav back="cv" />
+        </form>
+      </Shell>,
+    );
+  }
+
+  if (step === 'uslovi') {
+    const miss = c.req.query('err') ? obMissing(d, 'uslovi') : [];
+    const bad = (k: string) => (miss.includes(k) ? ' pe-err' : '');
+    return c.html(
+      <Shell user={user} step="uslovi">
+        <div class="ob-kicker">{kicker('uslovi')}</div>
+        <h1 class="ob-h">Tvoji uslovi</h1>
+        <p class="ob-lede">Na ovim pitanjima kandidati najčešće <b>automatski ispadaju</b> u formama za prijavu: lokacija, dozvola za rad, jezik, plata. Agent ih proverava za svaki oglas i upozori te pre nego što potrošiš vreme na prijavu.</p>
+        <Err miss={miss} />
+        <form method="post" action="/onboarding/uslovi" class="ob-form">
+          <div class="ob-row">
+            <div class={`field${bad('timezone')}`}><label>Vremenska zona<Req /></label><input name="timezone" value={d.timezone ?? 'CET (UTC+1)'} /></div>
+            <div class={`field${bad('languages')}`}><label>Jezici i nivo<Req /></label><input name="languages" value={d.languages ?? ''} placeholder="English C1, Serbian native" /></div>
+          </div>
+          <div class={`field${bad('workAuth')}`}><label>Državljanstvo i radne dozvole<Req /></label><input name="workAuth" value={d.workAuth ?? ''} placeholder="npr. Državljanin Srbije, bez EU radne dozvole" /></div>
+          <Why>Mnogi oglasi traže „right to work in the EU/UK/US“. Ako to nemaš, takvi oglasi dobijaju ⚠️ umesto preporuke.</Why>
+          <div class={`ob-group${bad('contracts')}`} style="margin-top:12px"><div class="ob-gl">Tip ugovora koji prihvataš<Req /></div>
+            {CONTRACTS.map(([k, t]) => <Chk name="contracts" value={k} label={t} on={(d.contracts ?? ['full', 'contract']).includes(k)} />)}
+          </div>
+          <div class="ob-row">
+            <div class={`field${bad('salaryMin')}`}><label>Minimalna plata<Req /></label><input name="salaryMin" inputmode="decimal" value={d.salaryMin ?? ''} placeholder="npr. 3000" /></div>
+            <div class="field"><label>Valuta</label><select name="salaryCur">{['EUR', 'USD', 'GBP', 'RSD'].map((x) => <option selected={(d.salaryCur ?? 'EUR') === x}>{x}</option>)}</select></div>
+            <div class="field"><label>Period</label><select name="salaryPer">{[['month', 'mesečno'], ['year', 'godišnje'], ['hour', 'po satu']].map(([v, l]) => <option value={v} selected={(d.salaryPer ?? 'month') === v}>{l}</option>)}</select></div>
+          </div>
+          <Why>Plata ispod tvog minimuma spušta ocenu oglasa, a broj služi i kao odgovor na pitanje „očekivana plata“. Vidiš ga samo ti i tvoj agent.</Why>
+          <div class="ob-row" style="margin-top:12px">
+            <div class="field"><label>Otkazni rok / kada možeš da počneš</label><input name="notice" value={d.notice ?? ''} placeholder="npr. Odmah, ili 30 dana" /></div>
+            <div class="field"><label>Selidba</label><input name="relocation" value={d.relocation ?? ''} placeholder="npr. Ne, samo remote" /></div>
+          </div>
+          <Nav back="iskustvo" />
         </form>
       </Shell>,
     );
@@ -427,7 +514,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
     const groups = [...new Set((results ?? []).map((p) => p.kind))];
     return c.html(
       <Shell user={user} step="platforme">
-        <div class="ob-kicker">Korak 4 od 7</div>
+        <div class="ob-kicker">{kicker('platforme')}</div>
         <h1 class="ob-h">Gde da agent traži?</h1>
         <p class="ob-lede">Uključene su platforme koje se najčešće isplate. Isključi ono što ti ne treba; kasnije sve menjaš u Agent → Platforme.</p>
         <form method="post" action="/onboarding/platforme" class="ob-form">
@@ -442,60 +529,24 @@ onboardingRoutes.get('/onboarding', async (c) => {
     );
   }
 
-  if (step === 'ai') {
-    const AIS: [string, string, string][] = [
-      ['claude', 'Claude', 'Besplatan nalog radi; Pro je bolji za redovno pokretanje.'],
-      ['chatgpt', 'ChatGPT', 'Potreban Plus ili Pro i ChatGPT na webu; agente pokrećeš porukom.'],
-      ['other', 'Nešto drugo', 'Javi Alexu koji AI koristiš.'],
-    ];
-    return c.html(
-      <Shell user={user} step="ai">
-        <div class="ob-kicker">Korak 5 od 7</div>
-        <h1 class="ob-h">Koji AI koristiš?</h1>
-        <p class="ob-lede">Agent radi u tvom AI nalogu, ne u Alexovom: tvoj Claude ili ChatGPT dobije vezu sa tvojim Jobseekerom, traži oglase i upisuje ih ovde. Tako troši tvoje tokene i vidi samo tvoje podatke.</p>
-        <form method="post" action="/onboarding/ai" class="ob-form">
-          <div class="ob-group">{AIS.map(([k, t, h]) => <Rad name="ai" value={k} label={`${t} · ${h}`} on={(d.ai ?? 'claude') === k} />)}</div>
-          <div class="ob-note">Posle pregleda profila povezuješ svoj AI u tri klika: dodaš link, klikneš „Dozvoli“ i pokreneš agente jednom porukom. Ne moraš ništa da znaš o agentima.</div>
-          <Nav back="platforme" />
-        </form>
-      </Shell>,
-    );
-  }
-
-  if (step === 'povezi') {
-    const st = await aiStatus(db);
-    const origin = new URL(c.req.url).origin;
-    return c.html(
-      <Shell user={user} step="povezi">
-        <div class="ob-kicker">Korak 7 od 7</div>
-        <h1 class="ob-h">Poveži svoj AI, {first}</h1>
-        <p class="ob-lede">Agenti rade u tvom {d.ai === 'chatgpt' ? 'ChatGPT' : 'Claude'} nalogu: traže oglase po tvojim kriterijumima i prate mejlove o prijavama. Ova strana se sama osvežava kad koraci budu gotovi.</p>
-        <ConnectAI origin={origin} ai={d.ai ?? 'claude'} st={st} />
-        <div class="ob-nav">
-          <a href="/onboarding?step=kraj" class="btn btn-line">← Nazad</a>
-          <a href="/how?welcome=1" class={`btn ${st.agents.length ? 'btn-go' : 'btn-line'} ob-next`}>{st.agents.length ? 'Gotovo → Kako radi' : 'Preskoči, povezaću kasnije'}</a>
-        </div>
-      </Shell>,
-    );
-  }
-
   // kraj
   const lv = draftGroups(d).map((g) => `${g.name} (${LEVEL_NAME[g.level]})`).join(', ');
   return c.html(
     <Shell user={user} step="kraj">
-      <div class="ob-kicker">Korak 6 od 7</div>
+      <div class="ob-kicker">{kicker('kraj')}</div>
       <h1 class="ob-h">Spremno, {first}.</h1>
-      <p class="ob-lede">Ovo je tvoj profil. Kad klikneš „Sačuvaj“, pravi se tvoj Jobseeker, a u poslednjem koraku povezuješ svoj AI.</p>
+      <p class="ob-lede">Ovo je tvoj profil. Kad klikneš „Sačuvaj“, pravi se tvoj Jobseeker i odmah možeš da ga koristiš: da dodaješ oglase i pratiš prijave. Automatsku pretragu (tvoj Claude ili ChatGPT) povezuješ kasnije, sa računara, na strani Agent.</p>
       <dl class="ob-sum">
         <div><dt>Pozicija</dt><dd>{d.headline || '—'}{d.location ? ` · ${d.location}` : ''}</dd></div>
         <div><dt>Traži</dt><dd>{allRoles(d).split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4).join(', ') || '—'}</dd></div>
         <div><dt>Grupe pretrage</dt><dd>{lv || '—'}</dd></div>
         <div><dt>Način rada</dt><dd>{MODES.find(([k]) => k === d.workMode)?.[1] ?? 'Samo potpuno remote'}{d.countries ? ` · ${d.countries}` : ''}</dd></div>
         <div><dt>Minimalna plata</dt><dd>{d.salaryMin ? `${d.salaryMin} ${d.salaryCur ?? 'EUR'}` : 'nije postavljena'}</dd></div>
+        <div><dt>Uslovi</dt><dd>{[d.timezone, d.languages, d.workAuth].filter(Boolean).join(' · ') || '—'}</dd></div>
         <div><dt>Rezultati</dt><dd>{(d.results ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).length} upisanih</dd></div>
       </dl>
       <form method="post" action="/onboarding/finish" class="ob-form">
-        <Nav back="ai" next="Sačuvaj i kreni →" />
+        <Nav back="platforme" next="Sačuvaj i kreni →" />
       </form>
     </Shell>,
   );
@@ -539,16 +590,27 @@ onboardingRoutes.post('/onboarding/cilj', async (c) => {
   // Unique names (the agent tells groups apart by name).
   groups.forEach((g, i) => { if (groups.findIndex((x) => x.name.toLowerCase() === g.name.toLowerCase()) < i) g.name = `${g.name} ${i + 1}`; });
   await saveDraft(c.env.DB, {
-    groups, roles: groups.map((g) => g.roles).join('\n'), workMode: str(b.workMode, 20), countries: str(b.countries, 200),
-    contracts: list(b.contracts), salaryMin: str(b.salaryMin, 20).replace(/[^\d.,]/g, ''), salaryCur: str(b.salaryCur, 4), salaryPer: str(b.salaryPer, 6), avoid: str(b.avoid, 300),
+    groups, roles: groups.map((g) => g.roles).join('\n'), workMode: str(b.workMode, 20), countries: str(b.countries, 200), avoid: str(b.avoid, 300),
   });
   if (b.add) return c.redirect('/onboarding?step=cilj&add=1');
   return c.redirect('/onboarding?step=platforme');
 });
 
 onboardingRoutes.post('/onboarding/iskustvo', async (c) => {
-  const b = await c.req.parseBody();
-  await saveDraft(c.env.DB, { headline: str(b.headline, 120), location: str(b.location, 120), years: str(b.years, 4), summary: str(b.summary, 1500), results: str(b.results, 3000), skills: str(b.skills, 1500), languages: str(b.languages, 200) });
+  const b = await c.req.parseBody({ all: true });
+  const results = list(b.results).map((x) => x.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean).join('\n').slice(0, 3000);
+  const d = await saveDraft(c.env.DB, { headline: str(b.headline, 120), location: str(b.location, 120), years: str(b.years, 4).replace(/[^\d]/g, ''), summary: str(b.summary, 1500), results, skills: str(b.skills, 1500) });
+  if (obMissing(d, 'iskustvo').length) return c.redirect('/onboarding?step=iskustvo&err=1');
+  return c.redirect('/onboarding?step=uslovi');
+});
+
+onboardingRoutes.post('/onboarding/uslovi', async (c) => {
+  const b = await c.req.parseBody({ all: true });
+  const d = await saveDraft(c.env.DB, {
+    timezone: str(b.timezone, 80), languages: str(b.languages, 200), workAuth: str(b.workAuth, 200), contracts: list(b.contracts),
+    salaryMin: str(b.salaryMin, 20).replace(/[^\d.,]/g, ''), salaryCur: str(b.salaryCur, 4), salaryPer: str(b.salaryPer, 6), notice: str(b.notice, 120), relocation: str(b.relocation, 120),
+  });
+  if (obMissing(d, 'uslovi').length) return c.redirect('/onboarding?step=uslovi&err=1');
   return c.redirect('/onboarding?step=cilj');
 });
 
@@ -560,7 +622,7 @@ onboardingRoutes.post('/onboarding/platforme', async (c) => {
     const chunk = ids.slice(i, i + 50);
     await db.prepare(`UPDATE platforms SET in_search = 1 WHERE id IN (${chunk.map(() => '?').join(',')})`).bind(...chunk).run();
   }
-  return c.redirect('/onboarding?step=ai');
+  return c.redirect('/onboarding?step=kraj');
 });
 
 onboardingRoutes.post('/onboarding/ai', async (c) => {
@@ -572,10 +634,13 @@ onboardingRoutes.post('/onboarding/finish', async (c) => {
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
   const d = await getDraft(db);
+  if (obMissing(d, 'iskustvo').length) return c.redirect('/onboarding?step=iskustvo&err=1');
+  if (obMissing(d, 'uslovi').length) return c.redirect('/onboarding?step=uslovi&err=1');
   await setSetting(db, 'profile', buildProfile(user.name, d));
   for (const [k, v] of Object.entries(buildCriteria(d))) await setSetting(db, k, v);
+  await saveFacts(db, draftFacts(d));
   await setSetting(db, 'onboarding_done', new Date().toISOString());
-  return c.redirect('/onboarding?step=povezi');
+  return c.redirect('/how?welcome=1');
 });
 
 onboardingRoutes.get('/onboarding/ai-status', async (c) => c.json(await aiStatus(c.env.DB)));

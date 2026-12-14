@@ -180,8 +180,7 @@
       if (!focusSearch()) location.href = '/jobs#search';
     } else if (k === '?') {
       e.preventDefault();
-      if (dialog && dialog.open) closeHelp();
-      else openHelp();
+      toggleLegend();
     } else if (k === 'g') {
       pendingG = true;
       gTimer = setTimeout(clearG, 1200);
@@ -193,7 +192,45 @@
 
   document.addEventListener('click', function (e) {
     if (e.target.closest && e.target.closest('[data-kbd-help]')) openHelp();
+    if (e.target.closest && e.target.closest('[data-legend-open]')) { e.preventDefault(); toggleLegend(true); }
   });
+
+  // Levi meni na telefonu (#3): sekcija sa podstavkama se otvara u meniju (harmonika); meni se zatvara
+  // tek kad izabereš stranu, i nikad se ne vraća otvoren posle „Nazad“ (bfcache).
+  var mq = window.matchMedia ? window.matchMedia('(max-width: 900px)') : null;
+  document.addEventListener('click', function (e) {
+    if (!mq || !mq.matches || !document.body.classList.contains('nav-open')) return;
+    var a = e.target.closest && e.target.closest('.sidebar .nav a');
+    if (!a) return;
+    if (a.hasAttribute('data-has-sub')) {
+      e.preventDefault();
+      var sub = a.nextElementSibling;
+      if (!sub || !sub.classList.contains('subnav')) return;
+      var open = sub.classList.contains('sub-on') ? !sub.classList.contains('sub-closed') : sub.classList.contains('sub-open');
+      document.querySelectorAll('.sidebar .subnav').forEach(function (x) { if (x !== sub) { x.classList.remove('sub-open'); if (x.classList.contains('sub-on')) x.classList.add('sub-closed'); } });
+      document.querySelectorAll('.sidebar .nav a.open').forEach(function (x) { if (x !== a) x.classList.remove('open'); });
+      if (open) { sub.classList.remove('sub-open'); if (sub.classList.contains('sub-on')) sub.classList.add('sub-closed'); a.classList.remove('open'); }
+      else { sub.classList.add('sub-open'); sub.classList.remove('sub-closed'); a.classList.add('open'); }
+      return;
+    }
+    document.body.classList.remove('nav-open');
+  });
+  window.addEventListener('pageshow', function () { document.body.classList.remove('nav-open'); });
+  window.addEventListener('pagehide', function () { document.body.classList.remove('nav-open'); });
+
+  // Legenda (#9): <dialog id="legend"> iz layout-a.
+  function toggleLegend(forceOpen) {
+    var d = document.getElementById('legend');
+    if (!d) { openHelp(); return; }
+    if (d.open && !forceOpen) { d.close(); return; }
+    if (!d.open) { document.body.classList.remove('nav-open'); d.showModal ? d.showModal() : d.setAttribute('open', ''); }
+    if (!d.dataset.wired) {
+      d.dataset.wired = '1';
+      d.addEventListener('click', function (e) {
+        if (e.target === d || (e.target.closest && e.target.closest('[data-close]'))) d.close();
+      });
+    }
+  }
 
   // The lead card's action bar shows the lead's name only once it is stuck to the top (the heading is out of view then).
   function setupActionBar() {

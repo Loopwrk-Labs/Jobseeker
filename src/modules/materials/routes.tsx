@@ -10,6 +10,7 @@ import { cvHtml, CV_DESIGN_CSS } from '../cv/view';
 import { CvPage } from '../cv/routes';
 import { marketDemand } from '../../lib/market';
 import { MarketPanel } from '../../views/market';
+import { invalidateGaps } from '../../lib/gapsStore';
 
 type Vars = { user: SessionUser | null };
 export const materialsRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -451,6 +452,7 @@ async function saveCv(c: any, id: number | null) {
       .bind(name, s(b.focus), s(b.content), data ? file!.name : null, data ? file!.type || 'application/pdf' : null, data, isDefault)
       .run();
   }
+  await invalidateGaps(db);
   return c.redirect(`/materials?ok=${tooBig ? 'big' : 'cv'}`);
 }
 
@@ -458,6 +460,7 @@ materialsRoutes.post('/materials/cv', (c) => saveCv(c, null));
 materialsRoutes.post('/materials/cv/:id', (c) => saveCv(c, Number(c.req.param('id'))));
 materialsRoutes.post('/materials/cv/:id/delete', async (c) => {
   await c.env.DB.prepare('DELETE FROM cv_versions WHERE id = ?').bind(Number(c.req.param('id'))).run();
+  await invalidateGaps(c.env.DB);
   return c.redirect('/materials?ok=cvdel');
 });
 materialsRoutes.get('/materials/cv/:id/view', async (c) => {

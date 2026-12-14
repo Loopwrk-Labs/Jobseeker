@@ -405,6 +405,13 @@ export async function checkJobs(db: D1Database) {
     const hi = await higherActiveCached(db, w.company, levelRank(w.level, w.risks, groupsCache));
     if (hi) issues.push({ job_id: w.id, company: w.company, issue: `Niža pozicija, a već si prijavljen na višu u istoj firmi (#${hi.id} ${hi.title}).`, fix: `close_job sa razlogom „Već prijavljen na višu poziciju u ovoj firmi (#${hi.id})“.` });
   }
+  // ATS faza 1: aktivni oglasi sa tekstom, a bez analize zahteva (najviše 5 po pokretanju).
+  const { results: noAn } = await db
+    .prepare(`SELECT id, company FROM jobs WHERE status IN ('review','ready','applied','interview') AND length(COALESCE(description, '')) > 300
+      AND NOT EXISTS (SELECT 1 FROM job_analysis a WHERE a.job_id = jobs.id) ORDER BY CASE status WHEN 'ready' THEN 0 WHEN 'review' THEN 1 ELSE 2 END, id DESC LIMIT 5`)
+    .all<{ id: number; company: string }>()
+    .catch(() => ({ results: [] as { id: number; company: string }[] }));
+  for (const r of noAn ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'Oglas nema analizu zahteva (izveštaj o rupama).', fix: 'sql: SELECT description FROM jobs WHERE id = <id>, pa analyze_job po opisu alata.' });
   for (const r of noProc ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'Oglas opisuje hiring proces, a kockice procesa nisu upisane.', fix: 'Pročitaj deo description oko tog izraza i upiši korake: update_job process (jedan korak po redu) i process_at (trenutni korak, 0 = Prijava). Ako oglas zapravo ne opisuje korake, upiši sql: INSERT INTO job_events (job_id, actor, body) VALUES (<id>, \'agent\', \'Proces firme nije opisan u oglasu.\'), da se ne proverava ponovo.' });
   for (const r of rejMail.results ?? []) issues.push({ job_id: r.id, company: r.company, issue: 'U prepisci postoji mejl koji liči na odbijenicu, a oglas je aktivan.', fix: 'Pročitaj taj mejl; ako jeste odbijenica, update_job status rejected po Postupku. Ako nije, ignoriši.' });
   for (const j of active.results ?? []) {
