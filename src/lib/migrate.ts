@@ -23,6 +23,7 @@ import m19 from '../../migrations/0020_ml.sql';
 import m20 from '../../migrations/0021_excluded_level.sql';
 import m21 from '../../migrations/0022_ats_score.sql';
 import m22 from '../../migrations/0023_job_analysis.sql';
+import m23 from '../../migrations/0024_impersonation.sql';
 
 const MIGRATIONS: [string, string][] = [
   ['0001_init.sql', m0],
@@ -48,6 +49,7 @@ const MIGRATIONS: [string, string][] = [
   ['0021_excluded_level.sql', m20],
   ['0022_ats_score.sql', m21],
   ['0023_job_analysis.sql', m22],
+  ['0024_impersonation.sql', m23],
 ];
 
 /** Split a migration file into statements (no triggers in this project, so ';' at line end is safe). */

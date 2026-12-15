@@ -18,7 +18,7 @@ export const loadUser: MiddlewareHandler<{ Bindings: Env; Variables: { user: Ses
   }
   const user = await loadSessionUser(c.env.DB, sessionId);
   c.set('user', user);
-  if (user) {
+  if (user && !user.imp) {
     // Last visit: at most one write per user per 5 minutes (keeps D1 writes low).
     // Fire-and-forget so it never slows the page down or breaks it.
     const touch = c.env.DB.prepare(

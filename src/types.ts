@@ -25,6 +25,8 @@ export interface SessionUser {
   leads_view: string | null;
   /** Binding name of this user's database ('DB' = owner). */
   db: string;
+  /** Set when the owner is viewing this account („Uđi kao“): who, and whether edits are on. */
+  imp?: { by: number; byName: string; edit: boolean; session: string };
   /** The user's search groups (for the sidebar); filled on page requests. */
   groups?: { id: string; name: string }[];
 }

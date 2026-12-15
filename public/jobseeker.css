@@ -1854,3 +1854,19 @@ dialog.app-legend::backdrop{background:rgba(0,0,0,.55)}
 .pe-modes{grid-column:1/-1}
 .pe-modes-l{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px}
 .pe-chk{display:inline-flex;align-items:center;gap:6px;font-size:.86rem;cursor:pointer}
+
+/* „Uđi kao korisnik“ (15.12.) */
+.imp-bar{position:sticky;top:0;z-index:100;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:7px 14px;background:#b81e12;color:#fff;font-size:.84rem}
+.imp-bar.edit{background:#ff0800}
+.imp-bar b{font-weight:700}
+.imp-a{display:flex;gap:6px}
+.imp-a form{margin:0}
+.imp-btn{border:1px solid rgba(255,255,255,.6);background:transparent;color:#fff;border-radius:6px;padding:4px 10px;font-size:.8rem;cursor:pointer;min-height:30px}
+.imp-btn:hover{background:rgba(255,255,255,.15)}
+.imp-exit{background:#fff;color:#b81e12;border-color:#fff;font-weight:600}
+.imp-deny{max-width:520px;margin:12vh auto;padding:24px;font-family:'IBM Plex Sans',system-ui,sans-serif}
+.imp-deny h1{font-size:1.3rem}
+body.imp{--imp-h:44px}
+body.imp .sidebar{top:var(--imp-h);height:calc(100vh - var(--imp-h))}
+body.imp .topbar{top:var(--imp-h)}
+@media (max-width:900px){body.imp .sidebar{top:0;height:100dvh}.imp-bar{font-size:.78rem;padding:6px 10px}}

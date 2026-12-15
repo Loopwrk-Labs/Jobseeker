@@ -79,7 +79,7 @@ agentRoutes.post('/agent/mcp/new', async (c) => {
 agentRoutes.get('/agent', async (c) => {
   const user = c.get('user') as SessionUser;
   const tok = await c.env.DB.prepare("SELECT value FROM app_settings WHERE key = 'mcp_token'").first<{ value: string }>();
-  const mcpLink = tok ? `${new URL(c.req.url).origin}/mcp/${tok.value}` : null;
+  const mcpLink = tok ? `${new URL(c.req.url).origin}/mcp/${c.get('user')?.imp ? '•••••••• (skriveno dok gledaš kao korisnik)' : tok.value}` : null;
   if ((user.db ?? 'DB') !== 'DB') {
     // Tester: agenti rade u njegovom AI nalogu (Claude ili ChatGPT), povezani kroz OAuth i agent_setup.
     const st = await aiStatus(c.env.DB);

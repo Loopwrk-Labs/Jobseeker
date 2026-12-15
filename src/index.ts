@@ -40,6 +40,7 @@ import { getGroups } from './lib/groups';
 import { ensureMigrated } from './lib/migrate';
 import { mcpRoutes } from './modules/mcp/routes';
 import { oauthRoutes } from './modules/mcp/oauth-routes';
+import { impersonateRoutes, impGuard } from './modules/auth/impersonate';
 
 const app = new Hono<{ Bindings: Env; Variables: { user: SessionUser | null } }>();
 
@@ -110,6 +111,8 @@ app.use('*', async (c, next) => {
   }
   return next();
 });
+// „Uđi kao korisnik“: dok vlasnik gleda tuđi nalog, izmene su isključene dok ih ne uključi, a neke stvari uvek.
+app.use('*', impGuard);
 
 // SR/EN toggle (cookie read by the i18n middleware).
 app.get('/lang/:l', (c) => {
@@ -135,6 +138,7 @@ app.get('/lang/:l', (c) => {
 app.route('/', mcpRoutes);
 app.route('/', oauthRoutes);
 app.route('/', authRoutes);
+app.route('/', impersonateRoutes);
 app.route('/', userRoutes);
 app.route('/', onboardingRoutes);
 app.route('/', dashboardRoutes);

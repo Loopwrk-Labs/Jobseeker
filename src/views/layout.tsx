@@ -3,6 +3,7 @@ import type { SessionUser } from '../types';
 import { BrandLogo } from './logo';
 import { initials } from './helpers';
 import { Legend, LegendButton } from './legend';
+import { ImpBar } from '../modules/auth/impersonate';
 
 /**
  * Navigation: five sections around Alex's day. Each section lists its own pages in the
@@ -168,7 +169,8 @@ export const Head: FC<{ title: string }> = ({ title }) => (
 export const Layout: FC<{ title: string; active: string; user: SessionUser; children?: any }> = ({ title, active, user, children }) => (
   <html lang="sr" data-theme={user.theme === 'light' || user.theme === 'dark' ? user.theme : undefined}>
     <Head title={title} />
-    <body>
+    <body class={user.imp ? 'imp' : undefined}>
+      <ImpBar user={user} />
       <a href="#main" class="skip-link">
         Preskoči na sadržaj
       </a>

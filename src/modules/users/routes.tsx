@@ -45,9 +45,12 @@ userRoutes.get('/users', async (c) => {
   const user = c.get('user') as SessionUser;
   if (!isOwner(user)) return c.redirect('/');
   const db = main(c.env);
-  const [{ results: users }, { results: invites }] = await Promise.all([
+  const [{ results: users }, { results: invites }, { results: access }] = await Promise.all([
     db.prepare("SELECT id, name, email, role, COALESCE(db, 'DB') AS db, last_seen_at, created_at FROM users ORDER BY id").all<UserRow>(),
     db.prepare('SELECT * FROM invites WHERE used_at IS NULL ORDER BY created_at DESC').all<InviteRow>(),
+    db.prepare('SELECT a.started_at, a.ended_at, a.edits, u.name FROM admin_access a JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 10')
+      .all<{ started_at: string; ended_at: string | null; edits: number; name: string }>()
+      .catch(() => ({ results: [] as { started_at: string; ended_at: string | null; edits: number; name: string }[] })),
   ]);
   const taken = new Set([...(users ?? []).map((u) => u.db), ...(invites ?? []).map((i) => i.db)]);
   const free = TENANT_DBS.filter((k) => !taken.has(k) && dbFor(c.env, k));
@@ -101,9 +104,14 @@ userRoutes.get('/users', async (c) => {
                   <td>{u.db === 'DB' ? 'vlasnik' : 'tester'}</td>
                   <td class="mono" style="font-size:.74rem">{u.db === 'DB' ? 'glavna' : `mesto ${u.db.replace('DB_U', '')}`}</td>
                   <td class="mono" style="font-size:.74rem">{u.last_seen_at ? fmtDateTime(u.last_seen_at) : '—'}</td>
-                  <td style="text-align:right">
+                  <td style="text-align:right;white-space:nowrap">
                     {u.db !== 'DB' && (
-                      <form method="post" action={`/users/${u.id}/delete`} data-full>
+                      <form method="post" action={`/users/${u.id}/impersonate`} data-full style="display:inline">
+                        <button type="submit" class="btn btn-line btn-sm" title="Otvara njegov nalog u režimu samo gledanja (1 sat). Izmene se uključuju posebno.">👁️ Uđi kao</button>
+                      </form>
+                    )}{' '}
+                    {u.db !== 'DB' && (
+                      <form method="post" action={`/users/${u.id}/delete`} data-full style="display:inline">
                         <button type="submit" class="btn btn-sm ex-purge" data-confirm="Obriši nalog i sve podatke?" title="Briše nalog, sesije i celu bazu ovog testera. Ne može da se vrati.">Obriši</button>
                       </form>
                     )}
@@ -113,6 +121,15 @@ userRoutes.get('/users', async (c) => {
             </tbody>
           </table>
         </div>
+        {(access ?? []).length > 0 && (
+          <div class="panel" style="margin-top:16px">
+            <div class="panel-head"><h3>Tvoji pristupi tuđim nalozima</h3><span class="faint" style="font-size:.78rem">vidiš samo ti</span></div>
+            <table class="compact">
+              <thead><tr><th>Korisnik</th><th>Početak</th><th>Kraj</th><th>Izmene</th></tr></thead>
+              <tbody>{(access ?? []).map((a) => <tr><td data-pii>{a.name}</td><td class="mono" style="font-size:.74rem">{fmtDateTime(a.started_at)}</td><td class="mono" style="font-size:.74rem">{a.ended_at ? fmtDateTime(a.ended_at) : 'isteklo ili otvoreno'}</td><td>{a.edits ? 'uključene' : 'samo gledanje'}</td></tr>)}</tbody>
+            </table>
+          </div>
+        )}
         <script src="/usersgrid.js" defer></script>
       </div>
     </Layout>,

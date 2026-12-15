@@ -395,9 +395,9 @@ calendarRoutes.get('/calendar', async (c) => {
 });
 
 /** Google Calendar feed and Fathom recordings, shown on the Veze page (Agent → Veze). */
-export async function CalendarConnections({ db, origin, badge, note }: { db: D1Database; origin: string; badge?: (k: 'calendar' | 'fathom') => any; note?: (k: 'calendar' | 'fathom') => any }) {
+export async function CalendarConnections({ db, origin, badge, note, masked }: { db: D1Database; origin: string; badge?: (k: 'calendar' | 'fathom') => any; note?: (k: 'calendar' | 'fathom') => any; masked?: boolean }) {
   const [up, past, token] = await Promise.all([upcomingInterviews(db), pastInterviews(db, 30), icsToken(db)]);
-  const feed = `${origin}/calendar.ics?t=${token}`;
+  const feed = `${origin}/calendar.ics?t=${masked ? '•••••••• (skriveno dok gledaš kao korisnik)' : token}`;
   const fathom = await getConfig(db);
   const { results: loose } = await db.prepare("SELECT id, title, started_at FROM recordings WHERE interview_id IS NULL ORDER BY started_at DESC LIMIT 15").all<{ id: number; title: string | null; started_at: string | null }>();
   const linkable = [...up, ...past];

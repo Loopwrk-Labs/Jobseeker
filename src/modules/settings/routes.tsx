@@ -138,7 +138,7 @@ settingsRoutes.get('/veze', async (c) => {
           <a href="/veze" class="btn btn-line btn-sm">Proveri ponovo</a>
         </div>
         <McpPanel link={mcpTok ? `${new URL(c.req.url).origin}/mcp/${mcpTok.value}` : null} tester={(user.db ?? 'DB') !== 'DB'} />
-        <CalendarConnections db={db} origin={new URL(c.req.url).origin} badge={(k) => <HealthBadge h={health[k]} />} note={(k) => <HealthLine h={health[k]} />} />
+        <CalendarConnections masked={!!c.get('user')?.imp} db={db} origin={new URL(c.req.url).origin} badge={(k) => <HealthBadge h={health[k]} />} note={(k) => <HealthLine h={health[k]} />} />
       </div>
     </Layout>,
   );
