@@ -306,6 +306,7 @@ export function draftFacts(d: Draft): ProfileFacts {
   const contract = (d.contracts ?? []).map((k) => CONTRACTS.find(([x]) => x === k)?.[1]).filter(Boolean).join(', ');
   return cleanFacts({
     location: d.location, timezone: d.timezone, work_auth: d.workAuth, languages: d.languages, years: d.years,
+    work_modes: d.workMode === 'any' ? ['remote', 'hybrid', 'onsite'] : d.workMode === 'hybrid' ? ['remote', 'hybrid'] : ['remote'],
     salary_min: d.salaryMin?.replace(/[.,](?=\d{3}\b)/g, ''), salary_currency: d.salaryCur, salary_period: d.salaryPer, contract, notice: d.notice, relocation: d.relocation,
   });
 }

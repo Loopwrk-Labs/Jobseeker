@@ -8,6 +8,7 @@ import { getSetting, setSetting } from '../settings/service';
 import { invalidateGaps, getFacts, saveFacts } from '../../lib/gapsStore';
 import { parseProfile } from '../../lib/profileDoc';
 import { FACT_FIELDS, missingFacts, type ProfileFacts } from '../../lib/gaps';
+import { modesLabel } from '../../lib/workmode';
 import { ProfileForm, readProfileForm, checkProfile } from './form';
 
 type Vars = { user: SessionUser | null };
@@ -199,7 +200,7 @@ profileRoutes.get('/profile', async (c) => {
           {FACT_FIELDS.some((x) => facts[x.key] != null && facts[x.key] !== '') && (
             <div class="panel pf-card" id="uslovi">
               <div class="dz-h">Uslovi (knockout odgovori)</div>
-              <dl class="pf-facts">{FACT_FIELDS.filter((x) => facts[x.key] != null && facts[x.key] !== '').map((x) => <><dt>{x.label}</dt><dd>{String(facts[x.key])}</dd></>)}</dl>
+              <dl class="pf-facts"><dt>Način rada</dt><dd>{modesLabel(facts.work_modes)}</dd>{FACT_FIELDS.filter((x) => facts[x.key] != null && facts[x.key] !== '').map((x) => <><dt>{x.label}</dt><dd>{String(facts[x.key])}</dd></>)}</dl>
             </div>
           )}
           {tools.length > 0 && (

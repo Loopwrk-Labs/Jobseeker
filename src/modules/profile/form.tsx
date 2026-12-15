@@ -3,6 +3,7 @@ import { raw } from 'hono/html';
 import { renderMarkdown } from '../../lib/markdown';
 import { FIXED, buildProfileMd, profileMissing, resultItems, richSafe, tagItems, type ProfileDoc, type ProfileCheck } from '../../lib/profileDoc';
 import { FACT_FIELDS, cleanFacts, missingFacts, type ProfileFacts } from '../../lib/gaps';
+import { WORK_MODES, allowedModes } from '../../lib/workmode';
 
 export const Why = ({ children }: { children: any }) => <div class="pe-why">💡 {children}</div>;
 
@@ -29,8 +30,14 @@ export function Rich({ name, md, rows = 5, ph = '' }: { name: string; md: string
 
 export function FactsFields({ f, errors }: { f: ProfileFacts; errors?: Set<string> }) {
   const val = (k: keyof ProfileFacts) => (f[k] == null ? '' : String(f[k]));
+  const modes = allowedModes(f.work_modes);
   return (
     <div class="pe-facts">
+      <div class="field pe-modes">
+        <label>Način rada koji prihvatam</label>
+        <div class="pe-modes-l">{WORK_MODES.map(([k, l]) => <label class="pe-chk"><input type="checkbox" name="f_work_modes" value={k} checked={modes.has(k)} /> {l}</label>)}</div>
+        <div class="pe-hint">Agent upisuje samo oglase koji odgovaraju ovome. Ako ništa ne označiš, važi samo remote.</div>
+      </div>
       {FACT_FIELDS.map((x) => (
         <div class={`field${errors?.has(x.key) ? ' pe-err' : ''}`}>
           <label>{x.label}{x.required && <span class="pe-req" title="Obavezno">*</span>}</label>
@@ -171,7 +178,7 @@ export function readProfileForm(b: Body, prev: ProfileDoc): { doc: ProfileDoc; f
     other: titles.map((t, i) => ({ title: t.trim().replace(/^#+\s*/, '').slice(0, 120), body: (bodies[i] ?? '').trim().slice(0, 8000) })).filter((s) => s.title && s.body),
   };
   void prev;
-  const facts = cleanFacts(Object.fromEntries(FACT_FIELDS.map((f) => [f.key, one(b[`f_${f.key}`])])));
+  const facts = cleanFacts({ ...Object.fromEntries(FACT_FIELDS.map((f) => [f.key, one(b[`f_${f.key}`])])), work_modes: many(b.f_work_modes) });
   return { doc, facts, md: buildProfileMd(doc) };
 }
 

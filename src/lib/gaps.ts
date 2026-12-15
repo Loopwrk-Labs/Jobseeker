@@ -2,6 +2,7 @@
 // i izveštaj o rupama (računa ga kod, bez AI-a). Zamenjuje jedan ATS procenat sa:
 // „Obavezno 7/9“, šta fali (nemaš / imaš, ali ne piše u CV-u) i knockout uslove prema profilu.
 import { norm, termHit } from './ats';
+import { cleanModes, modesLabel } from './workmode';
 
 export const REQ_KINDS = ['skill', 'tool', 'experience', 'domain', 'cert', 'language', 'other'] as const;
 export type ReqKind = (typeof REQ_KINDS)[number];
@@ -46,6 +47,7 @@ export interface ProfileFacts {
   notice?: string | null;       // otkazni rok / kada može da počne
   years?: number | null;        // godine iskustva
   relocation?: string | null;   // npr. „Ne“
+  work_modes?: string[];        // način rada koji prihvata (lib/workmode.ts); prazno = samo remote
 }
 
 export const FACT_FIELDS: { key: keyof ProfileFacts; label: string; hint: string; type?: 'number'; required?: boolean }[] = [
@@ -129,6 +131,8 @@ export function parseFacts(raw: string | null | undefined): ProfileFacts {
 /** Čisti uslove iz forme (sve tekst, brojevi kao brojevi). */
 export function cleanFacts(input: Record<string, unknown>): ProfileFacts {
   const out: ProfileFacts = {};
+  const modes = cleanModes(input.work_modes);
+  if (modes.length) out.work_modes = modes;
   for (const f of FACT_FIELDS) {
     const v = input[f.key];
     if (f.type === 'number') {
@@ -144,7 +148,7 @@ export function cleanFacts(input: Record<string, unknown>): ProfileFacts {
 
 /** Uslovi iz profila kao tekst, za read_rules (agent ih koristi u paketima prijave). */
 export function factsMarkdown(f: ProfileFacts): string {
-  const rows = FACT_FIELDS.filter((x) => f[x.key] != null && f[x.key] !== '').map((x) => `- ${x.label}: ${f[x.key]}`);
+  const rows = [`- Način rada koji prihvatam: ${modesLabel(f.work_modes)}`, ...FACT_FIELDS.filter((x) => f[x.key] != null && f[x.key] !== '').map((x) => `- ${x.label}: ${f[x.key]}`)];
   return rows.length ? `## Uslovi (knockout odgovori)\n${rows.join('\n')}` : '';
 }
 

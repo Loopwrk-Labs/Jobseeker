@@ -23,6 +23,7 @@ import { validateAnalysis, factsMarkdown, cleanFacts } from '../../lib/gaps';
 import { getFacts, saveFacts, invalidateGaps, refreshReport } from '../../lib/gapsStore';
 import { parseProfile, buildProfileMd, resultItems, tagItems } from '../../lib/profileDoc';
 import { ensureMigrated } from '../../lib/migrate';
+import { workFilter } from '../../lib/workmode';
 import { KINDS_IN, KINDS_OUT, MailError, checkJobs, cvStats, gmailQuery, higherActive, levelRank, matchEmail, normProcess, recordEmail } from './mail';
 
 type Json = Record<string, unknown>;
@@ -114,10 +115,14 @@ const TOOLS = [
         salary_kind: { type: 'string' },
         checks: {
           type: 'object',
-          required: ['fully_remote', 'serbia', 'fresh', 'original_verified', 'trust'],
+          required: ['work_mode', 'serbia', 'fresh', 'original_verified', 'trust'],
           properties: {
-            fully_remote: { type: 'boolean', description: 'Potpuno remote (ne hibrid, ne on-site, bez relokacije).' },
-            serbia: { type: 'string', enum: ['allowed', 'not_mentioned', 'excluded'], description: 'Da li je Srbija dozvoljena, nije pomenuta ili je izričito isključena.' },
+            work_mode: { type: 'string', enum: ['remote', 'hybrid', 'onsite'], description: 'Način rada iz oglasa. Aplikacija ga poredi sa načinom rada koji korisnik prihvata (read_rules profile → Uslovi).' },
+            local: { type: 'boolean', description: 'Za hybrid/onsite: kancelarija je u korisnikovoj zemlji (i gradu).' },
+            relocation: { type: 'boolean', description: 'Oglas nudi relokaciju (preseljenje).' },
+            visa_sponsorship: { type: 'boolean', description: 'Oglas nudi vizno sponzorstvo / radnu dozvolu.' },
+            fully_remote: { type: 'boolean', description: 'Staro polje; umesto njega šalji work_mode.' },
+            serbia: { type: 'string', enum: ['allowed', 'not_mentioned', 'excluded'], description: 'Da li je korisnikova zemlja (Srbija) dozvoljena, nije pomenuta ili je izričito isključena.' },
             fresh: { type: 'boolean', description: 'Otvoren i mlađi od 30 dana (Upwork 7).' },
             original_verified: { type: 'boolean', description: 'Original oglasa je otvoren i potvrđen.' },
             trust: { type: 'string', enum: ['ok', 'caution', 'scam'] },
@@ -161,7 +166,7 @@ const TOOLS = [
   {
     name: 'update_profile',
     description:
-      'Menja JEDAN deo korisnikovog profila (stranica Profil), kad korisnik to traži, npr. posle dugmeta „Pričaj“. Prvo read_rules keys ["profile"] da vidiš trenutni tekst. Upiši samo ono što je korisnik rekao ili što već piše u profilu: ništa ne izmišljaj, rezultate prepiši tačno kako ih je rekao, i ne briši delove koje nije pomenuo. section: name, intro (red ispod imena: lokacija, kontakt), headline, summary, results (niz rezultata, svaki jedna rečenica sa brojem), competencies (niz kratkih oblasti), tools (tekst), facts (uslovi: location, timezone, work_auth, languages, years, salary_min, salary_currency, salary_period, contract, notice, relocation) ili other (sekcija po naslovu: title + content, npr. Experience, Education). mode: replace (podrazumevano) ili append (dodaje na postojeće; za results i competencies dodaje nove stavke).',
+      'Menja JEDAN deo korisnikovog profila (stranica Profil), kad korisnik to traži, npr. posle dugmeta „Pričaj“. Prvo read_rules keys ["profile"] da vidiš trenutni tekst. Upiši samo ono što je korisnik rekao ili što već piše u profilu: ništa ne izmišljaj, rezultate prepiši tačno kako ih je rekao, i ne briši delove koje nije pomenuo. section: name, intro (red ispod imena: lokacija, kontakt), headline, summary, results (niz rezultata, svaki jedna rečenica sa brojem), competencies (niz kratkih oblasti), tools (tekst), facts (uslovi: location, timezone, work_auth, languages, years, salary_min, salary_currency, salary_period, contract, notice, relocation, work_modes = niz od remote, hybrid, onsite, relocation, visa) ili other (sekcija po naslovu: title + content, npr. Experience, Education). mode: replace (podrazumevano) ili append (dodaje na postojeće; za results i competencies dodaje nove stavke).',
     inputSchema: {
       type: 'object',
       required: ['section'],
@@ -384,12 +389,12 @@ async function isKnown(db: D1Database, a: Args): Promise<Args[]> {
 }
 
 /** Hard filters that code can check; the rest the agent must confirm in checks. */
-function hardFilter(a: Args): string | null {
+function hardFilter(a: Args, modes?: unknown): string | null {
   const c = (a.checks ?? {}) as Args;
   const title = norm(a.title);
   if (/\b(intern|internship|trainee|unpaid)\b/.test(title)) return 'Tvrdi filter 1: intern / trainee / unpaid.';
-  if (c.fully_remote !== true) return 'Tvrdi filter 2: nije potpuno remote (hibrid, on-site ili relokacija).';
-  if (c.serbia === 'excluded') return 'Tvrdi filter 2: Srbija je isključena.';
+  const wf = workFilter(c, modes);
+  if (wf.reject) return wf.reject;
   if (c.fresh !== true) return 'Tvrdi filter 3: oglas je zatvoren ili stariji od 30 dana (Upwork 7).';
   if (c.original_verified !== true) return 'Tvrdi filter 3: original nije potvrđen. Takav oglas ide u unverified u log_run, ne u tracker.';
   if (/toptal\.com/i.test(String(a.url))) return 'Tvrdi filter 4: Toptal se ne koristi.';
@@ -411,7 +416,8 @@ async function addJob(db: D1Database, a: Args) {
   a.group = grp.name;
   a.level = grp.level === 'head' ? 'head' : 'mid'; // level always follows the group
   if (!['head', 'mid'].includes(a.level)) throw new ToolError("level mora biti 'head' ili 'mid'.");
-  const rejected = hardFilter(a);
+  const facts = await getFacts(db);
+  const rejected = hardFilter(a, facts.work_modes);
   if (rejected) return { added: false, reason: rejected };
   const [known] = await isKnown(db, { items: [{ url: a.url, company: a.company, title: a.title }] });
   if (known.known !== 'new') return { added: false, reason: known.known === 'tracker' ? `Već u trackeru (job_id ${known.job_id}, ${known.status}).` : `Na listi Izbačenih: ${known.why}.` };
@@ -422,6 +428,8 @@ async function addJob(db: D1Database, a: Args) {
 
   const c = a.checks as Args;
   const riskLines = [`Grupa: ${a.group}`];
+  const wNote = workFilter(c, facts.work_modes).note;
+  if (wNote) riskLines.push(wNote);
   if (c.serbia === 'not_mentioned') riskLines.push('Srbija nepotvrđena');
   if (c.trust === 'caution') riskLines.push('Legitimnost: oprez');
   const risks = [riskLines.join('\n'), str(a.risks)].filter(Boolean).join('\n');

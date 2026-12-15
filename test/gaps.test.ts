@@ -76,6 +76,6 @@ describe('profile facts', () => {
     expect(f).toEqual({ location: 'Serbia', years: 12, salary_min: 70000, salary_currency: 'EUR' });
     expect(missingFacts(f).map((x) => x.key)).toEqual(['timezone', 'work_auth', 'languages', 'contract']);
     expect(factsMarkdown(f)).toMatch(/## Uslovi/);
-    expect(factsMarkdown({})).toBe('');
+    expect(factsMarkdown({})).toMatch(/Način rada/);
   });
 });
