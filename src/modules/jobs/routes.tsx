@@ -310,7 +310,7 @@ jobRoutes.get('/jobs', async (c) => {
     ? (await c.env.DB.prepare('SELECT name FROM platforms WHERE id = ?').bind(platformQ).first<{ name: string }>())?.name ?? null
     : null;
   const platform = platformName ? platformQ : undefined;
-  const jobs = await listJobs(c.env.DB, { status: active, group: grpObj, q: q || undefined, sort, platform });
+  const jobs = await listJobs(c.env.DB, { status: active, group: grpObj, q: q || undefined, sort, platform, light: true });
   const nextIv = new Map<number, string>();
   const mailInfo = new Map<number, { n: number; waiting: boolean }>();
   const hasPkg = new Set<number>();

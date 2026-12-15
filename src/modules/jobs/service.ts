@@ -10,6 +10,19 @@ export interface JobFilter {
   q?: string;
   sort?: 'fit' | 'found' | 'updated' | 'company';
   platform?: number;
+  /** Lista (Tabla/Tabela): bez teških tekstova (opis, CV, follow-up…). cv_tailored je samo oznaka '1'. */
+  light?: boolean;
+}
+
+// 15.12.: SELECT * je vukao ~400 KB teksta za listu i probijao CPU limit Workera (greška 1102).
+const HEAVY = new Set(['description', 'cv_tailored', 'follow_up_text', 'ats_keywords', 'trust_notes', 'ml_explain', 'process', 'notes']);
+let lightCols: string | null = null;
+async function lightSelect(db: D1Database): Promise<string> {
+  if (lightCols) return lightCols;
+  const { results } = await db.prepare("SELECT name FROM pragma_table_info('jobs')").all<{ name: string }>();
+  const cols = (results ?? []).map((r) => r.name).filter((n) => !HEAVY.has(n));
+  lightCols = [...cols, "CASE WHEN COALESCE(cv_tailored, '') <> '' THEN '1' END AS cv_tailored"].join(', ');
+  return lightCols;
 }
 
 export async function listJobs(db: D1Database, f: JobFilter = {}): Promise<JobRow[]> {
@@ -44,7 +57,7 @@ export async function listJobs(db: D1Database, f: JobFilter = {}): Promise<JobRo
       : f.sort === 'company'
       ? 'company COLLATE NOCASE ASC'
       : 'COALESCE(fit,0) DESC, found_at DESC';
-  const sql = `SELECT * FROM jobs ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order}`;
+  const sql = `SELECT ${f.light ? await lightSelect(db) : '*'} FROM jobs ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order}`;
   const { results } = await db.prepare(sql).bind(...args).all<JobRow>();
   return results ?? [];
 }
