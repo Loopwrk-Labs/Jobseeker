@@ -31,13 +31,13 @@ Svaka tech firma (SaaS, e-commerce, marketplace, healthtech, logistics tech, gam
 # Izvori: opšta pravila
 Koje platforme se pretražuju određuje tabela `platforms` (in_search = 1, vidi Postupak, odeljak Platforme). Svaka grupa ima svoje upite i naglašene izvore.
 WebSearch je samo dopuna, jer uglavnom vraća stare i zatvorene oglase. Glavni izvori se pretražuju direktno u browseru:
-- **Himalayas API:** https://himalayas.app/jobs/api/search?q=<upit>&country=RS&sort=recent (stranice 1–2). Stranice poslova na Himalayas-u su iza Cloudflare-a, pa original nađi preko ATS-a.
+- **Himalayas API (samo MacBook agent sa browserom; cloud agenti ga preskaču jer je iz clouda blokiran):** https://himalayas.app/jobs/api/search?q=<upit>&country=RS&sort=recent (stranice 1–2). Stranice poslova na Himalayas-u su iza Cloudflare-a, pa original nađi preko ATS-a.
 - **ATS API-ji za proveru originala, datuma i pitanja:** Greenhouse (boards-api.greenhouse.io/v1/boards/<firma>/jobs i /jobs/<id>?questions=true), Lever (api.lever.co i api.eu.lever.co/v0/postings/<firma>), Ashby (api.ashbyhq.com/posting-api/job-board/<firma>), Workable (apply.workable.com/api/v2/accounts/<firma>/jobs/<shortcode>), Recruitee (<firma>.recruitee.com/api/offers/), Breezy, Teamtailor, Rippling, applytojob.
 - **Infostud:** https://poslovi.infostud.com/oglasi-za-posao?q=<upit>. Oglas na Infostud-u je original ako ga je poslodavac tamo objavio.
 - **Feedovi:** We Work Remotely RSS (/categories/<kategorija>.rss), Remote OK API (remoteok.com/api), Working Nomads API (workingnomads.com/api/exposed_jobs/). Remotive API kasni, pa samo kao dopuna.
 - **Ostali boardovi i agregatori (za pronalaženje):** remoterocketship.com/country/serbia, jobgether.com/remote-jobs/serbia, dailyremote, remoteanywherejob, Wellfound, EU Remote Jobs, Welcome to the Jungle (Otta), Arc.dev, HelloWorld, Jobicy API (jobicy.com/api/v2/remote-jobs?geo=europe&tag=<upit>), Jobspresso, Remote.co, NoDesk, JustRemote, Remote First Jobs, Startit poslovi. Joberty: samo brz pregled.
 - **Braintrust, Contra:** samo remote.
-- Svaka grupa ima svoj minimum upita (Himalayas + bar jedan drugi izvor). Od svih upita bar 8 sa „part-time“, „contract“, „freelance“, „fractional“, „project-based“ ili „interim“.
+- Svaka grupa ima svoj minimum upita (MacBook: Himalayas + bar jedan drugi izvor; cloud: bar dva druga izvora). Od svih upita bar 8 sa „part-time“, „contract“, „freelance“, „fractional“, „project-based“ ili „interim“.
 
 # Preskočeni oglasi u rezimeu
 Svako pokretanje u rezimeu navodi do 10 preskočenih oglasa koji su imali odgovarajuću ulogu (bilo koja grupa): firma, pozicija, link i koji tvrdi filter je presudio (broj iz odeljka Tvrdi filteri). Očigledno nebitni oglasi se ne navode. Ako nijedan nije preskočen, napiši to u jednoj rečenici.
