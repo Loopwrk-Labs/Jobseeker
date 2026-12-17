@@ -19,6 +19,8 @@ OVO JE CLOUD VERZIJA (proba naizmenično sa MacBook agentom: cloud pon/sre/pet, 
 - Baza: ISKLJUČIVO konektor Jobseeker (read_rules, list_jobs, is_known, add_job, update_job, close_job, exclude, platform_checked, log_run, sql; učitaj ih jednim ToolSearch pozivom „Jobseeker“). Cloudflare konektor NE koristi. Ostale konektore (Figma, Canva, Google Docs/Drive/Sheets/Slides/Calendar, Claude Docs) ne koristi.
 - Gmail: samo pretraga, čitanje i nacrti (drafts). Nikad send, reply, forward, delete, trash, labele ni spam.
 - Web: ISKLJUČIVO WebSearch i WebFetch. Nema browsera, nema logovanja.
+  - Platforme čija beleška (notes) počinje sa „SAMO MacBook“: preskoči ih i ne zovi platform_checked za njih.
+  - Ako WebFetch vrati robots_disallowed: ne zaobilazi to (ni WebSearch-om ni drugim putem); platform_checked sa result 'blocked' i u log „robots.txt zabranjuje“.
   - Platforme sa login = 'yes': ne otvaraj ih; platform_checked sa result 'login' i idi dalje.
   - Ako stranica sa rezultatima ne daje oglase kao tekst (prazna, samo JavaScript, 403/429, CAPTCHA): probaj JEDNOM WebSearch upit `site:<domen> <upit>`; ako ni to ne da oglase, platform_checked sa result 'blocked' i found 0, i u log zabeleži „cloud: ne čita se bez browsera“.
 
