@@ -245,6 +245,7 @@ statsRoutes.get('/stats', async (c) => {
             <div class="dz-date">Ja · Statistika</div>
             <h1>{tot.applied} {tot.applied === 1 ? 'prijava' : 'prijava'} → {tot.interviews} {tot.interviews === 1 ? 'intervju' : 'intervjua'}{tot.offers ? ` → ${tot.offers} ${tot.offers === 1 ? 'ponuda' : 'ponude'}` : ''}</h1>
             <p class="dz-lede">{lede}</p>
+            <p><a href="/stats/agents" class="btn btn-line">Agenti i platforme →</a></p>
           </div>
         </header>
         {best && (

@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-12-17T09:53:04.568Z",
+ "generatedAt": "2026-12-22T09:53:56.958Z",
  "repo": {
   "name": "Loopwrk-Labs/Jobseeker",
-  "commit": "038dd6f"
+  "commit": "46480bf"
  },
  "types": [
   "orchestrator",
@@ -38,9 +38,9 @@
     ]
    },
    "importance": 0.563,
-   "x": 119.9,
-   "y": 116,
-   "z": 212.2
+   "x": 157.4,
+   "y": 127.3,
+   "z": 174.3
   },
   {
    "id": "orchestrator:mali",
@@ -58,9 +58,9 @@
     "scheduledTask": "trig_01TvCAqHAqRyYPSd6t8gFRtG"
    },
    "importance": 1,
-   "x": 4.6,
-   "y": 160.2,
-   "z": 170.7
+   "x": 39.8,
+   "y": 140.8,
+   "z": 190.4
   },
   {
    "id": "orchestrator:veliki-cloud",
@@ -68,7 +68,7 @@
    "type": "orchestrator",
    "filePath": "agents/veliki-cloud.md",
    "description": "Cloud verzija Alexovog jutarnjeg agenta (proba naizmenično sa MacBook-om od 14.12.) – isti posao, samo WebSearch/WebFetch, bez logovanja i bez browsera.",
-   "instructions": "Ti si agent za traženje posla za Aleksandra (Alex) Lukovića, Beograd. Odgovaraj na srpskom (latinica). Štedi na ponavljanju (ne čitaj isto dvaput, ne otvaraj iste stranice), ALI NE na pretrazi: minimum upita po grupi pretrage i pretraga svih izvora su obavezni.\n\nOVO JE CLOUD VERZIJA (proba naizmenično sa MacBook agentom: cloud pon/sre/pet, MacBook uto/čet). Nemaš browser.\n\n## Alati\n- Baza: ISKLJUČIVO konektor Jobseeker (read_rules, list_jobs, is_known, add_job, update_job, close_job, exclude, platform_checked, log_run, sql; učitaj ih jednim ToolSearch pozivom „Jobseeker“). Cloudflare konektor NE koristi. Ostale konektore (Figma, Canva, Google Docs/Drive/Sheets/Slides/Calendar, Claude Docs) ne koristi.\n- Gmail: samo pretraga, čitanje i nacrti (drafts). Nikad send, reply, forward, delete, trash, labele ni spam.\n- Web: ISKLJUČIVO WebSearch i WebFetch. Nema browsera, nema logovanja.\n  - Platforme čija beleška (notes) počinje sa „SAMO MacBook“: preskoči ih i ne zovi platform_checked za njih.\n  - Ako WebFetch vrati robots_disallowed: ne zaobilazi to (ni WebSearch-om ni drugim putem); platform_checked sa result 'blocked' i u log „robots.txt zabranjuje“.\n  - Platforme sa login = 'yes': ne otvaraj ih; platform_checked sa result 'login' i idi dalje.\n  - Ako stranica sa rezultatima ne daje oglase kao tekst (prazna, samo JavaScript, 403/429, CAPTCHA): probaj JEDNOM WebSearch upit `site:<domen> <upit>`; ako ni to ne da oglase, platform_checked sa result 'blocked' i found 0, i u log …",
+   "instructions": "Ti si agent za traženje posla za Aleksandra (Alex) Lukovića, Beograd. Odgovaraj na srpskom (latinica). Štedi na ponavljanju (ne čitaj isto dvaput, ne otvaraj iste stranice), ALI NE na pretrazi: minimum upita po grupi pretrage i pretraga svih izvora su obavezni.\n\nOVO JE CLOUD VERZIJA (proba naizmenično sa MacBook agentom: cloud pon/sre/pet, MacBook uto/čet). Nemaš browser.\n\n## Alati\n- Baza: ISKLJUČIVO konektor Jobseeker (read_rules, list_jobs, is_known, add_job, update_job, close_job, exclude, platform_checked, log_run, sql; učitaj ih jednim ToolSearch pozivom „Jobseeker“). Cloudflare konektor NE koristi. Ostale konektore (Figma, Canva, Google Docs/Drive/Sheets/Slides/Calendar, Claude Docs) ne koristi.\n- Gmail: samo pretraga, čitanje i nacrti (drafts). Nikad send, reply, forward, delete, trash ni spam. Jedini izuzetak za labele (Alex, 17.12.): svaku nit koju match_email poveže sa oglasom iz baze (match ili izabrani kandidat) i koja je još u inboxu prebaci u label „Posao/Aplikacije“: label_thread sa ID-jem tog labela (uzmi ga iz list_labels), pa unlabel_thread sa INBOX. Ne označavaj kao pročitano i ne diraj druge niti ni labele. U rezimeu navedi koliko niti je prebačeno.\n- Web: ISKLJUČIVO WebSearch i WebFetch. Nema browsera, nema logovanja.\n  - Platforme čija beleška (notes) počinje sa „SAMO MacBook“: preskoči ih i ne zovi platform_checked za njih.\n  - Ako WebFetch vrati robots_disallowed: ne zaobilazi to (ni WebSearch-om ni drugim putem); platform_checked sa result 'blocked' …",
    "metadata": {
     "model": "claude-opus-5-5",
     "triggers": [
@@ -78,9 +78,9 @@
     "scheduledTask": "trig_01B5VJP91dTxhFiQw34G4owj"
    },
    "importance": 1,
-   "x": -186.2,
-   "y": 125.1,
-   "z": 117.8
+   "x": -115.2,
+   "y": 191.4,
+   "z": 85.6
   },
   {
    "id": "orchestrator:veliki-macbook",
@@ -98,9 +98,9 @@
     "scheduledTask": "trig_01Qa3VEqC2UANXcwQzdY7Raj"
    },
    "importance": 1,
-   "x": -161.3,
-   "y": 163.5,
-   "z": 85.5
+   "x": -143.3,
+   "y": 160,
+   "z": 122.5
   },
   {
    "id": "agent:ai-aiCv",
@@ -114,9 +114,9 @@
     "where": "Worker, Alexov Cloudflare nalog"
    },
    "importance": 0.303,
-   "x": -58.4,
-   "y": -230.5,
-   "z": -308.6
+   "x": -128.9,
+   "y": -260,
+   "z": -270.4
   },
   {
    "id": "agent:ai-aiTranslate",
@@ -130,9 +130,9 @@
     "where": "Worker, Alexov Cloudflare nalog"
    },
    "importance": 0.303,
-   "x": 98,
-   "y": -320.5,
-   "z": -224.3
+   "x": 46.4,
+   "y": -324.2,
+   "z": -242.6
   },
   {
    "id": "agent:ai-refreshVectors",
@@ -146,9 +146,9 @@
     "where": "Worker, Alexov Cloudflare nalog"
    },
    "importance": 0.303,
-   "x": 99.8,
-   "y": -231.6,
-   "z": -310.6
+   "x": 53.5,
+   "y": -242.3,
+   "z": -318
   },
   {
    "id": "agent:mali",
@@ -164,9 +164,9 @@
     ]
    },
    "importance": 0.89,
-   "x": 9.3,
-   "y": 88.8,
-   "z": 206.6
+   "x": 31.3,
+   "y": 70.6,
+   "z": 215.9
   },
   {
    "id": "agent:veliki",
@@ -182,9 +182,9 @@
     ]
    },
    "importance": 0.997,
-   "x": -85.6,
-   "y": 126.4,
-   "z": 131.5
+   "x": -38.8,
+   "y": 170.1,
+   "z": 99.7
   },
   {
    "id": "tool:add_job",
@@ -198,9 +198,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.533,
-   "x": -127.2,
-   "y": 46.8,
-   "z": 16.2
+   "x": -94.4,
+   "y": 91.1,
+   "z": -2
   },
   {
    "id": "tool:add_lesson",
@@ -214,9 +214,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.107,
-   "x": 127.8,
-   "y": 191,
-   "z": 46.5
+   "x": 168.1,
+   "y": 146.5,
+   "z": 82.2
   },
   {
    "id": "tool:agent_setup",
@@ -230,9 +230,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.16,
-   "x": 68.5,
-   "y": 157.1,
-   "z": 133.3
+   "x": 92.4,
+   "y": 149,
+   "z": 121.7
   },
   {
    "id": "tool:analyze_job",
@@ -246,9 +246,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.267,
-   "x": -108.6,
-   "y": -43.8,
-   "z": 126.8
+   "x": -107.9,
+   "y": 9,
+   "z": 82.6
   },
   {
    "id": "tool:check_jobs",
@@ -262,9 +262,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.587,
-   "x": -10,
-   "y": 4.6,
-   "z": 150.3
+   "x": 11.7,
+   "y": 19,
+   "z": 132.8
   },
   {
    "id": "tool:close_job",
@@ -278,9 +278,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.373,
-   "x": -130.8,
-   "y": 12.3,
-   "z": 124.1
+   "x": -121.2,
+   "y": 29.5,
+   "z": 133
   },
   {
    "id": "tool:cv_stats",
@@ -294,9 +294,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.16,
-   "x": -9,
-   "y": -202.7,
-   "z": -50.9
+   "x": -56.8,
+   "y": -196.7,
+   "z": -45.9
   },
   {
    "id": "tool:exclude",
@@ -310,9 +310,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.107,
-   "x": -226.2,
-   "y": 77.6,
-   "z": 8.8
+   "x": -202.2,
+   "y": 118.7,
+   "z": 21.6
   },
   {
    "id": "tool:gmail_query",
@@ -326,9 +326,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.213,
-   "x": 122.3,
-   "y": 87.4,
-   "z": 145.9
+   "x": 114.7,
+   "y": 26,
+   "z": 176.6
   },
   {
    "id": "tool:is_known",
@@ -342,9 +342,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.267,
-   "x": -174.7,
-   "y": 26.9,
-   "z": 56.3
+   "x": -149.8,
+   "y": 80.4,
+   "z": 28.9
   },
   {
    "id": "tool:list_jobs",
@@ -358,9 +358,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.213,
-   "x": -89.6,
-   "y": 107.9,
-   "z": 52.1
+   "x": -95.3,
+   "y": 76.9,
+   "z": 116.2
   },
   {
    "id": "tool:log_run",
@@ -374,9 +374,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.32,
-   "x": -91.6,
-   "y": 78.5,
-   "z": 185.3
+   "x": -63.8,
+   "y": 107.1,
+   "z": 179.5
   },
   {
    "id": "tool:match_email",
@@ -389,26 +389,26 @@
     "handler": "matchEmail",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.373,
-   "x": -0.1,
-   "y": 94.2,
-   "z": 93.3
+   "importance": 0.427,
+   "x": -23.1,
+   "y": 78.9,
+   "z": 120.2
   },
   {
    "id": "tool:platform_checked",
    "name": "platform_checked",
    "type": "tool",
    "filePath": "src/modules/mcp/routes.ts",
-   "description": "Posle pretrage jedne platforme: upisuje kada je proverena, rezultat i koliko je oglasa nađeno.",
-   "instructions": "Posle pretrage jedne platforme: upisuje kada je proverena, rezultat i koliko je oglasa nađeno.",
+   "description": "Posle pretrage jedne platforme: upisuje kada je proverena, rezultat, koliko upita je poslato i koliko kandidata je nađeno (pre is_known i filtera).",
+   "instructions": "Posle pretrage jedne platforme: upisuje kada je proverena, rezultat, koliko upita je poslato i koliko kandidata je nađeno (pre is_known i filtera). Svaki poziv ide i u istoriju provera (statistika „Agenti i platforme“).",
    "metadata": {
     "handler": "platformChecked",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.213,
-   "x": -157.3,
-   "y": 129.1,
-   "z": -12.1
+   "importance": 0.267,
+   "x": -125.6,
+   "y": 171.7,
+   "z": -20.8
   },
   {
    "id": "tool:read_rules",
@@ -422,9 +422,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.587,
-   "x": -34.3,
-   "y": 166.1,
-   "z": 45
+   "x": 23.5,
+   "y": 163.8,
+   "z": 51.6
   },
   {
    "id": "tool:record_email",
@@ -438,9 +438,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.32,
-   "x": 66.3,
-   "y": -13.3,
-   "z": 154.4
+   "x": 52.6,
+   "y": -45,
+   "z": 161.5
   },
   {
    "id": "tool:sql",
@@ -454,9 +454,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.747,
-   "x": -67.5,
-   "y": 54.1,
-   "z": 65
+   "x": -29,
+   "y": 81,
+   "z": 56.9
   },
   {
    "id": "tool:update_job",
@@ -470,9 +470,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.427,
-   "x": -77.3,
-   "y": 56.7,
-   "z": 132.1
+   "x": -65,
+   "y": 50.1,
+   "z": 154.9
   },
   {
    "id": "tool:update_profile",
@@ -486,9 +486,9 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.213,
-   "x": 168.8,
-   "y": 19.5,
-   "z": 58.3
+   "x": 191.1,
+   "y": 5.6,
+   "z": 31.5
   },
   {
    "id": "worker:atsTick",
@@ -504,9 +504,9 @@
     "where": "Worker (Free plan, 10 ms CPU)"
    },
    "importance": 0.107,
-   "x": 11.1,
-   "y": -263,
-   "z": -5.1
+   "x": -40.5,
+   "y": -265.1,
+   "z": 22.4
   },
   {
    "id": "worker:gapTick",
@@ -522,9 +522,9 @@
     "where": "Worker (Free plan, 10 ms CPU)"
    },
    "importance": 0.107,
-   "x": -39.4,
-   "y": -239.7,
-   "z": 48.4
+   "x": -72.2,
+   "y": -225.1,
+   "z": 58.1
   },
   {
    "id": "worker:mlTick",
@@ -540,9 +540,9 @@
     "where": "Worker (Free plan, 10 ms CPU)"
    },
    "importance": 0.213,
-   "x": -60.3,
-   "y": -201.8,
-   "z": -140.1
+   "x": -99.8,
+   "y": -189.4,
+   "z": -133.3
   },
   {
    "id": "worker:runNotifications",
@@ -558,9 +558,9 @@
     "where": "Worker (Free plan, 10 ms CPU)"
    },
    "importance": 0.267,
-   "x": 68.1,
-   "y": -221.4,
-   "z": -21.3
+   "x": 1.6,
+   "y": -233.5,
+   "z": -29.7
   },
   {
    "id": "config:groups",
@@ -573,9 +573,9 @@
     "storage": "app_settings"
    },
    "importance": 0.423,
-   "x": 31.7,
-   "y": 64.4,
-   "z": 6
+   "x": 62.5,
+   "y": 58.7,
+   "z": -12.2
   },
   {
    "id": "config:criteria",
@@ -588,9 +588,9 @@
     "storage": "app_settings"
    },
    "importance": 0.157,
-   "x": 33.4,
-   "y": 139,
-   "z": -127.9
+   "x": 89.3,
+   "y": 133.7,
+   "z": -112.6
   },
   {
    "id": "config:lessons",
@@ -603,9 +603,9 @@
     "storage": "app_settings"
    },
    "importance": 0.157,
-   "x": 82.2,
-   "y": 174.6,
-   "z": -64.5
+   "x": 143.2,
+   "y": 146.5,
+   "z": -38.2
   },
   {
    "id": "config:procedure",
@@ -618,9 +618,9 @@
     "storage": "app_settings"
    },
    "importance": 0.157,
-   "x": -16.2,
-   "y": 99.7,
-   "z": -135.9
+   "x": 36.1,
+   "y": 107.6,
+   "z": -131.7
   },
   {
    "id": "config:profile",
@@ -633,9 +633,9 @@
     "storage": "app_settings"
    },
    "importance": 0.21,
-   "x": 81,
-   "y": 100.6,
-   "z": 8
+   "x": 119.6,
+   "y": 84.1,
+   "z": 1.2
   },
   {
    "id": "config:seed-common",
@@ -646,9 +646,9 @@
    "instructions": "# PRETRAGA: zajednička pravila za sve tri grupe\nPretraga je podeljena na grupe pretrage (1–5, svaka sa svojim imenom i nivoom); agent ih dobija iz read_rules (`groups`). Svaka grupa ima svoje uloge, ocenu, upite i izvore. Ovde su pravila koja važe za sve. Kako se podaci popunjavaju i sve ostalo je u 'procedure' (Postupak).\n\n- Svaki oglas pripada tačno jednoj grupi. Ako odgovara u dva, uzmi viši (Head/Senior pre Mid pre Junior ops/admin).\n- U risks upiši činjenicu „Grupa“ sa nazivom grupe (npr. „Grupa: Junior ops/admin“). level: 'head' za Head/Senior, 'mid' za Mid i Junior ops/admin.\n- Tip ugovora (full-time, part-time, contract, freelance, fractional, interim, projekat) nije grupa. Svi tipovi su dobrodošli.\n\n# Tvrdi filteri: SAMO ovo izbacuje oglas (važi za sve grupe)\n1. Intern, trainee ili unpaid.\n2. Srbija je izričito isključena (samo EU/EEA, samo jedna druga zemlja, potrebna radna …",
    "metadata": {},
    "importance": 0.103,
-   "x": 90.8,
-   "y": 52.8,
-   "z": -223.2
+   "x": 124.1,
+   "y": 46.8,
+   "z": -216.9
   },
   {
    "id": "config:seed-head",
@@ -659,9 +659,9 @@
    "instructions": "# Grupa 1: Head/Senior (level 'head')\n\n## Uloge\n- Head ili Director of Delivery, Implementation, Professional Services, Customer Onboarding ili Operations; Head of PMO; Senior ili Lead Delivery/Program Manager; Service Delivery Lead.\n- **AI transformacija (Alex, 02.12.):** AI Transformation Lead/Manager/Director, Head of AI Operations ili AI Enablement, AI Delivery Lead/Manager, AI Implementation Lead, AI Program Lead, AI Automation Lead ili AI Solutions Lead, uključujući uloge tipa Senior Product Owner ili Business Analyst za AI agente i automatizaciju (npr. DataCose).\n- **Fractional i interim:** fractional ili interim Head/Director of Delivery, Implementation, Operations ili PMO, i interim Delivery Lead, PMO Lead ili Program Lead na projekat od nekoliko meseci (ugovor, part-time ili full-time, ukl. „contract“, „fixed-term“, „mission“). Sve fractional i interim uloge, i one nižeg nivoa …",
    "metadata": {},
    "importance": 0.103,
-   "x": 120.4,
-   "y": -8.1,
-   "z": -128.7
+   "x": 101.8,
+   "y": -14.5,
+   "z": -149.9
   },
   {
    "id": "config:seed-junior",
@@ -672,9 +672,9 @@
    "instructions": "# Grupa 3: Junior ops/admin (level 'mid', u risks „Grupa: Junior ops/admin“)\n\n## Uloge\nOperations ili back-office koordinator/asistent, admin, executive ili virtual asistent, CRM admin (Salesforce, HubSpot, Zoho, Pipedrive), Airtable ili no-code admin, data entry i data operations, junior reporting/data analyst, support ops, onboarding/order/account coordinator, recruiting coordinator, finance/billing admin (bez knjigovodstvene licence).\n- Ovde je entry-level dozvoljen.\n- Cilj: dodatni paralelni prihod od posla koji se može automatizovati.\n- Za ove oglase Alex često traži prilagođen CV dugmetom; agent ga pravi po Postupku („Prilagođen CV na zahtev“).\n\n## Ocena: bonusi ove grupe (ukupno najviše +2)\n- Async rad, fleksibilno vreme ili malo sastanaka +1.\n- Ponavljajući posao plaćen po isporuci (projekat, fiksna cena, retainer) +1.\n- Hospitality, restaurant/travel tech, POS, payments ili …",
    "metadata": {},
    "importance": 0.103,
-   "x": 160.1,
-   "y": 41.2,
-   "z": -105.5
+   "x": 158,
+   "y": 0.4,
+   "z": -123.9
   },
   {
    "id": "config:seed-mid",
@@ -685,9 +685,9 @@
    "instructions": "# Grupa 2: Mid (level 'mid')\n\n## Uloge\n- Project, Program, Delivery, Implementation, Onboarding ili Operations Manager; Technical PM (i developerski); Delivery Coordinator; Integration Account Manager; PMO Analyst; i sve ostale senior uloge van grupe Head/Senior (npr. Senior Project Manager).\n- **AI na mid nivou:** AI Implementation Manager, AI Project/Program Manager, AI Automation Consultant ili AI Operations Manager bez lead/head nivoa.\n- **Quickbase / low-code:** Quickbase developer, consultant, builder, admin, PM; low-code PM ili konsultant (Power Apps, Airtable, Smartsheet, monday.com, Zoho Creator); traži i kod Quickbase partnera. (Lead i architect idu u Head/Senior.)\n- Cilj: 2–3 ovakva posla istovremeno, velikim delom automatizovana kroz Claude.\n\n## Ocena: bonusi ove grupe (ukupno najviše +2)\n- Quickbase ili low-code +1.\n- Async rad, fleksibilno vreme ili malo sastanaka +1.\n- …",
    "metadata": {},
    "importance": 0.103,
-   "x": 179,
-   "y": -3.9,
-   "z": -54.1
+   "x": 182.2,
+   "y": -23.7,
+   "z": -76.1
   },
   {
    "id": "config:seed-procedure-tester",
@@ -698,9 +698,9 @@
    "instructions": "# POSTUPAK\nPravila rada agenta za ovog korisnika: kako se popunjavaju podaci, Gmail, odbijenice, legitimnost, faze i tabele. Ovde NIŠTA ne odlučuje da li oglas ulazi u tracker; to je isključivo u 'criteria' i grupama pretrage. „Korisnik“ je vlasnik ove baze: ime, iskustvo, rezultati i kontakt su SAMO iz njegovog profila (read_rules profile). Ništa ne izmišljaj; gde podatak fali, stavi [zagradu].\n\n# Risks: obavezni redovi\n- `Grupa: <ime grupe pretrage>` (dodaje aplikacija iz add_job)\n- `Ugovor: <tip i obim, npr. Part-time 20h/ned, Projekat 3 meseca>`\n- `Plata: <iz oglasa> ili nije navedena`\n- `Prijava: lako / srednje / teško` + kratko objašnjenje (lako = kratka forma ili samo CV; teško = duga forma, nalog, test ili video)\n- `Radno vreme: <fiksno|preklapanje|fleksibilno>; <od–do> <zona iz oglasa>`\n\n# Plata (kolone salary_*)\nPopuni salary_min, salary_max, salary_currency …",
    "metadata": {},
    "importance": 0.103,
-   "x": 27.9,
-   "y": -6.2,
-   "z": -228.4
+   "x": 43.8,
+   "y": 0.6,
+   "z": -231.2
   },
   {
    "id": "config:profile_facts",
@@ -713,9 +713,9 @@
     "storage": "app_settings"
    },
    "importance": 0.263,
-   "x": 3.9,
-   "y": 82.1,
-   "z": -44.5
+   "x": 46,
+   "y": 96.7,
+   "z": -49.9
   },
   {
    "id": "data:agent_runs",
@@ -726,9 +726,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.16,
-   "x": 38.3,
-   "y": -23.6,
-   "z": 107.1
+   "x": 7.6,
+   "y": -48.1,
+   "z": 116.9
   },
   {
    "id": "data:contacts",
@@ -739,9 +739,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": 93.2,
-   "y": 40.9,
-   "z": -64.3
+   "x": -20.8,
+   "y": 6.6,
+   "z": -71.8
   },
   {
    "id": "data:cv_versions",
@@ -752,9 +752,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": 132.1,
-   "y": -185.4,
-   "z": 1
+   "x": 84.6,
+   "y": -212.5,
+   "z": -3.6
   },
   {
    "id": "data:emails",
@@ -765,9 +765,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.213,
-   "x": 79.4,
-   "y": -23.3,
-   "z": 36.1
+   "x": 90.7,
+   "y": -20,
+   "z": 38.8
   },
   {
    "id": "data:excluded",
@@ -778,9 +778,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.267,
-   "x": -106.9,
-   "y": -71.1,
-   "z": -32.6
+   "x": -112.9,
+   "y": -43.8,
+   "z": -27.1
   },
   {
    "id": "data:interview_feedback",
@@ -791,9 +791,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": 95.3,
-   "y": -163.1,
-   "z": -132.2
+   "x": 129.6,
+   "y": -189.6,
+   "z": -59.9
   },
   {
    "id": "data:interviews",
@@ -804,9 +804,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": 175.8,
-   "y": -152.9,
-   "z": -67.1
+   "x": 103,
+   "y": -158.2,
+   "z": -100.4
   },
   {
    "id": "data:job_analysis",
@@ -817,9 +817,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.267,
-   "x": 29.7,
-   "y": -99.6,
-   "z": 75.9
+   "x": 32.8,
+   "y": -88,
+   "z": 58.3
   },
   {
    "id": "data:job_events",
@@ -830,9 +830,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.373,
-   "x": -5.3,
-   "y": -77.8,
-   "z": 37.4
+   "x": -22.8,
+   "y": -70.5,
+   "z": 27
   },
   {
    "id": "data:jobs",
@@ -843,9 +843,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.8,
-   "x": -60,
-   "y": -79.9,
-   "z": 25.4
+   "x": -77.3,
+   "y": -72.6,
+   "z": 39.4
   },
   {
    "id": "data:ml_vectors",
@@ -856,9 +856,22 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": 33.8,
-   "y": -116.7,
-   "z": -177.3
+   "x": 1.6,
+   "y": -125.2,
+   "z": -180.7
+  },
+  {
+   "id": "data:platform_checks",
+   "name": "platform_checks",
+   "type": "data",
+   "filePath": "migrations/0025_platform_checks.sql",
+   "description": "History of platform checks: one row per platform per agent run (platform_checked). Feeds the \"Agenti i platforme\" statistics; platforms.last_* keeps only the latest check.",
+   "instructions": "",
+   "metadata": {},
+   "importance": 0.053,
+   "x": -123,
+   "y": 24.1,
+   "z": -121.5
   },
   {
    "id": "data:platforms",
@@ -869,9 +882,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.107,
-   "x": -105.6,
-   "y": 9.5,
-   "z": -121.7
+   "x": -81.8,
+   "y": 57.9,
+   "z": -138.8
   },
   {
    "id": "data:push_subscriptions",
@@ -882,9 +895,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": 143.7,
-   "y": -142.8,
-   "z": -112.8
+   "x": 59.3,
+   "y": -181,
+   "z": -135.8
   },
   {
    "id": "data:rejections",
@@ -895,9 +908,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.16,
-   "x": 54.7,
-   "y": -88,
-   "z": 8.2
+   "x": 47.8,
+   "y": -91.9,
+   "z": 4.5
   },
   {
    "id": "external:browser",
@@ -908,9 +921,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.103,
-   "x": -261.7,
-   "y": 177.7,
-   "z": -37
+   "x": -285.3,
+   "y": 125.3,
+   "z": 60
   },
   {
    "id": "external:gmail",
@@ -921,9 +934,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.317,
-   "x": -100.6,
-   "y": 186.8,
-   "z": 200.5
+   "x": -59.7,
+   "y": 188.6,
+   "z": 209.4
   },
   {
    "id": "external:web",
@@ -934,9 +947,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.263,
-   "x": -104.7,
-   "y": 241.5,
-   "z": 125.2
+   "x": -47,
+   "y": 259,
+   "z": 142
   },
   {
    "id": "external:workers-ai",
@@ -947,9 +960,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.263,
-   "x": 5.8,
-   "y": -290,
-   "z": -266.4
+   "x": -44,
+   "y": -280.4,
+   "z": -273.2
   }
  ],
  "edges": [
@@ -1114,6 +1127,12 @@
    "target": "data:platforms",
    "relationType": "writes_to",
    "label": "upisuje u platforms"
+  },
+  {
+   "source": "tool:platform_checked",
+   "target": "data:platform_checks",
+   "relationType": "writes_to",
+   "label": "upisuje u platform_checks"
   },
   {
    "source": "tool:add_lesson",
@@ -1600,6 +1619,12 @@
    "target": "tool:log_run",
    "relationType": "uses_tool",
    "label": "koristi log_run"
+  },
+  {
+   "source": "orchestrator:veliki-cloud",
+   "target": "tool:match_email",
+   "relationType": "uses_tool",
+   "label": "koristi match_email"
   },
   {
    "source": "orchestrator:veliki-cloud",

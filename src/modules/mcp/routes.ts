@@ -10,6 +10,7 @@
  * so every call is one light Worker request (10 ms CPU budget on the Free plan).
  * URL: POST /mcp/<token>, token = app_settings 'mcp_token' of that database.
  */
+import { normAgent, agentFromSummary } from '../../lib/agentStats';
 import { Hono } from 'hono';
 import type { Env } from '../../types';
 import { allDbs } from '../../lib/tenant';
@@ -108,6 +109,7 @@ const TOOLS = [
         process: { type: 'array', items: { type: 'string' }, description: 'Koraci hiring procesa ako ih oglas navodi, redom i kratko (npr. Recruiter call, Case study, Intervju sa CEO). Prijava i Ponuda se dodaju same. Izostavi ako oglas ne opisuje proces.' },
         next_step: { type: 'string' },
         platform: { type: 'string', description: 'Naziv platforme iz tabele platforms gde je oglas nađen.' },
+        agent: { type: 'string', enum: ['cloud', 'macbook', 'mali', 'other'], description: 'Koji agent radi: cloud (Veliki Agent u cloudu), macbook (Veliki Agent na MacBook-u), mali (Gmail provera), other (sve ostalo, npr. tester).' },
         salary_min: { type: 'number' },
         salary_max: { type: 'number' },
         salary_currency: { type: 'string' },
@@ -210,14 +212,16 @@ const TOOLS = [
   },
   {
     name: 'platform_checked',
-    description: 'Posle pretrage jedne platforme: upisuje kada je proverena, rezultat i koliko je oglasa nađeno.',
+    description: 'Posle pretrage jedne platforme: upisuje kada je proverena, rezultat, koliko upita je poslato i koliko kandidata je nađeno (pre is_known i filtera). Svaki poziv ide i u istoriju provera (statistika „Agenti i platforme“).',
     inputSchema: {
       type: 'object',
       required: ['name', 'result'],
       properties: {
         name: { type: 'string' },
         result: { type: 'string', enum: ['ok', 'empty', 'blocked', 'error', 'login'] },
-        found: { type: 'number' },
+        found: { type: 'number', description: 'Broj kandidata nađenih na platformi (pre is_known i filtera).' },
+        queries: { type: 'number', description: 'Broj upita (pretraga) poslatih na ovu platformu u ovom pokretanju.' },
+        agent: { type: 'string', enum: ['cloud', 'macbook', 'mali', 'other'], description: 'Koji agent radi: cloud (Veliki Agent u cloudu), macbook (Veliki Agent na MacBook-u), mali (Gmail provera), other (sve ostalo, npr. tester).' },
         note: { type: 'string' },
       },
     },
@@ -237,6 +241,7 @@ const TOOLS = [
       properties: {
         added: { type: 'number' }, closed: { type: 'number' }, updated: { type: 'number' }, drafts: { type: 'number' },
         unverified: { type: 'string' }, summary: { type: 'string', description: 'Markdown na srpskom, po formatu iz Postupka.' },
+        agent: { type: 'string', enum: ['cloud', 'macbook', 'mali', 'other'], description: 'Koji agent radi: cloud (Veliki Agent u cloudu), macbook (Veliki Agent na MacBook-u), mali (Gmail provera), other (sve ostalo, npr. tester).' },
       },
     },
   },
@@ -440,14 +445,14 @@ async function addJob(db: D1Database, a: Args) {
   const r = await db
     .prepare(
       `INSERT INTO jobs (company, title, level, fit, status, location, contract_type, domain, url, risks, next_step, source, found_at, verified_at,
-         salary_min, salary_max, salary_currency, salary_period, salary_kind, trust, trust_checked_at, platform_id, description, ats_keywords, process, process_at)
-       VALUES (?, ?, ?, ?, 'review', ?, ?, ?, ?, ?, ?, 'agent', ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END, ?, ?, ?, ?, ?)`,
+         salary_min, salary_max, salary_currency, salary_period, salary_kind, trust, trust_checked_at, platform_id, description, ats_keywords, process, process_at, agent)
+       VALUES (?, ?, ?, ?, 'review', ?, ?, ?, ?, ?, ?, 'agent', ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       str(a.company, 200), str(a.title, 300), a.level, fit, str(a.location, 300), str(a.contract_type, 200), str(a.domain, 200), String(a.url).trim(),
       risks, str(a.next_step, 1000), d, d, num(a.salary_min), num(a.salary_max), str(a.salary_currency, 10), str(a.salary_period, 10), str(a.salary_kind, 40),
       c.trust ?? null, c.trust ?? null, plat?.id ?? null, str(a.description, 60000), str(a.ats_keywords, 3000),
-      normProcess(a.process)?.join('\n') ?? null, normProcess(a.process) ? 0 : null,
+      normProcess(a.process)?.join('\n') ?? null, normProcess(a.process) ? 0 : null, normAgent(a.agent),
     )
     .run();
   const id = r.meta.last_row_id as number;
@@ -525,11 +530,21 @@ async function exclude(db: D1Database, a: Args) {
 }
 
 async function platformChecked(db: D1Database, a: Args) {
-  const r = await db
-    .prepare("UPDATE platforms SET last_checked_at = datetime('now'), last_result = ?, last_found = ?, last_note = COALESCE(?, last_note), updated_at = datetime('now') WHERE lower(name) = lower(?)")
-    .bind(String(a.result), num(a.found) ?? 0, str(a.note, 500), String(a.name))
-    .run();
-  if (!r.meta.changes) throw new ToolError(`Platforma „${a.name}“ ne postoji u tabeli platforms (proveri tačan naziv).`);
+  const p = await db.prepare('SELECT id FROM platforms WHERE lower(name) = lower(?) LIMIT 1').bind(String(a.name)).first<{ id: number }>();
+  if (!p) throw new ToolError(`Platforma „${a.name}“ ne postoji u tabeli platforms (proveri tačan naziv).`);
+  const result = String(a.result);
+  if (!['ok', 'empty', 'blocked', 'error', 'login'].includes(result)) throw new ToolError("result mora biti ok, empty, blocked, error ili login.");
+  // platforms.last_result has no 'login' (older CHECK): store it as 'blocked' there, the history keeps 'login'.
+  const last = result === 'login' ? 'blocked' : result;
+  const note = str(a.note, 500) ?? (result === 'login' ? 'Traži prijavu.' : null);
+  await db.batch([
+    db
+      .prepare("UPDATE platforms SET last_checked_at = datetime('now'), last_result = ?, last_found = ?, last_note = COALESCE(?, last_note), updated_at = datetime('now') WHERE id = ?")
+      .bind(last, num(a.found) ?? 0, note, p.id),
+    db
+      .prepare('INSERT INTO platform_checks (agent, platform_id, result, queries, found, note) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(normAgent(a.agent), p.id, result, num(a.queries), num(a.found) ?? 0, note),
+  ]);
   return { updated: true };
 }
 
@@ -548,8 +563,8 @@ async function logRun(db: D1Database, a: Args) {
   const summary = str(a.summary, 20000);
   if (!summary) throw new ToolError('Fali summary.');
   const r = await db
-    .prepare('INSERT INTO agent_runs (added, closed, updated, drafts, unverified, summary) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(num(a.added) ?? 0, num(a.closed) ?? 0, num(a.updated) ?? 0, num(a.drafts) ?? 0, str(a.unverified, 5000), summary)
+    .prepare('INSERT INTO agent_runs (added, closed, updated, drafts, unverified, summary, agent) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(num(a.added) ?? 0, num(a.closed) ?? 0, num(a.updated) ?? 0, num(a.drafts) ?? 0, str(a.unverified, 5000), summary, normAgent(a.agent) ?? agentFromSummary(summary))
     .run();
   return { logged: true, run_id: r.meta.last_row_id };
 }
