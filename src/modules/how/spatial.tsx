@@ -30,7 +30,7 @@ spatialRoutes.get('/how/spatial', (c) => {
       {raw('<!--noi18n-->')}
       <link rel="stylesheet" href="/spatial/spatial.css" />
       <div class="ag-root" id="ag-root">
-        <canvas id="ag-canvas" role="img" aria-label="3D graf agenata, alata, pravila i podataka Jobseeker-a"></canvas>
+        <canvas id="ag-canvas" role="img" aria-label="Dijagram arhitekture: agenti, alati, pravila i podaci Jobseeker-a"></canvas>
         <div class="ag-labels" id="ag-labels" aria-hidden="true"></div>
         <div class="ag-hud ag-top">
           <div class="ag-brand"><b>Jobseeker</b><span>arhitektura agenata</span></div>
@@ -42,6 +42,7 @@ spatialRoutes.get('/how/spatial', (c) => {
             <summary>Tip ▾</summary>
             <div id="ag-types"></div>
           </details>
+          <button type="button" class="ag-btn" id="ag-view" title="Nagnut pogled (3D)">3D</button>
           <button type="button" class="ag-btn" id="ag-reset" title="Ceo graf">⤢</button>
         </div>
         <div class="ag-hud ag-legend" id="ag-legend"></div>

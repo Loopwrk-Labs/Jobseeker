@@ -68,7 +68,7 @@
 .ag-links .in .dir{color:var(--red)} .ag-links .out .dir{color:var(--green)}
 .ag-instr{white-space:pre-wrap;font-family:'IBM Plex Mono',monospace;font-size:.72rem;line-height:1.55;color:var(--text-dim);background:rgba(0,0,0,.22);border:1px solid var(--edge);border-radius:8px;padding:10px;max-height:300px;overflow:auto;margin:0}
 .ag-labels{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
-.ag-label{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:2px 7px;border-radius:4px;font-size:.7rem;white-space:nowrap;color:var(--text-dim);background:rgba(7,7,8,.78);border:1px solid rgba(255,255,255,.14);transition:opacity .25s;will-change:transform}
+.ag-label{position:absolute;left:0;top:0;transform:translate(-50%,-100%);padding:1px 6px;border-radius:4px;font-size:.68rem;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis;color:var(--text-dim);background:rgba(7,7,8,.78);border:1px solid rgba(255,255,255,.14);transition:opacity .25s;will-change:transform}
 .ag-label.sel{color:#fff;border-color:var(--red);background:rgba(19,19,21,.94);font-weight:500}
 .ag-label.nb{color:var(--text)}
 .ag-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text-dim)}
@@ -80,3 +80,10 @@
   .ag-legend{display:none}
   .ag-panel{top:auto;left:10px;right:10px;bottom:10px;width:auto;max-height:55%}
 }
+
+/* Slojevi (22.12.2026) */
+.ag-lane{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text);font-family:'IBM Plex Mono',ui-monospace,monospace;white-space:nowrap;will-change:transform}
+.ag-lane small{color:var(--text-faint);font-size:.68rem;letter-spacing:0}
+.ag-group{position:absolute;left:0;top:0;font-size:.62rem;letter-spacing:.06em;text-transform:uppercase;color:var(--text-faint);white-space:nowrap;will-change:transform}
+#ag-view{font-size:.72rem;font-weight:600;letter-spacing:.04em}
+@media (max-width:760px){.ag-label{max-width:120px}}

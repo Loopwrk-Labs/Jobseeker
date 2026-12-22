@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-12-22T09:53:56.958Z",
+ "generatedAt": "2026-12-22T11:24:39.920Z",
  "repo": {
   "name": "Loopwrk-Labs/Jobseeker",
-  "commit": "46480bf"
+  "commit": "a20e039"
  },
  "types": [
   "orchestrator",
@@ -12,6 +12,114 @@
   "config",
   "data",
   "external"
+ ],
+ "lanes": [
+  {
+   "type": "orchestrator",
+   "label": "Orkestratori",
+   "x": -870,
+   "count": 4,
+   "top": 60,
+   "bottom": -60,
+   "groups": []
+  },
+  {
+   "type": "agent",
+   "label": "Agenti",
+   "x": -580,
+   "count": 5,
+   "top": 80,
+   "bottom": -80,
+   "groups": []
+  },
+  {
+   "type": "tool",
+   "label": "MCP alati",
+   "x": -290,
+   "count": 19,
+   "top": 429,
+   "bottom": -429,
+   "groups": [
+    {
+     "label": "Oglasi",
+     "y": 429
+    },
+    {
+     "label": "Gmail",
+     "y": 63
+    },
+    {
+     "label": "Pravila i profil",
+     "y": -103
+    },
+    {
+     "label": "Evidencija",
+     "y": -309
+    }
+   ]
+  },
+  {
+   "type": "config",
+   "label": "Pravila i config",
+   "x": 0,
+   "count": 11,
+   "top": 223,
+   "bottom": -223,
+   "groups": [
+    {
+     "label": "Pravila",
+     "y": 223
+    },
+    {
+     "label": "Šabloni",
+     "y": -63
+    }
+   ]
+  },
+  {
+   "type": "data",
+   "label": "Podaci (D1)",
+   "x": 290,
+   "count": 15,
+   "top": 349,
+   "bottom": -349,
+   "groups": [
+    {
+     "label": "Oglasi",
+     "y": 349
+    },
+    {
+     "label": "Prepiska i procesi",
+     "y": 63
+    },
+    {
+     "label": "Agenti",
+     "y": -183
+    },
+    {
+     "label": "Ostalo",
+     "y": -349
+    }
+   ]
+  },
+  {
+   "type": "worker",
+   "label": "Radnici (cron)",
+   "x": 580,
+   "count": 4,
+   "top": 60,
+   "bottom": -60,
+   "groups": []
+  },
+  {
+   "type": "external",
+   "label": "Spoljno",
+   "x": 870,
+   "count": 4,
+   "top": 60,
+   "bottom": -60,
+   "groups": []
+  }
  ],
  "relationTypes": [
   "calls_external",
@@ -38,9 +146,9 @@
     ]
    },
    "importance": 0.563,
-   "x": 157.4,
-   "y": 127.3,
-   "z": 174.3
+   "x": -870,
+   "y": 60,
+   "z": 0
   },
   {
    "id": "orchestrator:mali",
@@ -58,9 +166,9 @@
     "scheduledTask": "trig_01TvCAqHAqRyYPSd6t8gFRtG"
    },
    "importance": 1,
-   "x": 39.8,
-   "y": 140.8,
-   "z": 190.4
+   "x": -870,
+   "y": -60,
+   "z": 0
   },
   {
    "id": "orchestrator:veliki-cloud",
@@ -78,9 +186,9 @@
     "scheduledTask": "trig_01B5VJP91dTxhFiQw34G4owj"
    },
    "importance": 1,
-   "x": -115.2,
-   "y": 191.4,
-   "z": 85.6
+   "x": -870,
+   "y": 20,
+   "z": 0
   },
   {
    "id": "orchestrator:veliki-macbook",
@@ -98,9 +206,9 @@
     "scheduledTask": "trig_01Qa3VEqC2UANXcwQzdY7Raj"
    },
    "importance": 1,
-   "x": -143.3,
-   "y": 160,
-   "z": 122.5
+   "x": -870,
+   "y": -20,
+   "z": 0
   },
   {
    "id": "agent:ai-aiCv",
@@ -114,9 +222,9 @@
     "where": "Worker, Alexov Cloudflare nalog"
    },
    "importance": 0.303,
-   "x": -128.9,
-   "y": -260,
-   "z": -270.4
+   "x": -580,
+   "y": 0,
+   "z": 0
   },
   {
    "id": "agent:ai-aiTranslate",
@@ -130,9 +238,9 @@
     "where": "Worker, Alexov Cloudflare nalog"
    },
    "importance": 0.303,
-   "x": 46.4,
-   "y": -324.2,
-   "z": -242.6
+   "x": -580,
+   "y": -40,
+   "z": 0
   },
   {
    "id": "agent:ai-refreshVectors",
@@ -146,9 +254,9 @@
     "where": "Worker, Alexov Cloudflare nalog"
    },
    "importance": 0.303,
-   "x": 53.5,
-   "y": -242.3,
-   "z": -318
+   "x": -580,
+   "y": -80,
+   "z": 0
   },
   {
    "id": "agent:mali",
@@ -164,9 +272,9 @@
     ]
    },
    "importance": 0.89,
-   "x": 31.3,
-   "y": 70.6,
-   "z": 215.9
+   "x": -580,
+   "y": 40,
+   "z": 0
   },
   {
    "id": "agent:veliki",
@@ -182,9 +290,9 @@
     ]
    },
    "importance": 0.997,
-   "x": -38.8,
-   "y": 170.1,
-   "z": 99.7
+   "x": -580,
+   "y": 80,
+   "z": 0
   },
   {
    "id": "tool:add_job",
@@ -198,9 +306,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.533,
-   "x": -94.4,
-   "y": 91.1,
-   "z": -2
+   "group": "Oglasi",
+   "x": -290,
+   "y": 349,
+   "z": 0
   },
   {
    "id": "tool:add_lesson",
@@ -214,9 +323,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.107,
-   "x": 168.1,
-   "y": 146.5,
-   "z": 82.2
+   "group": "Pravila i profil",
+   "x": -290,
+   "y": -223,
+   "z": 0
   },
   {
    "id": "tool:agent_setup",
@@ -230,9 +340,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.16,
-   "x": 92.4,
-   "y": 149,
-   "z": 121.7
+   "group": "Pravila i profil",
+   "x": -290,
+   "y": -103,
+   "z": 0
   },
   {
    "id": "tool:analyze_job",
@@ -246,9 +357,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.267,
-   "x": -107.9,
-   "y": 9,
-   "z": 82.6
+   "group": "Oglasi",
+   "x": -290,
+   "y": 429,
+   "z": 0
   },
   {
    "id": "tool:check_jobs",
@@ -262,9 +374,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.587,
-   "x": 11.7,
-   "y": 19,
-   "z": 132.8
+   "group": "Oglasi",
+   "x": -290,
+   "y": 269,
+   "z": 0
   },
   {
    "id": "tool:close_job",
@@ -278,9 +391,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.373,
-   "x": -121.2,
-   "y": 29.5,
-   "z": 133
+   "group": "Oglasi",
+   "x": -290,
+   "y": 309,
+   "z": 0
   },
   {
    "id": "tool:cv_stats",
@@ -294,9 +408,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.16,
-   "x": -56.8,
-   "y": -196.7,
-   "z": -45.9
+   "group": "Evidencija",
+   "x": -290,
+   "y": -309,
+   "z": 0
   },
   {
    "id": "tool:exclude",
@@ -310,9 +425,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.107,
-   "x": -202.2,
-   "y": 118.7,
-   "z": 21.6
+   "group": "Oglasi",
+   "x": -290,
+   "y": 189,
+   "z": 0
   },
   {
    "id": "tool:gmail_query",
@@ -326,9 +442,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.213,
-   "x": 114.7,
-   "y": 26,
-   "z": 176.6
+   "group": "Gmail",
+   "x": -290,
+   "y": -17,
+   "z": 0
   },
   {
    "id": "tool:is_known",
@@ -342,9 +459,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.267,
-   "x": -149.8,
-   "y": 80.4,
-   "z": 28.9
+   "group": "Oglasi",
+   "x": -290,
+   "y": 389,
+   "z": 0
   },
   {
    "id": "tool:list_jobs",
@@ -358,9 +476,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.213,
-   "x": -95.3,
-   "y": 76.9,
-   "z": 116.2
+   "group": "Oglasi",
+   "x": -290,
+   "y": 149,
+   "z": 0
   },
   {
    "id": "tool:log_run",
@@ -374,9 +493,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.32,
-   "x": -63.8,
-   "y": 107.1,
-   "z": 179.5
+   "group": "Evidencija",
+   "x": -290,
+   "y": -389,
+   "z": 0
   },
   {
    "id": "tool:match_email",
@@ -390,9 +510,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.427,
-   "x": -23.1,
-   "y": 78.9,
-   "z": 120.2
+   "group": "Gmail",
+   "x": -290,
+   "y": 23,
+   "z": 0
   },
   {
    "id": "tool:platform_checked",
@@ -406,9 +527,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.267,
-   "x": -125.6,
-   "y": 171.7,
-   "z": -20.8
+   "group": "Evidencija",
+   "x": -290,
+   "y": -429,
+   "z": 0
   },
   {
    "id": "tool:read_rules",
@@ -422,9 +544,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.587,
-   "x": 23.5,
-   "y": 163.8,
-   "z": 51.6
+   "group": "Pravila i profil",
+   "x": -290,
+   "y": -183,
+   "z": 0
   },
   {
    "id": "tool:record_email",
@@ -438,9 +561,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.32,
-   "x": 52.6,
-   "y": -45,
-   "z": 161.5
+   "group": "Gmail",
+   "x": -290,
+   "y": 63,
+   "z": 0
   },
   {
    "id": "tool:sql",
@@ -454,9 +578,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.747,
-   "x": -29,
-   "y": 81,
-   "z": 56.9
+   "group": "Evidencija",
+   "x": -290,
+   "y": -349,
+   "z": 0
   },
   {
    "id": "tool:update_job",
@@ -470,9 +595,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.427,
-   "x": -65,
-   "y": 50.1,
-   "z": 154.9
+   "group": "Oglasi",
+   "x": -290,
+   "y": 229,
+   "z": 0
   },
   {
    "id": "tool:update_profile",
@@ -486,9 +612,10 @@
     "transport": "MCP (Worker)"
    },
    "importance": 0.213,
-   "x": 191.1,
-   "y": 5.6,
-   "z": 31.5
+   "group": "Pravila i profil",
+   "x": -290,
+   "y": -143,
+   "z": 0
   },
   {
    "id": "worker:atsTick",
@@ -504,9 +631,9 @@
     "where": "Worker (Free plan, 10 ms CPU)"
    },
    "importance": 0.107,
-   "x": -40.5,
-   "y": -265.1,
-   "z": 22.4
+   "x": 580,
+   "y": -20,
+   "z": 0
   },
   {
    "id": "worker:gapTick",
@@ -522,9 +649,9 @@
     "where": "Worker (Free plan, 10 ms CPU)"
    },
    "importance": 0.107,
-   "x": -72.2,
-   "y": -225.1,
-   "z": 58.1
+   "x": 580,
+   "y": 60,
+   "z": 0
   },
   {
    "id": "worker:mlTick",
@@ -540,9 +667,9 @@
     "where": "Worker (Free plan, 10 ms CPU)"
    },
    "importance": 0.213,
-   "x": -99.8,
-   "y": -189.4,
-   "z": -133.3
+   "x": 580,
+   "y": 20,
+   "z": 0
   },
   {
    "id": "worker:runNotifications",
@@ -558,9 +685,9 @@
     "where": "Worker (Free plan, 10 ms CPU)"
    },
    "importance": 0.267,
-   "x": 1.6,
-   "y": -233.5,
-   "z": -29.7
+   "x": 580,
+   "y": -60,
+   "z": 0
   },
   {
    "id": "config:groups",
@@ -573,9 +700,10 @@
     "storage": "app_settings"
    },
    "importance": 0.423,
-   "x": 62.5,
-   "y": 58.7,
-   "z": -12.2
+   "group": "Pravila",
+   "x": 0,
+   "y": 223,
+   "z": 0
   },
   {
    "id": "config:criteria",
@@ -588,9 +716,10 @@
     "storage": "app_settings"
    },
    "importance": 0.157,
-   "x": 89.3,
-   "y": 133.7,
-   "z": -112.6
+   "group": "Pravila",
+   "x": 0,
+   "y": 143,
+   "z": 0
   },
   {
    "id": "config:lessons",
@@ -603,9 +732,10 @@
     "storage": "app_settings"
    },
    "importance": 0.157,
-   "x": 143.2,
-   "y": 146.5,
-   "z": -38.2
+   "group": "Pravila",
+   "x": 0,
+   "y": 63,
+   "z": 0
   },
   {
    "id": "config:procedure",
@@ -618,9 +748,10 @@
     "storage": "app_settings"
    },
    "importance": 0.157,
-   "x": 36.1,
-   "y": 107.6,
-   "z": -131.7
+   "group": "Pravila",
+   "x": 0,
+   "y": 103,
+   "z": 0
   },
   {
    "id": "config:profile",
@@ -633,9 +764,10 @@
     "storage": "app_settings"
    },
    "importance": 0.21,
-   "x": 119.6,
-   "y": 84.1,
-   "z": 1.2
+   "group": "Pravila",
+   "x": 0,
+   "y": 23,
+   "z": 0
   },
   {
    "id": "config:seed-common",
@@ -646,9 +778,10 @@
    "instructions": "# PRETRAGA: zajednička pravila za sve tri grupe\nPretraga je podeljena na grupe pretrage (1–5, svaka sa svojim imenom i nivoom); agent ih dobija iz read_rules (`groups`). Svaka grupa ima svoje uloge, ocenu, upite i izvore. Ovde su pravila koja važe za sve. Kako se podaci popunjavaju i sve ostalo je u 'procedure' (Postupak).\n\n- Svaki oglas pripada tačno jednoj grupi. Ako odgovara u dva, uzmi viši (Head/Senior pre Mid pre Junior ops/admin).\n- U risks upiši činjenicu „Grupa“ sa nazivom grupe (npr. „Grupa: Junior ops/admin“). level: 'head' za Head/Senior, 'mid' za Mid i Junior ops/admin.\n- Tip ugovora (full-time, part-time, contract, freelance, fractional, interim, projekat) nije grupa. Svi tipovi su dobrodošli.\n\n# Tvrdi filteri: SAMO ovo izbacuje oglas (važi za sve grupe)\n1. Intern, trainee ili unpaid.\n2. Srbija je izričito isključena (samo EU/EEA, samo jedna druga zemlja, potrebna radna …",
    "metadata": {},
    "importance": 0.103,
-   "x": 124.1,
-   "y": 46.8,
-   "z": -216.9
+   "group": "Šabloni",
+   "x": 0,
+   "y": -63,
+   "z": 0
   },
   {
    "id": "config:seed-head",
@@ -659,9 +792,10 @@
    "instructions": "# Grupa 1: Head/Senior (level 'head')\n\n## Uloge\n- Head ili Director of Delivery, Implementation, Professional Services, Customer Onboarding ili Operations; Head of PMO; Senior ili Lead Delivery/Program Manager; Service Delivery Lead.\n- **AI transformacija (Alex, 02.12.):** AI Transformation Lead/Manager/Director, Head of AI Operations ili AI Enablement, AI Delivery Lead/Manager, AI Implementation Lead, AI Program Lead, AI Automation Lead ili AI Solutions Lead, uključujući uloge tipa Senior Product Owner ili Business Analyst za AI agente i automatizaciju (npr. DataCose).\n- **Fractional i interim:** fractional ili interim Head/Director of Delivery, Implementation, Operations ili PMO, i interim Delivery Lead, PMO Lead ili Program Lead na projekat od nekoliko meseci (ugovor, part-time ili full-time, ukl. „contract“, „fixed-term“, „mission“). Sve fractional i interim uloge, i one nižeg nivoa …",
    "metadata": {},
    "importance": 0.103,
-   "x": 101.8,
-   "y": -14.5,
-   "z": -149.9
+   "group": "Šabloni",
+   "x": 0,
+   "y": -103,
+   "z": 0
   },
   {
    "id": "config:seed-junior",
@@ -672,9 +806,10 @@
    "instructions": "# Grupa 3: Junior ops/admin (level 'mid', u risks „Grupa: Junior ops/admin“)\n\n## Uloge\nOperations ili back-office koordinator/asistent, admin, executive ili virtual asistent, CRM admin (Salesforce, HubSpot, Zoho, Pipedrive), Airtable ili no-code admin, data entry i data operations, junior reporting/data analyst, support ops, onboarding/order/account coordinator, recruiting coordinator, finance/billing admin (bez knjigovodstvene licence).\n- Ovde je entry-level dozvoljen.\n- Cilj: dodatni paralelni prihod od posla koji se može automatizovati.\n- Za ove oglase Alex često traži prilagođen CV dugmetom; agent ga pravi po Postupku („Prilagođen CV na zahtev“).\n\n## Ocena: bonusi ove grupe (ukupno najviše +2)\n- Async rad, fleksibilno vreme ili malo sastanaka +1.\n- Ponavljajući posao plaćen po isporuci (projekat, fiksna cena, retainer) +1.\n- Hospitality, restaurant/travel tech, POS, payments ili …",
    "metadata": {},
    "importance": 0.103,
-   "x": 158,
-   "y": 0.4,
-   "z": -123.9
+   "group": "Šabloni",
+   "x": 0,
+   "y": -143,
+   "z": 0
   },
   {
    "id": "config:seed-mid",
@@ -685,9 +820,10 @@
    "instructions": "# Grupa 2: Mid (level 'mid')\n\n## Uloge\n- Project, Program, Delivery, Implementation, Onboarding ili Operations Manager; Technical PM (i developerski); Delivery Coordinator; Integration Account Manager; PMO Analyst; i sve ostale senior uloge van grupe Head/Senior (npr. Senior Project Manager).\n- **AI na mid nivou:** AI Implementation Manager, AI Project/Program Manager, AI Automation Consultant ili AI Operations Manager bez lead/head nivoa.\n- **Quickbase / low-code:** Quickbase developer, consultant, builder, admin, PM; low-code PM ili konsultant (Power Apps, Airtable, Smartsheet, monday.com, Zoho Creator); traži i kod Quickbase partnera. (Lead i architect idu u Head/Senior.)\n- Cilj: 2–3 ovakva posla istovremeno, velikim delom automatizovana kroz Claude.\n\n## Ocena: bonusi ove grupe (ukupno najviše +2)\n- Quickbase ili low-code +1.\n- Async rad, fleksibilno vreme ili malo sastanaka +1.\n- …",
    "metadata": {},
    "importance": 0.103,
-   "x": 182.2,
-   "y": -23.7,
-   "z": -76.1
+   "group": "Šabloni",
+   "x": 0,
+   "y": -183,
+   "z": 0
   },
   {
    "id": "config:seed-procedure-tester",
@@ -698,9 +834,10 @@
    "instructions": "# POSTUPAK\nPravila rada agenta za ovog korisnika: kako se popunjavaju podaci, Gmail, odbijenice, legitimnost, faze i tabele. Ovde NIŠTA ne odlučuje da li oglas ulazi u tracker; to je isključivo u 'criteria' i grupama pretrage. „Korisnik“ je vlasnik ove baze: ime, iskustvo, rezultati i kontakt su SAMO iz njegovog profila (read_rules profile). Ništa ne izmišljaj; gde podatak fali, stavi [zagradu].\n\n# Risks: obavezni redovi\n- `Grupa: <ime grupe pretrage>` (dodaje aplikacija iz add_job)\n- `Ugovor: <tip i obim, npr. Part-time 20h/ned, Projekat 3 meseca>`\n- `Plata: <iz oglasa> ili nije navedena`\n- `Prijava: lako / srednje / teško` + kratko objašnjenje (lako = kratka forma ili samo CV; teško = duga forma, nalog, test ili video)\n- `Radno vreme: <fiksno|preklapanje|fleksibilno>; <od–do> <zona iz oglasa>`\n\n# Plata (kolone salary_*)\nPopuni salary_min, salary_max, salary_currency …",
    "metadata": {},
    "importance": 0.103,
-   "x": 43.8,
-   "y": 0.6,
-   "z": -231.2
+   "group": "Šabloni",
+   "x": 0,
+   "y": -223,
+   "z": 0
   },
   {
    "id": "config:profile_facts",
@@ -713,9 +850,10 @@
     "storage": "app_settings"
    },
    "importance": 0.263,
-   "x": 46,
-   "y": 96.7,
-   "z": -49.9
+   "group": "Pravila",
+   "x": 0,
+   "y": 183,
+   "z": 0
   },
   {
    "id": "data:agent_runs",
@@ -726,9 +864,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.16,
-   "x": 7.6,
-   "y": -48.1,
-   "z": 116.9
+   "group": "Agenti",
+   "x": 290,
+   "y": -223,
+   "z": 0
   },
   {
    "id": "data:contacts",
@@ -739,9 +878,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": -20.8,
-   "y": 6.6,
-   "z": -71.8
+   "group": "Prepiska i procesi",
+   "x": 290,
+   "y": 63,
+   "z": 0
   },
   {
    "id": "data:cv_versions",
@@ -752,9 +892,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": 84.6,
-   "y": -212.5,
-   "z": -3.6
+   "group": "Oglasi",
+   "x": 290,
+   "y": 149,
+   "z": 0
   },
   {
    "id": "data:emails",
@@ -765,9 +906,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.213,
-   "x": 90.7,
-   "y": -20,
-   "z": 38.8
+   "group": "Prepiska i procesi",
+   "x": 290,
+   "y": 23,
+   "z": 0
   },
   {
    "id": "data:excluded",
@@ -778,9 +920,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.267,
-   "x": -112.9,
-   "y": -43.8,
-   "z": -27.1
+   "group": "Oglasi",
+   "x": 290,
+   "y": 349,
+   "z": 0
   },
   {
    "id": "data:interview_feedback",
@@ -791,9 +934,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": 129.6,
-   "y": -189.6,
-   "z": -59.9
+   "group": "Prepiska i procesi",
+   "x": 290,
+   "y": -57,
+   "z": 0
   },
   {
    "id": "data:interviews",
@@ -804,9 +948,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": 103,
-   "y": -158.2,
-   "z": -100.4
+   "group": "Prepiska i procesi",
+   "x": 290,
+   "y": -97,
+   "z": 0
   },
   {
    "id": "data:job_analysis",
@@ -817,9 +962,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.267,
-   "x": 32.8,
-   "y": -88,
-   "z": 58.3
+   "group": "Oglasi",
+   "x": 290,
+   "y": 269,
+   "z": 0
   },
   {
    "id": "data:job_events",
@@ -830,9 +976,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.373,
-   "x": -22.8,
-   "y": -70.5,
-   "z": 27
+   "group": "Oglasi",
+   "x": 290,
+   "y": 189,
+   "z": 0
   },
   {
    "id": "data:jobs",
@@ -843,9 +990,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.8,
-   "x": -77.3,
-   "y": -72.6,
-   "z": 39.4
+   "group": "Oglasi",
+   "x": 290,
+   "y": 229,
+   "z": 0
   },
   {
    "id": "data:ml_vectors",
@@ -856,9 +1004,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": 1.6,
-   "y": -125.2,
-   "z": -180.7
+   "group": "Oglasi",
+   "x": 290,
+   "y": 309,
+   "z": 0
   },
   {
    "id": "data:platform_checks",
@@ -869,9 +1018,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": -123,
-   "y": 24.1,
-   "z": -121.5
+   "group": "Agenti",
+   "x": 290,
+   "y": -263,
+   "z": 0
   },
   {
    "id": "data:platforms",
@@ -882,9 +1032,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.107,
-   "x": -81.8,
-   "y": 57.9,
-   "z": -138.8
+   "group": "Agenti",
+   "x": 290,
+   "y": -183,
+   "z": 0
   },
   {
    "id": "data:push_subscriptions",
@@ -895,9 +1046,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.053,
-   "x": 59.3,
-   "y": -181,
-   "z": -135.8
+   "group": "Ostalo",
+   "x": 290,
+   "y": -349,
+   "z": 0
   },
   {
    "id": "data:rejections",
@@ -908,9 +1060,10 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.16,
-   "x": 47.8,
-   "y": -91.9,
-   "z": 4.5
+   "group": "Prepiska i procesi",
+   "x": 290,
+   "y": -17,
+   "z": 0
   },
   {
    "id": "external:browser",
@@ -921,9 +1074,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.103,
-   "x": -285.3,
-   "y": 125.3,
-   "z": 60
+   "x": 870,
+   "y": -60,
+   "z": 0
   },
   {
    "id": "external:gmail",
@@ -934,9 +1087,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.317,
-   "x": -59.7,
-   "y": 188.6,
-   "z": 209.4
+   "x": 870,
+   "y": 60,
+   "z": 0
   },
   {
    "id": "external:web",
@@ -947,9 +1100,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.263,
-   "x": -47,
-   "y": 259,
-   "z": 142
+   "x": 870,
+   "y": 20,
+   "z": 0
   },
   {
    "id": "external:workers-ai",
@@ -960,9 +1113,9 @@
    "instructions": "",
    "metadata": {},
    "importance": 0.263,
-   "x": -44,
-   "y": -280.4,
-   "z": -273.2
+   "x": 870,
+   "y": -20,
+   "z": 0
   }
  ],
  "edges": [

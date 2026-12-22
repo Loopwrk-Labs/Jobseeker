@@ -1,4 +1,6 @@
-// Spatial Architecture (14.12.2026): 3D graf agenata Jobseeker-a.
+// Spatial Architecture (14.12.2026; slojevi 22.12.2026): graf agenata Jobseeker-a kao arhitektonski dijagram.
+// Raspored dolazi gotov iz graph-data.json: kolone po tipu (orkestratori → agenti → alati → pravila → podaci →
+// radnici → spoljno), krive veze s leva na desno, trake sa naslovima slojeva, pogled 2D ili 3D (nagnut).
 // Vizuelni jezik i ponašanje po uzoru na atharv1205/synapse (MIT, © 2026 Atharva Dudhe):
 // sve sfere u jednom InstancedMesh-u (jedan draw call), mat materijal sa ambijentalnim i dva usmerena
 // svetla, linije sa prelazom boje od izvora (tamno) ka cilju (svetlo), HTML labele sa sakrivanjem
@@ -47,45 +49,54 @@ async function main() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(FIELD);
-  scene.fog = new THREE.FogExp2(FIELD, 0.00075); // dubina prostora: dalji čvorovi tiho blede
 
-  // Okvir: centar i 90. percentil udaljenosti (kao synapse), da autsajderi ne smanje sve ostalo.
-  const center = new THREE.Vector3();
-  N.forEach((n) => center.add(new THREE.Vector3(n.x, n.y, n.z)));
-  center.divideScalar(N.length || 1);
-  const dists = N.map((n) => Math.hypot(n.x - center.x, n.y - center.y, n.z - center.z)).sort((a, b) => a - b);
-  const R = Math.max(120, dists[Math.floor(dists.length * 0.9)] || 200);
+  // Okvir dijagrama: pravougaonik oko svih kolona (sa mestom za naslove slojeva i labele desno).
+  const LANES = graph.lanes ?? [];
+  const xs = N.map((n) => n.x), ys = N.map((n) => n.y);
+  const minX = Math.min(...xs) - 70, maxX = Math.max(...xs) + 200, minY = Math.min(...ys) - 150, maxY = Math.max(...ys) + 110; // dole mesto za legendu
+  const BW = maxX - minX, BH = maxY - minY;
+  const center = new THREE.Vector3((minX + maxX) / 2, (minY + maxY) / 2, 0);
+  const R = Math.max(BW, BH) / 2;
+  const FOV = 40;
 
-  const camera = new THREE.PerspectiveCamera(55, 1, 1, R * 30);
-  camera.position.set(center.x + R * 0.95, center.y + R * 0.6, center.z + R * 1.25);
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 1, R * 40);
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(center);
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
-  controls.minDistance = 30;
-  controls.maxDistance = R * 6;
-  controls.autoRotate = !reduced;
-  controls.autoRotateSpeed = 0.25;
+  controls.minDistance = 60;
+  controls.screenSpacePanning = true;
+  // Razdaljina na kojoj ceo dijagram staje u prozor (zavisi od odnosa strana).
+  const aspectNow = () => Math.max(0.3, root.clientWidth / Math.max(1, root.clientHeight));
+  const TAN = Math.tan((FOV * Math.PI) / 360);
+  // Uzan ekran (telefon): dijagram staje po visini, počinje od leve kolone, ostalo se vidi pomeranjem.
+  const narrowView = () => aspectNow() < 0.9;
+  const fitDist = () => (narrowView() ? (BH / 2 / TAN) * 1.02 : Math.max(BH / 2 / TAN, BW / 2 / aspectNow() / TAN) * (mode === '3d' ? 1.15 : 1.04));
+  const fitTarget = () => {
+    if (!narrowView()) return center.clone();
+    const halfW = fitDist() * TAN * aspectNow();
+    return new THREE.Vector3(Math.min(center.x, minX + halfW), center.y, 0);
+  };
+  let mode = 'flat';
+  try { mode = localStorage.getItem('ag-view') === '3d' ? '3d' : 'flat'; } catch { /* storage nedostupan */ }
+  // Smer pogleda: 2D spreda; 3D nagnuto odozdo-levo, da se vide i slojevi i tok s leva na desno.
+  const viewDir = () => (mode === '3d' ? new THREE.Vector3(0.28, -0.4, 1).normalize() : new THREE.Vector3(0, 0, 1));
 
   scene.add(new THREE.AmbientLight(0xffffff, 0.7));
   const d1 = new THREE.DirectionalLight(0xffffff, 1.1); d1.position.set(1, 1, 1); scene.add(d1);
   const d2 = new THREE.DirectionalLight(0xffffff, 0.35); d2.position.set(-1, -0.5, -1); scene.add(d2);
 
-  // Prašina u dubini: hiljadu sitnih, jedva vidljivih tačaka daleko iza grafa.
-  {
-    const g = new THREE.BufferGeometry();
-    const n = 1400, p = new Float32Array(n * 3);
-    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < n; i++) {
-      const r = R * (3 + rnd() * 5), a = rnd() * Math.PI * 2, b = Math.acos(2 * rnd() - 1);
-      p.set([center.x + r * Math.sin(b) * Math.cos(a), center.y + r * Math.cos(b), center.z + r * Math.sin(b) * Math.sin(a)], i * 3);
-    }
-    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0x97969d, size: 1.4, sizeAttenuation: false, transparent: true, opacity: 0.35, fog: false, depthWrite: false })));
-  }
+  // Trake slojeva: tamna podloga iza svake kolone (naslov je HTML labela, vidi placeLabels).
+  const laneMesh = LANES.map((l) => {
+    const h = l.top - l.bottom + 70;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(176, h), new THREE.MeshBasicMaterial({ color: 0x141417, transparent: true, opacity: 0.9, depthWrite: false }));
+    m.position.set(l.x + 60, (l.top + l.bottom) / 2 + 6, -12);
+    scene.add(m);
+    return m;
+  });
 
   // ---------------------------------------------------------------- čvorovi (jedan InstancedMesh)
-  const radius = (n) => R * (0.011 + 0.021 * Math.sqrt(n.importance ?? 0.2));
+  const radius = (n) => 5 + 9 * Math.sqrt(n.importance ?? 0.2);
   const nodeMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 28, 18), new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 }), N.length);
   nodeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(nodeMesh);
@@ -95,7 +106,7 @@ async function main() {
   const vis = new Float32Array(N.length).fill(1), visT = new Float32Array(N.length).fill(1);
   const lit = new Float32Array(N.length).fill(1), litT = new Float32Array(N.length).fill(1);
   const selAmt = new Float32Array(N.length), selT = new Float32Array(N.length);
-  const M = new THREE.Matrix4(), C = new THREE.Color(), WHITE = new THREE.Color('#ffffff'), DIMC = new THREE.Color(FIELD);
+  const M = new THREE.Matrix4(), C = new THREE.Color(), C2 = new THREE.Color(), C3 = new THREE.Color(), WHITE = new THREE.Color('#ffffff'), DIMC = new THREE.Color(FIELD);
 
   // Blagi sjaj izabranog čvora (sprite sa mekim radijalnim prelazom, aditivno).
   const glowTex = (() => {
@@ -109,8 +120,29 @@ async function main() {
   scene.add(glow);
 
   // ---------------------------------------------------------------- veze (jedan LineSegments)
-  const ePos = new Float32Array(E.length * 6), eCol = new Float32Array(E.length * 6);
-  E.forEach((e, i) => { const a = pos[e.s], b = pos[e.t]; ePos.set([a.x, a.y, a.z, b.x, b.y, b.z], i * 6); });
+  // Veze su blage krive (kubni Bezier sa vodoravnim tangentama, kao u dijagramu toka); svaka je SEG segmenata.
+  const SEG = 18;
+  const ctrl = E.map((e) => {
+    const a = pos[e.s], b = pos[e.t];
+    const dx = b.x - a.x;
+    const k = Math.abs(dx) < 1 ? 70 : Math.max(50, Math.abs(dx) * 0.45) * Math.sign(dx);
+    return [a, new THREE.Vector3(a.x + k, a.y, 0), new THREE.Vector3(b.x - (Math.abs(dx) < 1 ? -k : k), b.y, 0), b];
+  });
+  const bez = (k, u, out) => {
+    const [p0, p1, p2, p3] = ctrl[k], v = 1 - u;
+    const a0 = v * v * v, a1 = 3 * v * v * u, a2 = 3 * v * u * u, a3 = u * u * u;
+    return out.set(a0 * p0.x + a1 * p1.x + a2 * p2.x + a3 * p3.x, a0 * p0.y + a1 * p1.y + a2 * p2.y + a3 * p3.y, -4);
+  };
+  const ePos = new Float32Array(E.length * SEG * 6), eCol = new Float32Array(E.length * SEG * 6);
+  {
+    const q0 = new THREE.Vector3(), q1 = new THREE.Vector3();
+    E.forEach((e, i) => {
+      for (let j = 0; j < SEG; j++) {
+        bez(i, j / SEG, q0); bez(i, (j + 1) / SEG, q1);
+        ePos.set([q0.x, q0.y, q0.z, q1.x, q1.y, q1.z], (i * SEG + j) * 6);
+      }
+    });
+  }
   const eGeo = new THREE.BufferGeometry();
   eGeo.setAttribute('position', new THREE.BufferAttribute(ePos, 3));
   eGeo.setAttribute('color', new THREE.BufferAttribute(eCol, 3).setUsage(THREE.DynamicDrawUsage));
@@ -131,11 +163,12 @@ async function main() {
     gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
   })();
-  const pMat = new THREE.PointsMaterial({ size: R * 0.011, map: dotTex, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const pMat = new THREE.PointsMaterial({ size: 9, map: dotTex, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const particles = new THREE.Points(pGeo, pMat);
   particles.frustumCulled = false;
   scene.add(particles);
   let flow = []; // [{edge, dirIn}]
+  const v3p = new THREE.Vector3();
 
   // ---------------------------------------------------------------- stanje
   let selected = -1;
@@ -165,9 +198,17 @@ async function main() {
   const goal = new THREE.Vector3().copy(center);
   let goalDist = camera.position.distanceTo(center);
   let flying = false;
-  function flyTo(p, dist) { goal.copy(p); goalDist = dist; flying = true; controls.autoRotate = false; }
-  function frameAll() { flyTo(center, R * 1.7); }
-  controls.addEventListener('start', () => { flying = false; controls.autoRotate = false; });
+  function flyTo(p, dist) { goal.copy(p); goalDist = dist; flying = true; }
+  function frameAll() { flyTo(fitTarget(), fitDist()); }
+  controls.addEventListener('start', () => { flying = false; });
+  let turning = 0; // 0..1 prelaz pravca pogleda pri promeni 2D/3D
+  function setMode(m) {
+    mode = m;
+    try { localStorage.setItem('ag-view', m); } catch { /* storage nedostupan */ }
+    controls.enableRotate = m === '3d';
+    const b = $('ag-view'); if (b) { b.textContent = m === '3d' ? '2D' : '3D'; b.title = m === '3d' ? 'Ravan pogled (2D)' : 'Nagnut pogled (3D)'; }
+    turning = 1; flyTo(selected >= 0 ? pos[selected] : fitTarget(), selected >= 0 ? goalDist : fitDist());
+  }
 
   // Pomeri sliku ulevo kad je panel otvoren, da čvor ne bude ispod panela (synapse ViewOffset).
   function viewOffset() {
@@ -181,10 +222,20 @@ async function main() {
 
   // ---------------------------------------------------------------- HTML labele + sakrivanje preklapanja
   const labelBox = $('ag-labels');
-  const labels = N.map((n) => { const el = document.createElement('div'); el.className = 'ag-label'; el.textContent = n.name; el.style.display = 'none'; labelBox.appendChild(el); return el; });
-  const TOP = [...N.keys()].sort((a, b) => (N[b].importance ?? 0) - (N[a].importance ?? 0)).slice(0, 14);
-  let labelsDirty = true, labelSet = [];
   const v3 = new THREE.Vector3();
+  const labels = N.map((n) => { const el = document.createElement('div'); el.className = 'ag-label'; el.textContent = n.name; el.style.display = 'none'; labelBox.appendChild(el); return el; });
+  // Bez izbora: sve labele, važniji čvorovi pobeđuju kad se preklapaju.
+  const TOP = [...N.keys()].sort((a, b) => (N[b].importance ?? 0) - (N[a].importance ?? 0));
+  // Naslovi slojeva i podgrupa (npr. „MCP alati · 19“, „Gmail“) prate kameru kao i labele čvorova.
+  const laneTitles = LANES.map((l) => {
+    const el = document.createElement('div'); el.className = 'ag-lane';
+    el.innerHTML = `<span class="ag-dot" style="--c:${TYPES[l.type]?.color ?? '#888'}"></span>${esc(l.label)}<small>${l.count}</small>`;
+    labelBox.appendChild(el);
+    const groups = (l.groups ?? []).map((g) => { const ge = document.createElement('div'); ge.className = 'ag-group'; ge.textContent = g.label; labelBox.appendChild(ge); return { el: ge, y: g.y }; });
+    return { l, el, groups };
+  });
+  const screen = (x, y, z, w, h) => { v3.set(x, y, z).project(camera); return [(v3.x * 0.5 + 0.5) * w, (-v3.y * 0.5 + 0.5) * h, v3.z]; };
+  let labelsDirty = true, labelSet = [];
   function placeLabels(frame) {
     if (labelsDirty) {
       labels.forEach((el) => { el.style.display = 'none'; el.className = 'ag-label'; });
@@ -196,12 +247,23 @@ async function main() {
       labelsDirty = false;
     }
     const w = root.clientWidth, h = root.clientHeight;
+    for (const { l, el, groups } of laneTitles) {
+      const on = !hiddenTypes.has(l.type);
+      const [x, y] = screen(l.x - 12, l.top + 48, 0, w, h);
+      el.style.display = on ? '' : 'none';
+      el.style.transform = `translate(${x}px, ${y}px) translate(0,-50%)`;
+      for (const g of groups) {
+        const [gx, gy] = screen(l.x - 12, g.y + 26, 0, w, h);
+        g.el.style.display = on ? '' : 'none';
+        g.el.style.transform = `translate(${gx}px, ${gy}px) translate(0,-50%)`;
+      }
+    }
     for (const i of labelSet) {
       const el = labels[i];
-      v3.copy(pos[i]); v3.y += radius(N[i]) * 1.35; v3.project(camera);
-      const behind = v3.z > 1;
-      el.style.transform = `translate(${(v3.x * 0.5 + 0.5) * w}px, ${(-v3.y * 0.5 + 0.5) * h}px) translate(-50%,-100%)`;
-      if (behind) el.style.visibility = 'hidden';
+      const r = radius(N[i]);
+      const [x, y, z] = screen(pos[i].x + r * 1.15 + 3, pos[i].y, pos[i].z, w, h);
+      el.style.transform = `translate(${x}px, ${y}px) translate(0,-50%)`;
+      if (z > 1) el.style.visibility = 'hidden';
     }
     if (frame % 6 !== 0) return;
     const placed = [];
@@ -236,7 +298,7 @@ async function main() {
 
   $('ag-legend').innerHTML =
     `<div class="row">${types.map((t) => `<span><span class="ag-dot" style="--c:${TYPES[t].color}"></span>${TYPES[t].label}</span>`).join('')}</div>` +
-    `<div class="row"><span><i class="grad"></i>smer veze: od izvora ka cilju</span><span><b class="flow-in">●</b> ulaz <b class="flow-out">●</b> izlaz</span><span>veličina = broj veza</span><span>klik na čvor = fokus</span></div>` +
+    `<div class="row"><span><i class="grad"></i>smer veze: od izvora ka cilju</span><span><b class="flow-in">●</b> ulaz <b class="flow-out">●</b> izlaz</span><span>veličina = broj veza</span><span>klik na čvor = fokus</span><span>2D/3D = pogled</span></div>` +
     `<div class="meta">${N.length} čvorova · ${E.length} veza · generisano ${esc(graph.generatedAt.slice(0, 16).replace('T', ' '))}${graph.repo?.commit ? ` · ${esc(graph.repo.commit)}` : ''} · osvežavanje: npm run graph</div>`;
 
   const qEl = $('ag-q'), res = $('ag-res');
@@ -262,6 +324,7 @@ async function main() {
     if (e.key === 'Escape' && document.activeElement !== qEl && selected >= 0) select(-1);
   }, true);
   $('ag-reset').onclick = () => { select(-1); frameAll(); };
+  if ($('ag-view')) $('ag-view').onclick = () => setMode(mode === '3d' ? 'flat' : '3d');
 
   // ---------------------------------------------------------------- panel
   let liveData = {};
@@ -302,9 +365,8 @@ async function main() {
     recompute();
     renderPanel();
     if (i >= 0) {
-      const own = radius(N[i]) * 22;
       const narrow = root.clientWidth <= 760 ? 1.35 : 1;
-      flyTo(pos[i], Math.min(Math.max(own, R * 0.85), R * 1.4) * narrow);
+      flyTo(pos[i], fitDist() * 0.55 * narrow);
     }
   }
 
@@ -333,6 +395,7 @@ async function main() {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    controls.maxDistance = fitDist() * 3;
     viewOffset();
   }
   new ResizeObserver(resize).observe(root);
@@ -350,9 +413,11 @@ async function main() {
     if (flying) {
       const s = 1 - Math.exp(-4.5 * dt);
       controls.target.lerp(goal, s);
-      const dir = camera.position.clone().sub(controls.target).setLength(goalDist);
-      camera.position.lerp(controls.target.clone().add(dir), s);
-      if (controls.target.distanceTo(goal) < 0.5 && Math.abs(camera.position.distanceTo(controls.target) - goalDist) < 1) flying = false;
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      if (turning > 0) { dir.lerp(viewDir(), s * 1.4).normalize(); turning = dir.angleTo(viewDir()) > 0.002 ? 1 : 0; }
+      else if (mode !== '3d') dir.copy(viewDir()); // 2D: uvek tačno spreda, i dok se kamera pomera ka čvoru
+      camera.position.lerp(controls.target.clone().add(dir.setLength(goalDist)), s);
+      if (!turning && controls.target.distanceTo(goal) < 0.5 && Math.abs(camera.position.distanceTo(controls.target) - goalDist) < 1) flying = false;
     }
     controls.update();
 
@@ -367,6 +432,7 @@ async function main() {
       C.copy(baseCol[i]).lerp(DIMC, (1 - lit[i]) * 0.78).lerp(WHITE, selAmt[i] * 0.55);
       nodeMesh.setColorAt(i, C);
     }
+    LANES.forEach((l, li) => (laneMesh[li].visible = !hiddenTypes.has(l.type)));
     nodeMesh.instanceMatrix.needsUpdate = true;
     nodeMesh.instanceColor.needsUpdate = true;
 
@@ -389,9 +455,11 @@ async function main() {
       const f = Math.min(1, a);
       const boost = Math.max(0, a - 1);
       C.copy(TAIL).lerp(DIMC, 1 - f).lerp(head, boost * 0.35);
-      eCol.set([C.r, C.g, C.b], e * 6);
-      C.copy(HEAD).lerp(head, boost).lerp(DIMC, 1 - f).lerp(WHITE, boost * 0.12);
-      eCol.set([C.r, C.g, C.b], e * 6 + 3);
+      C2.copy(HEAD).lerp(head, boost).lerp(DIMC, 1 - f).lerp(WHITE, boost * 0.12);
+      for (let j = 0; j < SEG; j++) {
+        C3.copy(C).lerp(C2, j / SEG); eCol.set([C3.r, C3.g, C3.b], (e * SEG + j) * 6);
+        C3.copy(C).lerp(C2, (j + 1) / SEG); eCol.set([C3.r, C3.g, C3.b], (e * SEG + j) * 6 + 3);
+      }
     }
     eGeo.attributes.color.needsUpdate = true;
 
@@ -401,11 +469,11 @@ async function main() {
     let p = 0;
     const speed = reduced ? 0.08 : 0.32;
     for (const fl of flow) {
-      const ed = E[fl.k], a = pos[ed.s], b = pos[ed.t];
       const col = fl.dirIn ? IN_HEAD : OUT_HEAD;
       for (let j = 0; j < PER_EDGE && p < MAXP; j++, p++) {
         const u = (t * speed + j / PER_EDGE + (fl.k % 13) * 0.071) % 1;
-        pPos.set([a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u], p * 3);
+        bez(fl.k, u, v3p);
+        pPos.set([v3p.x, v3p.y, v3p.z + 1], p * 3);
         const fade = Math.sin(Math.PI * u); // tiho se pojavi i nestane
         pCol.set([col.r * fade, col.g * fade, col.b * fade], p * 3);
       }
@@ -418,6 +486,11 @@ async function main() {
     placeLabels(frame++);
     requestAnimationFrame(tick);
   }
+  controls.enableRotate = mode === '3d';
+  if ($('ag-view')) { $('ag-view').textContent = mode === '3d' ? '2D' : '3D'; $('ag-view').title = mode === '3d' ? 'Ravan pogled (2D)' : 'Nagnut pogled (3D)'; }
+  controls.target.copy(fitTarget()); goal.copy(controls.target);
+  camera.position.copy(controls.target).add(viewDir().multiplyScalar(fitDist()));
+  goalDist = fitDist();
   recompute();
   requestAnimationFrame(tick);
   // Direktan link na čvor: /how/spatial#tool:add_job

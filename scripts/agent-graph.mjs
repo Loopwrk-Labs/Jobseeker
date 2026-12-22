@@ -10,11 +10,10 @@
 //   src/index.ts scheduled()        – cron radnici
 //   funkcije sa Workers AI pozivom  – AI unutar aplikacije
 //   migrations/*.sql                – tabele (samo one sa bar jednom vezom)
-// Raspored (x, y, z) računa d3-force-3d ovde, pa je prikaz uvek isti i strana ne vrti simulaciju.
+// Raspored (x, y, z) računa se ovde, po slojevima (kolone po tipu čvora), pa je prikaz uvek isti i strana ne vrti simulaciju.
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { execSync } from 'node:child_process';
-import { forceSimulation, forceManyBody, forceLink, forceCenter, forceCollide, forceRadial } from 'd3-force-3d';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 const OUT = join(ROOT, 'public/spatial/graph-data.json');
@@ -293,30 +292,85 @@ const maxDeg = Math.max(...deg.values());
 const TYPE_BOOST = { orchestrator: 0.35, agent: 0.25, tool: 0, worker: 0, config: 0.05, data: 0, external: 0.05 };
 for (const n of finalNodes) n.importance = Math.min(1, +(deg.get(n.id) / maxDeg * 0.8 + (TYPE_BOOST[n.type] ?? 0)).toFixed(3));
 
-// Slojevi po tipu (orkestratori spolja, podaci u sredini) + determinističan početak (bez Math.random).
-const RING = { orchestrator: 340, agent: 250, external: 300, tool: 170, worker: 210, config: 110, data: 60 };
-let k = 0;
-const sim = finalNodes.map((n) => {
-  const a = (k++ * 2.399963) % (Math.PI * 2); // zlatni ugao
-  const r = RING[n.type] ?? 200;
-  return { id: n.id, type: n.type, x: Math.cos(a) * r, y: ((k * 37) % 200) - 100, z: Math.sin(a) * r };
-});
-const byId = new Map(sim.map((s) => [s.id, s]));
-const links = finalEdges.map((e) => ({ source: byId.get(e.source), target: byId.get(e.target) }));
-const simulation = forceSimulation(sim, 3)
-  .force('charge', forceManyBody().strength(-260).distanceMax(900))
-  .force('link', forceLink(links).distance((l) => (l.source.type === 'data' || l.target.type === 'data' ? 120 : 95)).strength(0.35))
-  .force('radial', forceRadial((d) => RING[d.type] ?? 200).strength(0.22))
-  .force('collide', forceCollide(28))
-  .force('center', forceCenter(0, 0, 0))
-  .stop();
-for (let i = 0; i < 420; i++) simulation.tick();
-for (const n of finalNodes) {
-  const s = byId.get(n.id);
-  n.x = Math.round(s.x * 10) / 10;
-  n.y = Math.round(s.y * 10) / 10;
-  n.z = Math.round(s.z * 10) / 10;
+// Raspored po slojevima (arhitektonski dijagram): kolone s leva na desno redom kojim teče rad,
+// unutar kolone podgrupe (npr. alati po nameni), a redosled u podgrupi bira barycenter metoda
+// (nekoliko prolaza levo↔desno) da veze budu što pravije i da se što manje ukrštaju. Sve je
+// determinističko: isti kod daje isti crtež. z = 0: graf je ravan, 3D je samo pogled na njega.
+const LANES = [
+  { type: 'orchestrator', label: 'Orkestratori' },
+  { type: 'agent', label: 'Agenti' },
+  { type: 'tool', label: 'MCP alati' },
+  { type: 'config', label: 'Pravila i config' },
+  { type: 'data', label: 'Podaci (D1)' },
+  { type: 'worker', label: 'Radnici (cron)' },
+  { type: 'external', label: 'Spoljno' },
+];
+const SUBGROUPS = {
+  tool: [
+    ['Oglasi', ['is_known', 'add_job', 'analyze_job', 'update_job', 'close_job', 'exclude', 'list_jobs', 'check_jobs']],
+    ['Gmail', ['gmail_query', 'match_email', 'record_email']],
+    ['Pravila i profil', ['read_rules', 'update_profile', 'add_lesson', 'agent_setup']],
+    ['Evidencija', ['log_run', 'platform_checked', 'cv_stats', 'sql']],
+  ],
+  config: [
+    ['Pravila', ['criteria', 'groups', 'procedure', 'profile', 'profile_facts', 'lessons']],
+    ['Šabloni', ['seed-']],
+  ],
+  data: [
+    ['Oglasi', ['jobs', 'job_events', 'job_analysis', 'excluded', 'ml_vectors', 'cv_versions']],
+    ['Prepiska i procesi', ['emails', 'contacts', 'interviews', 'interview_feedback', 'rejections']],
+    ['Agenti', ['agent_runs', 'platforms', 'platform_checks']],
+    ['Ostalo', ['']],
+  ],
+};
+const LANE_DX = 290, ROW_DY = 40, GROUP_GAP = 46;
+const local = (n) => n.id.slice(n.id.indexOf(':') + 1);
+function subgroupOf(n) {
+  const gs = SUBGROUPS[n.type];
+  if (!gs) return { i: 0, label: null };
+  const key = local(n);
+  const i = gs.findIndex(([, keys]) => keys.some((k) => (k.endsWith('-') ? key.startsWith(k) : k === '' || k === key)));
+  return i < 0 ? { i: gs.length, label: null } : { i, label: gs[i][0] };
 }
+const laneOf = new Map(LANES.map((l, i) => [l.type, i]));
+const nbrs = new Map(finalNodes.map((n) => [n.id, []]));
+for (const e of finalEdges) { nbrs.get(e.source).push(e.target); nbrs.get(e.target).push(e.source); }
+const lanes = LANES.map((l) => finalNodes.filter((n) => n.type === l.type));
+for (const ns of lanes) for (const n of ns) n.group = subgroupOf(n);
+// Početni redosled: podgrupa, pa važnost, pa ime.
+for (const ns of lanes) ns.sort((a, b) => a.group.i - b.group.i || (b.importance ?? 0) - (a.importance ?? 0) || a.name.localeCompare(b.name));
+const rank = new Map();
+const setRanks = () => lanes.forEach((ns) => ns.forEach((n, i) => rank.set(n.id, i / Math.max(1, ns.length - 1))));
+setRanks();
+for (let pass = 0; pass < 8; pass++) {
+  const order = pass % 2 === 0 ? lanes.keys() : [...lanes.keys()].reverse();
+  for (const li of order) {
+    const ns = lanes[li];
+    const bc = new Map(ns.map((n) => {
+      const other = nbrs.get(n.id).filter((m) => laneOf.get(nodes.get(m)?.type) !== li);
+      return [n.id, other.length ? other.reduce((s, m) => s + rank.get(m), 0) / other.length : rank.get(n.id)];
+    }));
+    ns.sort((a, b) => a.group.i - b.group.i || bc.get(a.id) - bc.get(b.id) || a.name.localeCompare(b.name));
+    ns.forEach((n, i) => rank.set(n.id, i / Math.max(1, ns.length - 1)));
+  }
+}
+// Koordinate: kolone centrirane oko x = 0, svaka kolona vertikalno centrirana oko y = 0.
+const laneMeta = [];
+lanes.forEach((ns, li) => {
+  if (!ns.length) return;
+  const x = (li - (LANES.length - 1) / 2) * LANE_DX;
+  const groups = [];
+  let y = 0, prev = null;
+  for (const n of ns) {
+    if (prev !== null && n.group.i !== prev) y += GROUP_GAP;
+    if (n.group.label && n.group.i !== prev) groups.push({ label: n.group.label, y });
+    n.x = x; n.y = y; n.z = 0;
+    prev = n.group.i; y += ROW_DY;
+  }
+  const h = y - ROW_DY;
+  for (const n of ns) n.y = Math.round((h / 2 - n.y) * 10) / 10;
+  laneMeta.push({ type: LANES[li].type, label: LANES[li].label, x, count: ns.length, top: h / 2, bottom: -h / 2, groups: groups.map((g) => ({ label: g.label, y: Math.round((h / 2 - g.y) * 10) / 10 })) });
+});
 
 // ------------------------------------------------------------------ izlaz
 
@@ -328,8 +382,9 @@ const out = {
   generatedAt: new Date().toISOString(),
   repo: { name: 'Loopwrk-Labs/Jobseeker', commit },
   types: ['orchestrator', 'agent', 'tool', 'worker', 'config', 'data', 'external'],
+  lanes: laneMeta,
   relationTypes: [...new Set(finalEdges.map((e) => e.relationType))].sort(),
-  nodes: finalNodes.map(({ id, name, type, filePath, description, instructions, metadata, importance, x, y, z }) => ({ id, name, type, filePath, description, instructions, metadata, importance, x, y, z })),
+  nodes: finalNodes.map(({ id, name, type, filePath, description, instructions, metadata, importance, x, y, z, group }) => ({ id, name, type, filePath, description, instructions, metadata, importance, group: group?.label ?? undefined, x, y, z })),
   edges: finalEdges,
 };
 writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
