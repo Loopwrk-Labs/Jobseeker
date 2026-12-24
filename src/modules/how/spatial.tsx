@@ -1,17 +1,17 @@
 /**
- * Kako radi → Spatial Architecture (samo vlasnik), 14.12.2026.
+ * Kako radi → Spatial Architecture (samo vlasnik), 24.12.2026.
  *
- * 3D graf agenata iz repoa, u vizuelnom stilu projekta atharv1205/synapse (MIT): tamna pozadina,
- * mat sfere, linije sa prelazom boje u smeru veze, glatko fokusiranje kamere. Podaci su statični
- * (public/spatial/graph-data.json, pravi ih `npm run graph` iz koda), a jedino što dolazi iz baze su
- * brojevi uživo u bočnom panelu (GET /how/spatial/live). Prikaz: public/spatial/app.js.
- * Stari prikaz (bloom, GLSL jezgra, „Run“ preko Workers AI) je na grani spatial-v1.
+ * Funkcije aplikacije gore (9 koraka i „Svuda“), ispod njih slojevi koji ih pokreću: ko radi, MCP alati,
+ * pravila, podaci i spoljni servisi. Čvorovi i veze su statični (public/spatial/graph-data.json, pravi ih
+ * `npm run graph` iz koda), funkcije i nazivi su u public/spatial/features.json, a iz baze dolaze samo
+ * brojevi uživo (GET /how/spatial/live). Prikaz: public/spatial/app.js (2D canvas, bez biblioteka).
  */
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
 import { getGroups } from '../../lib/groups';
+import { fmtDateTime } from '../../lib/format';
 import graph from '../../../public/spatial/graph-data.json';
 
 type Vars = { user: SessionUser | null };
@@ -22,34 +22,35 @@ const isOwner = (u: SessionUser | null) => !!u && u.role === 'admin' && (u.db ??
 spatialRoutes.get('/how/spatial', (c) => {
   const user = c.get('user') as SessionUser;
   if (!isOwner(user)) return c.redirect('/how');
-  // Three.js r170 je self-hosted (public/vendor/three, MIT): bez spoljnog CDN-a.
-  const importMap = { imports: { three: '/vendor/three/build/three.module.min.js', 'three/addons/': '/vendor/three/addons/' } };
   return c.html(
     <Layout title="Spatial Architecture" active="how" user={user}>
       <Topbar crumb={<><a href="/how">Kako radi</a> / <b>Spatial Architecture</b></>} />
       {raw('<!--noi18n-->')}
       <link rel="stylesheet" href="/spatial/spatial.css" />
-      <div class="ag-root" id="ag-root">
-        <canvas id="ag-canvas" role="img" aria-label="Dijagram arhitekture: agenti, alati, pravila i podaci Jobseeker-a"></canvas>
-        <div class="ag-labels" id="ag-labels" aria-hidden="true"></div>
-        <div class="ag-hud ag-top">
-          <div class="ag-brand"><b>Jobseeker</b><span>arhitektura agenata</span></div>
-          <div class="ag-search">
-            <input id="ag-q" placeholder="Pretraga po imenu…  (/)" autocomplete="off" spellcheck={false} />
-            <ul id="ag-res" hidden></ul>
+      <div class="arch" id="arch">
+        <header class="arch-head">
+          <div class="arch-story" aria-live="polite">
+            <div class="dz-date" id="arch-k">Spatial Architecture</div>
+            <h1 id="arch-t">Jobseeker</h1>
+            <p id="arch-d"></p>
+            <div class="arch-who" id="arch-w"></div>
           </div>
-          <details class="ag-filter" id="ag-filter">
-            <summary>Tip ▾</summary>
-            <div id="ag-types"></div>
-          </details>
-          <button type="button" class="ag-btn" id="ag-view" title="Nagnut pogled (3D)">3D</button>
-          <button type="button" class="ag-btn" id="ag-reset" title="Ceo graf">⤢</button>
+          <div class="arch-ctrl">
+            <button type="button" class="btn btn-line btn-sm" id="arch-all" aria-pressed="false">Ceo sistem</button>
+            <button type="button" class="btn btn-line btn-sm" id="arch-reset">Vrati pogled</button>
+          </div>
+        </header>
+        <div class="panel flush arch-stage">
+          <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+          <div class="arch-scroll" id="arch-stage">
+            <canvas id="arch-c" tabindex={0} role="img" aria-label="Slojevi Jobseeker-a: funkcije, agenti, alati, pravila, podaci i spoljni servisi"></canvas>
+            <p class="arch-fail" id="arch-fail" hidden>Mapa nije učitana. Osveži stranu.</p>
+          </div>
         </div>
-        <div class="ag-hud ag-legend" id="ag-legend"></div>
-        <aside class="ag-hud ag-panel" id="ag-panel" hidden aria-live="polite"></aside>
-        <div class="ag-fallback" id="ag-fallback" hidden>WebGL nije dostupan u ovom browseru.</div>
+        <nav class="arch-rail" id="arch-rail" aria-label="Koraci">
+          <button type="button" class="btn btn-line btn-sm arch-play" id="arch-play" aria-label="Pauziraj obilazak"></button>
+        </nav>
       </div>
-      <script type="importmap">{raw(JSON.stringify(importMap))}</script>
       <script type="module" src="/spatial/app.js"></script>
     </Layout>,
   );
@@ -82,11 +83,11 @@ spatialRoutes.get('/how/spatial/live', async (c) => {
     getGroups(db).catch(() => []),
     q1<{ value: string }>("SELECT value FROM app_settings WHERE key = 'ai_last_call'"),
   ]);
-  if (cloud) add('orchestrator:veliki-cloud', 'Poslednje pokretanje', `${cloud.started_at} · +${cloud.added ?? 0} oglasa`);
-  if (mac) add('orchestrator:veliki-macbook', 'Poslednje pokretanje', `${mac.started_at} · +${mac.added ?? 0} oglasa`);
-  if (mali) add('orchestrator:mali', 'Poslednje pokretanje', `${mali.started_at} · ${mali.updated ?? 0} izmena`);
-  add('orchestrator:tester-ai', 'Poslednji MCP poziv (OAuth)', lastCall?.value ?? null);
-  for (const r of st.results ?? []) add(`config:${r.key}`, 'Izmenjeno', r.updated_at);
+  if (cloud) add('orchestrator:veliki-cloud', 'Poslednje pokretanje', `${fmtDateTime(cloud.started_at)} · +${cloud.added ?? 0} oglasa`);
+  if (mac) add('orchestrator:veliki-macbook', 'Poslednje pokretanje', `${fmtDateTime(mac.started_at)} · +${mac.added ?? 0} oglasa`);
+  if (mali) add('orchestrator:mali', 'Poslednje pokretanje', `${fmtDateTime(mali.started_at)} · ${mali.updated ?? 0} izmena`);
+  add('orchestrator:tester-ai', 'Poslednji MCP poziv (OAuth)', lastCall?.value ? fmtDateTime(lastCall.value) : null);
+  for (const r of st.results ?? []) add(`config:${r.key}`, 'Izmenjeno', fmtDateTime(r.updated_at));
   add('config:groups', 'Grupa', groups.length);
   const by = new Map((jobs.results ?? []).map((r) => [r.status, r.n]));
   add('tool:add_job', 'Za pregled / spremno', `${by.get('review') ?? 0} / ${by.get('ready') ?? 0}`);

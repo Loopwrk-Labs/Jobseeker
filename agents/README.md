@@ -1,6 +1,6 @@
 # Agenti (zakazani zadaci u Claude-u)
 
-Kopije promptova za verzionisanje i za 3D graf agenata (Kako radi → Spatial Architecture).
+Kopije promptova za verzionisanje i za mapu arhitekture (Kako radi → Spatial Architecture).
 **Kad menjaš prompt zakazanog zadatka u Claude-u, izmeni i fajl ovde, pa pokreni `npm run graph`.**
 
 | Fajl | Zadatak | Gde radi | Model |
