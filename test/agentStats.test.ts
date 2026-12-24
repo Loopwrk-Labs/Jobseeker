@@ -63,6 +63,13 @@ describe('SQL builders', () => {
   });
 });
 
+describe('skipped login walls', () => {
+  it('are not counted as checks or blocks', () => {
+    expect(checksQuery(F({}), NOW).sql).toContain("c.result <> 'login'");
+    expect(checksQuery(F({}), NOW).sql).toContain("c.result IN ('blocked','error')");
+  });
+});
+
 describe('aggregation', () => {
   const names = new Map([[1, 'Himalayas'], [2, 'Remotive']]);
   const jobs = [

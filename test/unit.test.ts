@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { guardSql, redactSecrets } from '../src/modules/mcp/routes';
+import { guardSql, hideSecretRows, redactSecrets } from '../src/modules/mcp/routes';
 import { bgStamp, normProcess, normCompany, levelRank } from '../src/modules/mcp/mail';
 import { localToUtc, utcToLocal } from '../src/lib/tz';
 import { addDaysISO } from '../src/lib/format';
@@ -128,5 +128,38 @@ describe('group matching edges', () => {
     expect(groupOfJob(gs, 'Middle office', 'mid')?.id).toBe('g1');
     expect(findGroup(gs, 'mid')?.id).toBe('mid');
     expect(findGroup(gs, 'M')).toBeNull();
+  });
+});
+
+describe('guardSql: secrets and auth tables cannot be reached by quoting tricks', () => {
+  const blocked = [
+    "SELECT '--', * FROM users",
+    "SELECT '/*', token_hash FROM sessions WHERE '*/' = '*/'",
+    "SELECT '--' AS a, value FROM app_settings WHERE key = 'mcp_token'",
+    "UPDATE app_settings SET value = 'x' WHERE key = 'zzz' OR 1=1",
+    "UPDATE app_settings SET value = 'x' WHERE key IN (SELECT key FROM app_settings)",
+    "UPDATE app_settings SET key = 'fathom' WHERE key = 'criteria'",
+    "DELETE FROM app_settings WHERE key <> ''",
+    "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('mcp_' || 'token', 'x')",
+    "INSERT INTO app_settings (key, value) VALUES ('a', 'b'), (?, ?)",
+    "INSERT INTO emails (body) SELECT hex(value) FROM app_settings WHERE key LIKE '%token%'",
+    "WITH x AS (SELECT 1) UPDATE app_settings SET value = 'x' WHERE key = 'criteria'",
+  ];
+  for (const q of blocked) it(`blocks: ${q}`, () => expect(guardSql(q)).not.toBeNull());
+  const allowed = [
+    "SELECT value FROM app_settings WHERE key = 'lessons'",
+    "UPDATE app_settings SET value = replace(value, ?, ?), updated_at = datetime('now') WHERE key = ?",
+    "UPDATE app_settings SET value = 'from here -- to there, where the key is' WHERE key = 'criteria'",
+    "DELETE FROM app_settings WHERE key = 'push_digest_day'",
+    "SELECT step FROM emails WHERE step LIKE '%--%'",
+  ];
+  for (const q of allowed) it(`allows: ${q}`, () => expect(guardSql(q)).toBeNull());
+
+  it('reads of app_settings go through a view without secret rows', () => {
+    const q = hideSecretRows("SELECT hex(value) FROM app_settings WHERE key LIKE '%token%'");
+    expect(q).toMatch(/^WITH safe_settings AS \(SELECT key, value, updated_at FROM app_settings WHERE key NOT IN \([^)]*'mcp_token'/);
+    expect(q).toContain("SELECT hex(value) FROM safe_settings WHERE key LIKE '%token%'");
+    expect(hideSecretRows('WITH a AS (SELECT 1) SELECT * FROM app_settings, a')).toMatch(/^WITH safe_settings AS \(.*\), a AS \(SELECT 1\) SELECT \* FROM safe_settings, a$/);
+    expect(hideSecretRows('SELECT 1 FROM jobs')).toBe('SELECT 1 FROM jobs');
   });
 });

@@ -18,7 +18,7 @@ export const AGENT_PROMPTS = {
 ${NEVER}`,
   veliki: `VELIKI JOBSEEKER AGENT (traženje oglasa).
 1. read_rules bez argumenata: kriterijumi, grupe pretrage, profil, Postupak i lekcije. To su pravila; drži ih se tačno.
-2. sql: SELECT name, url, search_url, kind, login, notes FROM platforms WHERE in_search = 1 ORDER BY COALESCE(last_checked_at, '') LIMIT 12 – uzmi do 12 platformi koje su najduže neproverene.
+2. Platforme za ovo pokretanje su u „Planu pokretanja“ (read_rules, uz grupe). Njihove adrese: sql: SELECT name, url, search_url, kind, login, notes FROM platforms WHERE in_search = 1.
 3. Za svaku platformu: pretraži je po grupama pretrage koristeći web pretragu i otvaranje javnih stranica (bez logovanja; ako stranica traži prijavu, platform_checked sa result "login" i idi dalje).
 4. Kandidate skupi, pa JEDNOM pozovi is_known za sve linkove. Otvori samo nepoznate, proveri ih po kriterijumima (remote, nivo, plata, jezik, zemlja) i upiši prolazne kroz add_job (sa level, fit, risks, description), pa ODMAH analyze_job za taj job_id (obavezno/poželjno/knockout iz teksta oglasa). Ako add_job odbije oglas, poštuj razlog.
 5. Posle svake platforme: platform_checked (ok / empty / blocked / login / error, found).

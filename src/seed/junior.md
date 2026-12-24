@@ -11,9 +11,9 @@ Operations ili back-office koordinator/asistent, admin, executive ili virtual as
 - Ponavljajući posao plaćen po isporuci (projekat, fiksna cena, retainer) +1.
 - Hospitality, restaurant/travel tech, POS, payments ili fintech +1.
 
-## Upiti (minimum po pokretanju)
-- **Junior ops/admin 15:** operations coordinator, operations assistant, admin assistant, virtual assistant, executive assistant, CRM administrator, Salesforce admin, HubSpot admin, data entry, data operations, reporting analyst, support operations, onboarding coordinator, order coordinator, back office.
-- Uz to bar 4 upita sa „part-time“, „async“ ili „freelance“.
+## Upiti (24.12.: oko 8 po pokretanju; reči smenjuj)
+- **Junior ops/admin 6:** operations coordinator, operations assistant, admin assistant, virtual assistant, executive assistant, CRM administrator, Salesforce admin, HubSpot admin, data entry, data operations, reporting analyst, support operations, onboarding coordinator, order coordinator, back office.
+- Uz to 2 upita sa „part-time“, „async“ ili „freelance“.
 
 ## Naglašeni izvori
 - Upwork sa ops upitima (operations assistant, virtual assistant, CRM admin, data entry), Hubstaff Talent, Remote.co, Jobspresso, Dynamite Jobs, Working Nomads, Jobicy, Infostud, Halo oglasi i Najbolji poslovi (remote).

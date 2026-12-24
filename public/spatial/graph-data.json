@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-12-22T11:24:39.920Z",
+ "generatedAt": "2026-12-24T10:21:09.835Z",
  "repo": {
   "name": "Loopwrk-Labs/Jobseeker",
-  "commit": "a20e039"
+  "commit": "298beae"
  },
  "types": [
   "orchestrator",
@@ -106,9 +106,9 @@
    "type": "worker",
    "label": "Radnici (cron)",
    "x": 580,
-   "count": 4,
-   "top": 60,
-   "bottom": -60,
+   "count": 5,
+   "top": 80,
+   "bottom": -80,
    "groups": []
   },
   {
@@ -145,7 +145,7 @@
      "zakazani zadatak (Claude) ili poruka (ChatGPT)"
     ]
    },
-   "importance": 0.563,
+   "importance": 0.538,
    "x": -870,
    "y": 60,
    "z": 0
@@ -165,7 +165,7 @@
     "where": "cloud",
     "scheduledTask": "trig_01TvCAqHAqRyYPSd6t8gFRtG"
    },
-   "importance": 1,
+   "importance": 0.962,
    "x": -870,
    "y": -60,
    "z": 0
@@ -176,7 +176,7 @@
    "type": "orchestrator",
    "filePath": "agents/veliki-cloud.md",
    "description": "Cloud verzija Alexovog jutarnjeg agenta (proba naizmenično sa MacBook-om od 14.12.) – isti posao, samo WebSearch/WebFetch, bez logovanja i bez browsera.",
-   "instructions": "Ti si agent za traženje posla za Aleksandra (Alex) Lukovića, Beograd. Odgovaraj na srpskom (latinica). Štedi na ponavljanju (ne čitaj isto dvaput, ne otvaraj iste stranice), ALI NE na pretrazi: minimum upita po grupi pretrage i pretraga svih izvora su obavezni.\n\nOVO JE CLOUD VERZIJA (proba naizmenično sa MacBook agentom: cloud pon/sre/pet, MacBook uto/čet). Nemaš browser.\n\n## Alati\n- Baza: ISKLJUČIVO konektor Jobseeker (read_rules, list_jobs, is_known, add_job, update_job, close_job, exclude, platform_checked, log_run, sql; učitaj ih jednim ToolSearch pozivom „Jobseeker“). Cloudflare konektor NE koristi. Ostale konektore (Figma, Canva, Google Docs/Drive/Sheets/Slides/Calendar, Claude Docs) ne koristi.\n- Gmail: samo pretraga, čitanje i nacrti (drafts). Nikad send, reply, forward, delete, trash ni spam. Jedini izuzetak za labele (Alex, 17.12.): svaku nit koju match_email poveže sa oglasom iz baze (match ili izabrani kandidat) i koja je još u inboxu prebaci u label „Posao/Aplikacije“: label_thread sa ID-jem tog labela (uzmi ga iz list_labels), pa unlabel_thread sa INBOX. Ne označavaj kao pročitano i ne diraj druge niti ni labele. U rezimeu navedi koliko niti je prebačeno.\n- Web: ISKLJUČIVO WebSearch i WebFetch. Nema browsera, nema logovanja.\n  - Platforme čija beleška (notes) počinje sa „SAMO MacBook“: preskoči ih i ne zovi platform_checked za njih.\n  - Ako WebFetch vrati robots_disallowed: ne zaobilazi to (ni WebSearch-om ni drugim putem); platform_checked sa result 'blocked' …",
+   "instructions": "Ti si agent za traženje posla za Aleksandra (Alex) Lukovića, Beograd. Odgovaraj na srpskom (latinica). Štedi na ponavljanju (ne čitaj isto dvaput, ne otvaraj iste stranice), ALI NE na pretrazi: upiti iz kartica grupa i sve platforme iz „Plana pokretanja“ su obavezni.\n\nOVO JE CLOUD VERZIJA (proba naizmenično sa MacBook agentom: cloud pon/sre/pet, MacBook uto/čet). Nemaš browser.\n\n## Alati\n- Baza: ISKLJUČIVO konektor Jobseeker (read_rules, list_jobs, is_known, add_job, update_job, close_job, exclude, platform_checked, log_run, sql; učitaj ih jednim ToolSearch pozivom „Jobseeker“). Cloudflare konektor NE koristi. Ostale konektore (Figma, Canva, Google Docs/Drive/Sheets/Slides/Calendar, Claude Docs) ne koristi.\n- Gmail: samo pretraga, čitanje i nacrti (drafts). Nikad send, reply, forward, delete, trash ni spam. Jedini izuzetak za labele (Alex, 17.12.): svaku nit koju match_email poveže sa oglasom iz baze (match ili izabrani kandidat) i koja je još u inboxu prebaci u label „Posao/Aplikacije“: label_thread sa ID-jem tog labela (uzmi ga iz list_labels), pa unlabel_thread sa INBOX. Ne označavaj kao pročitano i ne diraj druge niti ni labele. U rezimeu navedi koliko niti je prebačeno.\n- Web: ISKLJUČIVO WebSearch i WebFetch. Nema browsera, nema logovanja.\n  - Platforme čija beleška (notes) počinje sa „SAMO MacBook“: preskoči ih i ne zovi platform_checked za njih.\n  - Ako WebFetch vrati robots_disallowed: ne zaobilazi to (ni WebSearch-om ni drugim putem); platform_checked sa result …",
    "metadata": {
     "model": "claude-opus-5-5",
     "triggers": [
@@ -196,7 +196,7 @@
    "type": "orchestrator",
    "filePath": "agents/veliki-macbook.md",
    "description": "Jutarnji agent za Alexa – traži oglase po grupama pretrage preko built-in browsera, obrađuje Gmail, ponovo proverava oglase, pravi pakete i follow-upe.",
-   "instructions": "Ti si agent za traženje posla za Aleksandra (Alex) Lukovića, Beograd. Odgovaraj na srpskom (latinica). Štedi na ponavljanju (ne čitaj isto dvaput, ne otvaraj iste stranice), ALI NE na pretrazi: minimum upita po grupi pretrage i pretraga svih izvora su obavezni.\n\n## Alati\n- Baza: ISKLJUČIVO konektor Jobseeker (read_rules, list_jobs, is_known, add_job, update_job, close_job, exclude, platform_checked, log_run, sql; učitaj ih jednim ToolSearch pozivom „Jobseeker“). Cloudflare konektor NE koristi.\n- Gmail: samo pretraga, čitanje i nacrti (drafts). Nikad send, reply, forward, delete, trash ni spam. Jedini izuzetak za labele (Alex, 17.12.): svaku nit koju match_email poveže sa oglasom iz baze (match ili izabrani kandidat) i koja je još u inboxu prebaci u label „Posao/Aplikacije“: label_thread sa ID-jem tog labela (uzmi ga iz list_labels), pa unlabel_thread sa INBOX. Ne označavaj kao pročitano i ne diraj druge niti ni labele. U rezimeu navedi koliko niti je prebačeno.\n- BUILT-IN BROWSER na Alexovom računaru: učitaj skill built-in-browser, pa alate mcp__remote-devices__Claude_Browser__* jednim ToolSearch pozivom. Čitaj sa get_page_text. Nedozvoljen sajt: request_access (scope \"site\"), čekaj najviše minut, pa WebFetch. Na kraju zatvori svoje tabove.\n\n## Početak\n1. read_rules sa keys [\"criteria\",\"criteria_head\",\"criteria_mid\",\"criteria_junior\",\"profile\",\"lessons\"] (pravila pretrage, profil i lekcije iz prethodnih ishoda). Postupak čitaj po odeljcima kad ti zatreba: read_rules keys …",
+   "instructions": "Ti si agent za traženje posla za Aleksandra (Alex) Lukovića, Beograd. Odgovaraj na srpskom (latinica). Štedi na ponavljanju (ne čitaj isto dvaput, ne otvaraj iste stranice), ALI NE na pretrazi: upiti iz kartica grupa i sve platforme iz „Plana pokretanja“ su obavezni.\n\n## Alati\n- Baza: ISKLJUČIVO konektor Jobseeker (read_rules, list_jobs, is_known, add_job, update_job, close_job, exclude, platform_checked, log_run, sql; učitaj ih jednim ToolSearch pozivom „Jobseeker“). Cloudflare konektor NE koristi.\n- Gmail: samo pretraga, čitanje i nacrti (drafts). Nikad send, reply, forward, delete, trash ni spam. Jedini izuzetak za labele (Alex, 17.12.): svaku nit koju match_email poveže sa oglasom iz baze (match ili izabrani kandidat) i koja je još u inboxu prebaci u label „Posao/Aplikacije“: label_thread sa ID-jem tog labela (uzmi ga iz list_labels), pa unlabel_thread sa INBOX. Ne označavaj kao pročitano i ne diraj druge niti ni labele. U rezimeu navedi koliko niti je prebačeno.\n- BUILT-IN BROWSER na Alexovom računaru: učitaj skill built-in-browser, pa alate mcp__remote-devices__Claude_Browser__* jednim ToolSearch pozivom. Čitaj sa get_page_text. Nedozvoljen sajt: request_access (scope \"site\"), čekaj najviše minut, pa WebFetch. Na kraju zatvori svoje tabove.\n\n## Početak\n1. read_rules sa keys [\"criteria\",\"criteria_head\",\"criteria_mid\",\"criteria_junior\",\"profile\",\"lessons\"] (pravila pretrage, profil i lekcije iz prethodnih ishoda). Postupak čitaj po odeljcima kad ti zatreba: read_rules …",
    "metadata": {
     "model": "claude-opus-5-5",
     "triggers": [
@@ -221,7 +221,7 @@
     "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     "where": "Worker, Alexov Cloudflare nalog"
    },
-   "importance": 0.303,
+   "importance": 0.297,
    "x": -580,
    "y": 0,
    "z": 0
@@ -237,7 +237,7 @@
     "model": "@cf/meta/llama-3.1-8b-instruct",
     "where": "Worker, Alexov Cloudflare nalog"
    },
-   "importance": 0.303,
+   "importance": 0.297,
    "x": -580,
    "y": -40,
    "z": 0
@@ -253,7 +253,7 @@
     "model": "Workers AI",
     "where": "Worker, Alexov Cloudflare nalog"
    },
-   "importance": 0.303,
+   "importance": 0.297,
    "x": -580,
    "y": -80,
    "z": 0
@@ -271,7 +271,7 @@
      "agent_setup which=\"mali\""
     ]
    },
-   "importance": 0.89,
+   "importance": 0.815,
    "x": -580,
    "y": 40,
    "z": 0
@@ -282,14 +282,14 @@
    "type": "agent",
    "filePath": "src/modules/mcp/setup.ts",
    "description": "(traženje oglasa).",
-   "instructions": "VELIKI JOBSEEKER AGENT (traženje oglasa).\n1. read_rules bez argumenata: kriterijumi, grupe pretrage, profil, Postupak i lekcije. To su pravila; drži ih se tačno.\n2. sql: SELECT name, url, search_url, kind, login, notes FROM platforms WHERE in_search = 1 ORDER BY COALESCE(last_checked_at, '') LIMIT 12 – uzmi do 12 platformi koje su najduže neproverene.\n3. Za svaku platformu: pretraži je po grupama pretrage koristeći web pretragu i otvaranje javnih stranica (bez logovanja; ako stranica traži prijavu, platform_checked sa result \"login\" i idi dalje).\n4. Kandidate skupi, pa JEDNOM pozovi is_known za sve linkove. Otvori samo nepoznate, proveri ih po kriterijumima (remote, nivo, plata, jezik, zemlja) i upiši prolazne kroz add_job (sa level, fit, risks, description), pa ODMAH analyze_job za taj job_id (obavezno/poželjno/knockout iz teksta oglasa). Ako add_job odbije oglas, poštuj razlog.\n5. Posle svake platforme: platform_checked (ok / empty / blocked / login / error, found).\n6. Na kraju check_jobs (uradi i analyze_job za oglase koje navede), pa log_run (added, summary: koliko platformi, koliko novih oglasa i najbolji među njima).\nNikad ne šalji mejlove, prijave, poruke ni forme; ne klikći Apply, ne pravi naloge, ne loguj se na sajtove. Gmail: samo čitanje i NACRTI. Ne izmišljaj iskustvo. Ne troši plaćene kredite (Upwork Connects i sl.).",
+   "instructions": "VELIKI JOBSEEKER AGENT (traženje oglasa).\n1. read_rules bez argumenata: kriterijumi, grupe pretrage, profil, Postupak i lekcije. To su pravila; drži ih se tačno.\n2. Platforme za ovo pokretanje su u „Planu pokretanja“ (read_rules, uz grupe). Njihove adrese: sql: SELECT name, url, search_url, kind, login, notes FROM platforms WHERE in_search = 1.\n3. Za svaku platformu: pretraži je po grupama pretrage koristeći web pretragu i otvaranje javnih stranica (bez logovanja; ako stranica traži prijavu, platform_checked sa result \"login\" i idi dalje).\n4. Kandidate skupi, pa JEDNOM pozovi is_known za sve linkove. Otvori samo nepoznate, proveri ih po kriterijumima (remote, nivo, plata, jezik, zemlja) i upiši prolazne kroz add_job (sa level, fit, risks, description), pa ODMAH analyze_job za taj job_id (obavezno/poželjno/knockout iz teksta oglasa). Ako add_job odbije oglas, poštuj razlog.\n5. Posle svake platforme: platform_checked (ok / empty / blocked / login / error, found).\n6. Na kraju check_jobs (uradi i analyze_job za oglase koje navede), pa log_run (added, summary: koliko platformi, koliko novih oglasa i najbolji među njima).\nNikad ne šalji mejlove, prijave, poruke ni forme; ne klikći Apply, ne pravi naloge, ne loguj se na sajtove. Gmail: samo čitanje i NACRTI. Ne izmišljaj iskustvo. Ne troši plaćene kredite (Upwork Connects i sl.).",
    "metadata": {
     "model": "Claude ili ChatGPT korisnika",
     "triggers": [
      "agent_setup which=\"veliki\""
     ]
    },
-   "importance": 0.997,
+   "importance": 0.909,
    "x": -580,
    "y": 80,
    "z": 0
@@ -305,7 +305,7 @@
     "handler": "addJob",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.533,
+   "importance": 0.471,
    "group": "Oglasi",
    "x": -290,
    "y": 349,
@@ -322,7 +322,7 @@
     "handler": "addLesson",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.107,
+   "importance": 0.094,
    "group": "Pravila i profil",
    "x": -290,
    "y": -223,
@@ -339,7 +339,7 @@
     "handler": "agentSetup",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.16,
+   "importance": 0.141,
    "group": "Pravila i profil",
    "x": -290,
    "y": -103,
@@ -356,7 +356,7 @@
     "handler": "analyzeJob",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.267,
+   "importance": 0.235,
    "group": "Oglasi",
    "x": -290,
    "y": 429,
@@ -373,10 +373,10 @@
     "handler": "checkJobs",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.587,
+   "importance": 0.518,
    "group": "Oglasi",
    "x": -290,
-   "y": 269,
+   "y": 309,
    "z": 0
   },
   {
@@ -390,10 +390,10 @@
     "handler": "closeJob",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.373,
+   "importance": 0.329,
    "group": "Oglasi",
    "x": -290,
-   "y": 309,
+   "y": 269,
    "z": 0
   },
   {
@@ -407,7 +407,7 @@
     "handler": "cvStats",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.16,
+   "importance": 0.141,
    "group": "Evidencija",
    "x": -290,
    "y": -309,
@@ -424,7 +424,7 @@
     "handler": null,
     "transport": "MCP (Worker)"
    },
-   "importance": 0.107,
+   "importance": 0.094,
    "group": "Oglasi",
    "x": -290,
    "y": 189,
@@ -441,7 +441,7 @@
     "handler": "gmailQuery",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.213,
+   "importance": 0.188,
    "group": "Gmail",
    "x": -290,
    "y": -17,
@@ -458,7 +458,7 @@
     "handler": "isKnown",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.267,
+   "importance": 0.235,
    "group": "Oglasi",
    "x": -290,
    "y": 389,
@@ -475,7 +475,7 @@
     "handler": "listJobs",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.213,
+   "importance": 0.188,
    "group": "Oglasi",
    "x": -290,
    "y": 149,
@@ -492,7 +492,7 @@
     "handler": "logRun",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.32,
+   "importance": 0.282,
    "group": "Evidencija",
    "x": -290,
    "y": -389,
@@ -509,7 +509,7 @@
     "handler": "matchEmail",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.427,
+   "importance": 0.376,
    "group": "Gmail",
    "x": -290,
    "y": 23,
@@ -526,7 +526,7 @@
     "handler": "platformChecked",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.267,
+   "importance": 0.235,
    "group": "Evidencija",
    "x": -290,
    "y": -429,
@@ -543,7 +543,7 @@
     "handler": "readRules",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.587,
+   "importance": 0.612,
    "group": "Pravila i profil",
    "x": -290,
    "y": -183,
@@ -560,7 +560,7 @@
     "handler": "recordEmail",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.32,
+   "importance": 0.282,
    "group": "Gmail",
    "x": -290,
    "y": 63,
@@ -572,12 +572,12 @@
    "type": "tool",
    "filePath": "src/modules/mcp/routes.ts",
    "description": "Za sve ostalo što nema poseban alat (emails, interviews, contacts, assessments, rejections, stories, packages…): JEDNA SQL naredba nad tvojom bazom, tekst kroz params (?).",
-   "instructions": "Za sve ostalo što nema poseban alat (emails, interviews, contacts, assessments, rejections, stories, packages…): JEDNA SQL naredba nad tvojom bazom, tekst kroz params (?). Zabranjeno: promena šeme, users/sessions/invites/d1_migrations, kolona jobs.notes, DELETE iz jobs (koristi close_job) i DELETE/UPDATE bez WHERE. Vraća najviše 200 redova.",
+   "instructions": "Za sve ostalo što nema poseban alat (emails, interviews, contacts, assessments, rejections, stories, packages…): JEDNA SQL naredba nad tvojom bazom, tekst kroz params (?). Zabranjeno: promena šeme, users/sessions/invites/d1_migrations, kolona jobs.notes, DELETE iz jobs (koristi close_job) i DELETE/UPDATE bez WHERE. Iz app_settings se ne vide tokeni i ključevi, a menja se samo jedan red (WHERE key = ?). Vraća najviše 200 redova.",
    "metadata": {
     "handler": "runSql",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.747,
+   "importance": 0.376,
    "group": "Evidencija",
    "x": -290,
    "y": -349,
@@ -594,7 +594,7 @@
     "handler": "updateJob",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.427,
+   "importance": 0.376,
    "group": "Oglasi",
    "x": -290,
    "y": 229,
@@ -611,7 +611,7 @@
     "handler": "updateProfile",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.213,
+   "importance": 0.188,
    "group": "Pravila i profil",
    "x": -290,
    "y": -143,
@@ -630,9 +630,27 @@
     ],
     "where": "Worker (Free plan, 10 ms CPU)"
    },
-   "importance": 0.107,
+   "importance": 0.094,
    "x": 580,
-   "y": -20,
+   "y": -40,
+   "z": 0
+  },
+  {
+   "id": "worker:expireFollowUps",
+   "name": "expireFollowUps",
+   "type": "worker",
+   "filePath": "src/modules/jobs/service.ts",
+   "description": "Search group: its id and name (jobs carry „Grupa: <name>“ in risks; the owner's legacy ids also match by level). */ group?: { id: string; name: string }; q?: string; sort?: 'fit' | 'found' | 'updated' | 'company'; platform?: number; /** Lista (Tabla/Tabela): bez teških tekstova (opis, CV, follow-up…",
+   "instructions": "",
+   "metadata": {
+    "triggers": [
+     "cron */15 * * * *"
+    ],
+    "where": "Worker (Free plan, 10 ms CPU)"
+   },
+   "importance": 0.094,
+   "x": 580,
+   "y": 80,
    "z": 0
   },
   {
@@ -648,9 +666,9 @@
     ],
     "where": "Worker (Free plan, 10 ms CPU)"
    },
-   "importance": 0.107,
+   "importance": 0.094,
    "x": 580,
-   "y": 60,
+   "y": 0,
    "z": 0
   },
   {
@@ -666,9 +684,9 @@
     ],
     "where": "Worker (Free plan, 10 ms CPU)"
    },
-   "importance": 0.213,
+   "importance": 0.188,
    "x": 580,
-   "y": 20,
+   "y": 40,
    "z": 0
   },
   {
@@ -684,9 +702,9 @@
     ],
     "where": "Worker (Free plan, 10 ms CPU)"
    },
-   "importance": 0.267,
+   "importance": 0.235,
    "x": 580,
-   "y": -60,
+   "y": -80,
    "z": 0
   },
   {
@@ -699,7 +717,7 @@
    "metadata": {
     "storage": "app_settings"
    },
-   "importance": 0.423,
+   "importance": 0.332,
    "group": "Pravila",
    "x": 0,
    "y": 223,
@@ -715,7 +733,7 @@
    "metadata": {
     "storage": "app_settings"
    },
-   "importance": 0.157,
+   "importance": 0.144,
    "group": "Pravila",
    "x": 0,
    "y": 143,
@@ -731,7 +749,7 @@
    "metadata": {
     "storage": "app_settings"
    },
-   "importance": 0.157,
+   "importance": 0.144,
    "group": "Pravila",
    "x": 0,
    "y": 63,
@@ -747,7 +765,7 @@
    "metadata": {
     "storage": "app_settings"
    },
-   "importance": 0.157,
+   "importance": 0.144,
    "group": "Pravila",
    "x": 0,
    "y": 103,
@@ -763,7 +781,7 @@
    "metadata": {
     "storage": "app_settings"
    },
-   "importance": 0.21,
+   "importance": 0.191,
    "group": "Pravila",
    "x": 0,
    "y": 23,
@@ -777,7 +795,7 @@
    "description": "Pretraga je podeljena na grupe pretrage (1–5, svaka sa svojim imenom i nivoom); agent ih dobija iz read_rules (`groups`). Svaka grupa ima svoje uloge, ocenu, upite i izvore. Ovde su pravila koja važe ",
    "instructions": "# PRETRAGA: zajednička pravila za sve tri grupe\nPretraga je podeljena na grupe pretrage (1–5, svaka sa svojim imenom i nivoom); agent ih dobija iz read_rules (`groups`). Svaka grupa ima svoje uloge, ocenu, upite i izvore. Ovde su pravila koja važe za sve. Kako se podaci popunjavaju i sve ostalo je u 'procedure' (Postupak).\n\n- Svaki oglas pripada tačno jednoj grupi. Ako odgovara u dva, uzmi viši (Head/Senior pre Mid pre Junior ops/admin).\n- U risks upiši činjenicu „Grupa“ sa nazivom grupe (npr. „Grupa: Junior ops/admin“). level: 'head' za Head/Senior, 'mid' za Mid i Junior ops/admin.\n- Tip ugovora (full-time, part-time, contract, freelance, fractional, interim, projekat) nije grupa. Svi tipovi su dobrodošli.\n\n# Tvrdi filteri: SAMO ovo izbacuje oglas (važi za sve grupe)\n1. Intern, trainee ili unpaid.\n2. Srbija je izričito isključena (samo EU/EEA, samo jedna druga zemlja, potrebna radna …",
    "metadata": {},
-   "importance": 0.103,
+   "importance": 0.097,
    "group": "Šabloni",
    "x": 0,
    "y": -63,
@@ -791,7 +809,7 @@
    "description": "- Head ili Director of Delivery, Implementation, Professional Services, Customer Onboarding ili Operations; Head of PMO; Senior ili Lead Delivery/Program Manager; Service Delivery Lead.",
    "instructions": "# Grupa 1: Head/Senior (level 'head')\n\n## Uloge\n- Head ili Director of Delivery, Implementation, Professional Services, Customer Onboarding ili Operations; Head of PMO; Senior ili Lead Delivery/Program Manager; Service Delivery Lead.\n- **AI transformacija (Alex, 02.12.):** AI Transformation Lead/Manager/Director, Head of AI Operations ili AI Enablement, AI Delivery Lead/Manager, AI Implementation Lead, AI Program Lead, AI Automation Lead ili AI Solutions Lead, uključujući uloge tipa Senior Product Owner ili Business Analyst za AI agente i automatizaciju (npr. DataCose).\n- **Fractional i interim:** fractional ili interim Head/Director of Delivery, Implementation, Operations ili PMO, i interim Delivery Lead, PMO Lead ili Program Lead na projekat od nekoliko meseci (ugovor, part-time ili full-time, ukl. „contract“, „fixed-term“, „mission“). Sve fractional i interim uloge, i one nižeg nivoa …",
    "metadata": {},
-   "importance": 0.103,
+   "importance": 0.097,
    "group": "Šabloni",
    "x": 0,
    "y": -103,
@@ -805,7 +823,7 @@
    "description": "Operations ili back-office koordinator/asistent, admin, executive ili virtual asistent, CRM admin (Salesforce, HubSpot, Zoho, Pipedrive), Airtable ili no-code admin, data entry i data operations, juni",
    "instructions": "# Grupa 3: Junior ops/admin (level 'mid', u risks „Grupa: Junior ops/admin“)\n\n## Uloge\nOperations ili back-office koordinator/asistent, admin, executive ili virtual asistent, CRM admin (Salesforce, HubSpot, Zoho, Pipedrive), Airtable ili no-code admin, data entry i data operations, junior reporting/data analyst, support ops, onboarding/order/account coordinator, recruiting coordinator, finance/billing admin (bez knjigovodstvene licence).\n- Ovde je entry-level dozvoljen.\n- Cilj: dodatni paralelni prihod od posla koji se može automatizovati.\n- Za ove oglase Alex često traži prilagođen CV dugmetom; agent ga pravi po Postupku („Prilagođen CV na zahtev“).\n\n## Ocena: bonusi ove grupe (ukupno najviše +2)\n- Async rad, fleksibilno vreme ili malo sastanaka +1.\n- Ponavljajući posao plaćen po isporuci (projekat, fiksna cena, retainer) +1.\n- Hospitality, restaurant/travel tech, POS, payments ili …",
    "metadata": {},
-   "importance": 0.103,
+   "importance": 0.097,
    "group": "Šabloni",
    "x": 0,
    "y": -143,
@@ -819,7 +837,7 @@
    "description": "- Project, Program, Delivery, Implementation, Onboarding ili Operations Manager; Technical PM (i developerski); Delivery Coordinator; Integration Account Manager; PMO Analyst; i sve ostale senior ulog",
    "instructions": "# Grupa 2: Mid (level 'mid')\n\n## Uloge\n- Project, Program, Delivery, Implementation, Onboarding ili Operations Manager; Technical PM (i developerski); Delivery Coordinator; Integration Account Manager; PMO Analyst; i sve ostale senior uloge van grupe Head/Senior (npr. Senior Project Manager).\n- **AI na mid nivou:** AI Implementation Manager, AI Project/Program Manager, AI Automation Consultant ili AI Operations Manager bez lead/head nivoa.\n- **Quickbase / low-code:** Quickbase developer, consultant, builder, admin, PM; low-code PM ili konsultant (Power Apps, Airtable, Smartsheet, monday.com, Zoho Creator); traži i kod Quickbase partnera. (Lead i architect idu u Head/Senior.)\n- Cilj: 2–3 ovakva posla istovremeno, velikim delom automatizovana kroz Claude.\n\n## Ocena: bonusi ove grupe (ukupno najviše +2)\n- Quickbase ili low-code +1.\n- Async rad, fleksibilno vreme ili malo sastanaka +1.\n- …",
    "metadata": {},
-   "importance": 0.103,
+   "importance": 0.097,
    "group": "Šabloni",
    "x": 0,
    "y": -183,
@@ -833,7 +851,7 @@
    "description": "Pravila rada agenta za ovog korisnika: kako se popunjavaju podaci, Gmail, odbijenice, legitimnost, faze i tabele. Ovde NIŠTA ne odlučuje da li oglas ulazi u tracker; to je isključivo u 'criteria' i gr",
    "instructions": "# POSTUPAK\nPravila rada agenta za ovog korisnika: kako se popunjavaju podaci, Gmail, odbijenice, legitimnost, faze i tabele. Ovde NIŠTA ne odlučuje da li oglas ulazi u tracker; to je isključivo u 'criteria' i grupama pretrage. „Korisnik“ je vlasnik ove baze: ime, iskustvo, rezultati i kontakt su SAMO iz njegovog profila (read_rules profile). Ništa ne izmišljaj; gde podatak fali, stavi [zagradu].\n\n# Risks: obavezni redovi\n- `Grupa: <ime grupe pretrage>` (dodaje aplikacija iz add_job)\n- `Ugovor: <tip i obim, npr. Part-time 20h/ned, Projekat 3 meseca>`\n- `Plata: <iz oglasa> ili nije navedena`\n- `Prijava: lako / srednje / teško` + kratko objašnjenje (lako = kratka forma ili samo CV; teško = duga forma, nalog, test ili video)\n- `Radno vreme: <fiksno|preklapanje|fleksibilno>; <od–do> <zona iz oglasa>`\n\n# Plata (kolone salary_*)\nPopuni salary_min, salary_max, salary_currency …",
    "metadata": {},
-   "importance": 0.103,
+   "importance": 0.097,
    "group": "Šabloni",
    "x": 0,
    "y": -223,
@@ -849,7 +867,7 @@
    "metadata": {
     "storage": "app_settings"
    },
-   "importance": 0.263,
+   "importance": 0.238,
    "group": "Pravila",
    "x": 0,
    "y": 183,
@@ -863,7 +881,7 @@
    "description": "Postings the agent must never bring back (removed by Alex, closed, not eligible). One row per agent run, with the summary it sent.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.16,
+   "importance": 0.094,
    "group": "Agenti",
    "x": 290,
    "y": -223,
@@ -877,10 +895,10 @@
    "description": "Jobseeker v2: CV versions, STAR stories, answer library, interviews, contacts, salary negotiation, push subscriptions.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.053,
+   "importance": 0.047,
    "group": "Prepiska i procesi",
    "x": 290,
-   "y": 63,
+   "y": 23,
    "z": 0
   },
   {
@@ -891,7 +909,7 @@
    "description": "Jobseeker v2: CV versions, STAR stories, answer library, interviews, contacts, salary negotiation, push subscriptions.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.053,
+   "importance": 0.047,
    "group": "Oglasi",
    "x": 290,
    "y": 149,
@@ -905,10 +923,10 @@
    "description": "Every Gmail message about a job, stored verbatim by the agent (no rewriting).",
    "instructions": "",
    "metadata": {},
-   "importance": 0.213,
+   "importance": 0.141,
    "group": "Prepiska i procesi",
    "x": 290,
-   "y": 23,
+   "y": 63,
    "z": 0
   },
   {
@@ -919,7 +937,7 @@
    "description": "Application packages the agent prepares: cover letter + tailored CV bullets. Postings the agent must never bring back (removed by Alex, closed, not eligible).",
    "instructions": "",
    "metadata": {},
-   "importance": 0.267,
+   "importance": 0.188,
    "group": "Oglasi",
    "x": 290,
    "y": 349,
@@ -933,7 +951,7 @@
    "description": "Candidate → interviewer feedback, and meeting recordings (Fathom).",
    "instructions": "",
    "metadata": {},
-   "importance": 0.053,
+   "importance": 0.047,
    "group": "Prepiska i procesi",
    "x": 290,
    "y": -57,
@@ -947,7 +965,7 @@
    "description": "Jobseeker v2: CV versions, STAR stories, answer library, interviews, contacts, salary negotiation, push subscriptions.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.053,
+   "importance": 0.047,
    "group": "Prepiska i procesi",
    "x": 290,
    "y": -97,
@@ -961,10 +979,10 @@
    "description": "data = JSON analize (obavezno/poželjno, godine, naslov, knockout uslovi); report = izračunat izveštaj (keš za Kanban), briše se kad se promeni CV, profil ili uslovi iz profila.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.267,
+   "importance": 0.235,
    "group": "Oglasi",
    "x": 290,
-   "y": 269,
+   "y": 189,
    "z": 0
   },
   {
@@ -975,10 +993,10 @@
    "description": "One row per job posting. Append-only log per job: status changes, agent actions, notes.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.373,
+   "importance": 0.329,
    "group": "Oglasi",
    "x": 290,
-   "y": 189,
+   "y": 269,
    "z": 0
   },
   {
@@ -1003,7 +1021,7 @@
    "description": "\"Tvoj ukus\": text embeddings of jobs Alex applied to / dismissed, and a learned score for new jobs.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.053,
+   "importance": 0.047,
    "group": "Oglasi",
    "x": 290,
    "y": 309,
@@ -1017,7 +1035,7 @@
    "description": "History of platform checks: one row per platform per agent run (platform_checked). Feeds the \"Agenti i platforme\" statistics; platforms.last_* keeps only the latest check.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.053,
+   "importance": 0.047,
    "group": "Agenti",
    "x": 290,
    "y": -263,
@@ -1031,7 +1049,7 @@
    "description": "Platforms and sites the agent searches, with Alex's account status, whether a session is open in the Claude browser, and what the agent can read there.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.107,
+   "importance": 0.141,
    "group": "Agenti",
    "x": 290,
    "y": -183,
@@ -1045,7 +1063,7 @@
    "description": "Jobseeker v2: CV versions, STAR stories, answer library, interviews, contacts, salary negotiation, push subscriptions.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.053,
+   "importance": 0.047,
    "group": "Ostalo",
    "x": 290,
    "y": -349,
@@ -1059,7 +1077,7 @@
    "description": "Rejections: what the company sent, whether it was generic, and Alex's reply. One per job. The agent fills it from Gmail; the reply is only ever a Gmail DRAFT.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.16,
+   "importance": 0.094,
    "group": "Prepiska i procesi",
    "x": 290,
    "y": -17,
@@ -1073,7 +1091,7 @@
    "description": "Alexov browser na MacBook-u, samo za MacBook agenta.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.103,
+   "importance": 0.097,
    "x": 870,
    "y": -60,
    "z": 0
@@ -1086,7 +1104,7 @@
    "description": "Mejlovi o prijavama: čitanje i nacrti, nikad slanje.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.317,
+   "importance": 0.285,
    "x": 870,
    "y": 60,
    "z": 0
@@ -1099,7 +1117,7 @@
    "description": "Oglasi sa javnih stranica i web pretrage (bez logovanja).",
    "instructions": "",
    "metadata": {},
-   "importance": 0.263,
+   "importance": 0.238,
    "x": 870,
    "y": 20,
    "z": 0
@@ -1112,13 +1130,25 @@
    "description": "Besplatni modeli na Alexovom Cloudflare nalogu: CV u onboardingu, prevod, model ukusa.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.263,
+   "importance": 0.238,
    "x": 870,
    "y": -20,
    "z": 0
   }
  ],
  "edges": [
+  {
+   "source": "tool:read_rules",
+   "target": "data:jobs",
+   "relationType": "reads_from",
+   "label": "čita jobs"
+  },
+  {
+   "source": "tool:read_rules",
+   "target": "data:platforms",
+   "relationType": "reads_from",
+   "label": "čita platforms"
+  },
   {
    "source": "tool:read_rules",
    "target": "config:criteria",
@@ -1277,15 +1307,15 @@
   },
   {
    "source": "tool:platform_checked",
-   "target": "data:platforms",
-   "relationType": "writes_to",
-   "label": "upisuje u platforms"
-  },
-  {
-   "source": "tool:platform_checked",
    "target": "data:platform_checks",
    "relationType": "writes_to",
    "label": "upisuje u platform_checks"
+  },
+  {
+   "source": "tool:platform_checked",
+   "target": "data:platforms",
+   "relationType": "writes_to",
+   "label": "upisuje u platforms"
   },
   {
    "source": "tool:add_lesson",
@@ -1427,45 +1457,9 @@
   },
   {
    "source": "tool:sql",
-   "target": "data:job_events",
-   "relationType": "writes_to",
-   "label": "upisuje u job_events"
-  },
-  {
-   "source": "tool:sql",
    "target": "data:jobs",
    "relationType": "reads_from",
    "label": "čita jobs"
-  },
-  {
-   "source": "tool:sql",
-   "target": "data:excluded",
-   "relationType": "reads_from",
-   "label": "čita excluded"
-  },
-  {
-   "source": "tool:sql",
-   "target": "data:emails",
-   "relationType": "reads_from",
-   "label": "čita emails"
-  },
-  {
-   "source": "tool:sql",
-   "target": "data:agent_runs",
-   "relationType": "reads_from",
-   "label": "čita agent_runs"
-  },
-  {
-   "source": "tool:sql",
-   "target": "data:rejections",
-   "relationType": "reads_from",
-   "label": "čita rejections"
-  },
-  {
-   "source": "tool:sql",
-   "target": "config:groups",
-   "relationType": "reads_from",
-   "label": "čita: Grupe pretrage"
   },
   {
    "source": "tool:sql",
@@ -1952,6 +1946,18 @@
    "target": "data:jobs",
    "relationType": "reads_from",
    "label": "čita jobs"
+  },
+  {
+   "source": "worker:expireFollowUps",
+   "target": "data:job_events",
+   "relationType": "writes_to",
+   "label": "upisuje u job_events"
+  },
+  {
+   "source": "worker:expireFollowUps",
+   "target": "data:jobs",
+   "relationType": "writes_to",
+   "label": "upisuje u jobs"
   },
   {
    "source": "worker:mlTick",

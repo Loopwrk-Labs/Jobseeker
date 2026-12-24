@@ -151,6 +151,19 @@ export async function setStatus(db: D1Database, id: number, status: JobStatus, a
   await addEvent(db, id, actor, `Status: ${STATUS_LABEL[job.status]} → ${STATUS_LABEL[status]}`);
 }
 
+export const FOLLOW_UP_EXPIRES_DAYS = 14;
+
+/** A follow-up nobody sent for two weeks is switched off (the drafted text stays on the job). Run by the cron. */
+export async function expireFollowUps(db: D1Database, today = todayISO()): Promise<number> {
+  const cut = addDaysISO(today, -FOLLOW_UP_EXPIRES_DAYS);
+  const stale = "status = 'applied' AND follow_up_on IS NOT NULL AND follow_up_on < ?";
+  const [, update] = await db.batch([
+    db.prepare(`INSERT INTO job_events (job_id, actor, body) SELECT id, 'sistem', 'Follow-up ugašen: kasnio je više od ${FOLLOW_UP_EXPIRES_DAYS} dana.' FROM jobs WHERE ${stale}`).bind(cut),
+    db.prepare(`UPDATE jobs SET follow_up_on = NULL WHERE ${stale}`).bind(cut),
+  ]);
+  return update.meta.changes;
+}
+
 export async function setFollowUp(db: D1Database, id: number, date: string | null, actor: string): Promise<void> {
   await db.prepare("UPDATE jobs SET follow_up_on=?, updated_at=datetime('now') WHERE id=?").bind(date, id).run();
   await addEvent(db, id, actor, date ? `Follow-up zakazan za ${date.split('-').reverse().join('.')}.` : 'Follow-up uklonjen.');

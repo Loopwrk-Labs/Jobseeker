@@ -59,7 +59,7 @@ const OK_MSG: Record<string, string> = {
   cv: 'CV za ovaj oglas je sačuvan.',
   cvreq: 'Agent pravi prilagođen CV. Obično traje nekoliko minuta; osveži stranicu.',
   cvreqq: 'Zahtev je sačuvan, ali agent nije mogao odmah da se pokrene. CV će napraviti pri sledećem pokretanju.',
-  cvreqm: 'Zahtev je sačuvan. Jutarnji agent pravi CV radnim danima u 7:43; za odmah pokreni ga sa Run now (Agent → Pokretanje).',
+  cvreqm: 'Zahtev je sačuvan. Veliki agent pravi CV pri sledećem pokretanju (radnim danima ujutru); za odmah pokreni ga sa Run now (Agent → Pokretanje).',
   ats: 'Tekst oglasa je sačuvan; ATS poklapanje je preračunato.',
   cvlink: 'Napravljen je novi link za CV.',
   stage: 'Faza procesa je sačuvana.',

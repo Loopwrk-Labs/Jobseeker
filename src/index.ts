@@ -39,6 +39,7 @@ import { onboardingRoutes, onboardingDone } from './modules/onboarding/routes';
 import { dbFor, allDbs } from './lib/tenant';
 import { getGroups } from './lib/groups';
 import { ensureMigrated } from './lib/migrate';
+import { expireFollowUps } from './modules/jobs/service';
 import { mcpRoutes } from './modules/mcp/routes';
 import { oauthRoutes } from './modules/mcp/oauth-routes';
 import { impersonateRoutes, impGuard } from './modules/auth/impersonate';
@@ -178,7 +179,9 @@ export default {
     for (const { key, db } of allDbs(env)) {
       ctx.waitUntil(runNotifications(db).catch(() => null));
       ctx.waitUntil(maybeRunHealth(db).catch(() => null));
-      ctx.waitUntil((key === 'DB' ? Promise.resolve() : ensureMigrated(key, db)).then(() => gapTick(db)).catch(() => 0));
+      const ready = key === 'DB' ? Promise.resolve() : ensureMigrated(key, db);
+      ctx.waitUntil(ready.then(() => gapTick(db)).catch(() => 0));
+      ctx.waitUntil(ready.then(() => expireFollowUps(db)).catch(() => 0));
     }
     // learned "taste" model: owner database only (testers have no Workers AI)
     ctx.waitUntil(mlTick(env.DB, env.AI).catch(() => null));

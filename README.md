@@ -6,12 +6,11 @@ its own Worker, its own D1 database, its own repo, Loopwrk visual language.
 
 ## How it works
 
-- A Claude scheduled task ("Jutarnji agent za poslove (računar)", weekdays 7:43
-  Belgrade time, runs on Alex's Mac) finds remote jobs, verifies each posting is
-  live on the employer's own page, writes them into **D1 directly** through the
-  Cloudflare D1 connector, updates statuses from Gmail, re-checks open postings,
-  prepares application packages and Gmail follow-up drafts. It never sends
-  anything and never applies.
+- Two Claude scheduled tasks (on Alex's Mac Tue and Thu 7:43, in the cloud Mon, Wed
+  and Fri 7:20, Belgrade time) find remote jobs, verify each posting is live on the
+  employer's own page, write them through the **Jobseeker MCP connector**, update
+  statuses from Gmail, re-check open postings, prepare application packages and Gmail
+  follow-up drafts. They never send anything and never apply.
 - A second scheduled task at 9:17 pushes a reminder if the morning run did not
   happen (Mac asleep / Claude app closed).
 - This app is where Alex reviews, edits and moves jobs through the pipeline.

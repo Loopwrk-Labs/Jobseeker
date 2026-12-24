@@ -151,7 +151,7 @@ export function daysQuery(f: Filters, now = new Date()): { sql: string; binds: u
 
 export function checksQuery(f: Filters, now = new Date()): { sql: string; binds: unknown[] } {
   const binds: unknown[] = [];
-  let w = '1 = 1';
+  let w = "c.result <> 'login'"; // a skipped login wall is neither a check nor a block
   const s = since(f.period, now);
   if (s) { w += ' AND c.checked_at >= ?'; binds.push(s); }
   w += agentSql('c.agent', f.agents, binds);
@@ -163,7 +163,7 @@ export function checksQuery(f: Filters, now = new Date()): { sql: string; binds:
     if (r.max != null) { w += ' AND c.queries <= ?'; binds.push(r.max); }
   }
   const sql = `SELECT c.platform_id, c.agent, count(*) AS checks, coalesce(sum(c.queries),0) AS queries, sum(c.queries IS NOT NULL) AS q_known,
-      coalesce(sum(c.found),0) AS found, sum(c.result IN ('blocked','login','error')) AS blocked, max(c.checked_at) AS last
+      coalesce(sum(c.found),0) AS found, sum(c.result IN ('blocked','error')) AS blocked, max(c.checked_at) AS last
     FROM platform_checks c WHERE ${w} GROUP BY c.platform_id, c.agent`;
   return { sql, binds };
 }
@@ -182,8 +182,8 @@ export function platformsQuery(f: Filters, now = new Date()): { sql: string; bin
   return {
     sql: `SELECT p.id, p.name, p.in_search, p.last_result, p.last_checked_at, p.notes,
         (SELECT max(j.created_at) FROM jobs j WHERE j.platform_id = p.id AND j.source = 'agent') AS last_job,
-        (SELECT count(*) FROM platform_checks c WHERE c.platform_id = p.id AND c.result IN ('blocked','login','error')${s ? ' AND c.checked_at >= ?' : ''}) AS bad,
-        (SELECT count(*) FROM platform_checks c WHERE c.platform_id = p.id${s ? ' AND c.checked_at >= ?' : ''}) AS checks
+        (SELECT count(*) FROM platform_checks c WHERE c.platform_id = p.id AND c.result IN ('blocked','error')${s ? ' AND c.checked_at >= ?' : ''}) AS bad,
+        (SELECT count(*) FROM platform_checks c WHERE c.platform_id = p.id AND c.result <> 'login'${s ? ' AND c.checked_at >= ?' : ''}) AS checks
       FROM platforms p ORDER BY p.name COLLATE NOCASE`,
     binds: s ? [s, s] : [],
   };

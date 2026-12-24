@@ -10,10 +10,10 @@
 - Quickbase ili low-code +1.
 - Hospitality, restaurant/travel tech, POS, payments ili fintech +1.
 
-## Upiti (minimum po pokretanju)
-- **Head/Senior 8:** head of delivery, head of implementation, professional services, director of operations, PMO, service delivery, customer onboarding.
-- **AI transformacija 8:** AI transformation lead, AI transformation manager, head of AI operations, AI delivery manager, AI automation lead, AI enablement, AI adoption lead, AI agents product owner + „remote Europe“, „contract“, „fractional“.
-- **Fractional/interim 8:** fractional head of delivery, fractional COO operations, interim PMO lead, interim delivery manager contract, interim program manager 6 months remote.
+## Upiti (24.12.: oko 12 po pokretanju; reči smenjuj)
+- **Head/Senior 4:** head of delivery, head of implementation, professional services, director of operations, PMO, service delivery, customer onboarding.
+- **AI transformacija 4:** AI transformation lead, AI transformation manager, head of AI operations, AI delivery manager, AI automation lead, AI enablement, AI adoption lead, AI agents product owner + „remote Europe“, „contract“, „fractional“.
+- **Fractional/interim 4:** fractional head of delivery, fractional COO operations, interim PMO lead, interim delivery manager contract, interim program manager 6 months remote.
 
 ## Naglašeni izvori
 - **Fractional i interim:** Fractional Jobs (fractionaljobs.io), GoFractional (gofractional.com), Outsized, Malt, Catalant, Business Talent Group, Consultport, Wellfound i LinkedIn alertovi sa „fractional“ i „interim“, Himalayas sa „interim“ i „contract“.

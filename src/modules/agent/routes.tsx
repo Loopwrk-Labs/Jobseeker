@@ -22,23 +22,26 @@ function agoText(at: string): string {
   const d = Math.round(h / 24);
   return d === 1 ? 'juče' : `pre ${d} dana`;
 }
-/** Next weekday 7:43 in Belgrade. */
-function nextRun(): string {
-  const now = new Date();
+/** Big-agent schedule in Belgrade time: MacBook on Tue and Thu, cloud on Mon, Wed and Fri. */
+const RUNS: Record<string, { where: string; h: number; m: number }> = {
+  Mon: { where: 'cloud', h: 7, m: 20 }, Tue: { where: 'MacBook', h: 7, m: 43 }, Wed: { where: 'cloud', h: 7, m: 20 },
+  Thu: { where: 'MacBook', h: 7, m: 43 }, Fri: { where: 'cloud', h: 7, m: 20 },
+};
+export function nextRun(now = new Date()): string {
   for (let i = 0; i < 8; i++) {
     const d = new Date(now.getTime() + i * 864e5);
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Belgrade', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((p) => [p.type, p.value]));
-    const wd = parts.weekday as string;
-    if (wd === 'Sat' || wd === 'Sun') continue;
-    if (i === 0 && Number(parts.hour) * 60 + Number(parts.minute) >= 7 * 60 + 43) continue;
+    const run = RUNS[parts.weekday as string];
+    if (!run || (i === 0 && Number(parts.hour) * 60 + Number(parts.minute) >= run.h * 60 + run.m)) continue;
     const label = i === 0 ? 'danas' : i === 1 ? 'sutra' : d.toLocaleDateString('sr-Latn-RS', { timeZone: 'Europe/Belgrade', weekday: 'long' });
-    return `${label} u 7:43`;
+    return `${label} u ${run.h}:${run.m} (${run.where})`;
   }
-  return 'radnim danima u 7:43';
+  return 'radnim danima ujutru';
 }
 
 const RUN_LINKS = [
-  ['Jutarnji agent', 'https://claude.ai/scheduled-task/trig_01Qa3VEqC2UANXcwQzdY7Raj', 'Mejl, provera oglasa, nova pretraga, paketi i zahtevi (CV, brief). Radnim danima u 7:43 na tvom MacBooku, 15–40 min.'],
+  ['Veliki agent (MacBook)', 'https://claude.ai/scheduled-task/trig_01Qa3VEqC2UANXcwQzdY7Raj', 'Mejl, provera oglasa, nova pretraga, paketi i zahtevi (CV, brief). Utorkom i četvrtkom u 7:43 na tvom MacBooku, 15–40 min.'],
+  ['Veliki agent (cloud)', 'https://claude.ai/scheduled-task/trig_01B5VJP91dTxhFiQw34G4owj', 'Isti posao bez browsera. Ponedeljkom, sredom i petkom u 7:20.'],
   ['Brza Gmail provera', 'https://claude.ai/scheduled-task/trig_01TvCAqHAqRyYPSd6t8gFRtG', 'Mejl (statusi, intervjui, kontakti, prepiska) i prilagođeni CV-evi koje si tražio. Radi u cloudu, par minuta.'],
 ] as const;
 
@@ -136,7 +139,7 @@ agentRoutes.get('/agent', async (c) => {
           <div class="dz-hero-t">
             <div class="dz-date">Agent · pokretanje</div>
             <h1>{last ? `Agent je radio ${ago}` : 'Agent još nije radio'}</h1>
-            <p class="dz-lede">Jutarnji agent radi sam radnim danima u 7:43 na tvom MacBooku. Sledeće pokretanje: <b>{nextRun()}</b>. Nikad ne šalje mejlove, ne klikće Apply i ne popunjava formulare.</p>
+            <p class="dz-lede">Veliki agent radi sam: na MacBooku utorkom i četvrtkom u 7:43, u cloudu ponedeljkom, sredom i petkom u 7:20. Sledeće pokretanje: <b>{nextRun()}</b>. Nikad ne šalje mejlove, ne klikće Apply i ne popunjava formulare.</p>
           </div>
           <a href="/agent/log" class={`dz-agent${last && Date.now() - Date.parse(last.started_at.replace(' ', 'T') + 'Z') > 36 * 3600e3 ? ' stale' : ''}`}><span class="dz-dot" aria-hidden="true"></span><span>Dnevnik · <b>{runs.length ? `${week.length} ${week.length === 1 ? 'pokretanje' : 'pokretanja'} ove nedelje` : 'prazan'}</b></span></a>
         </header>

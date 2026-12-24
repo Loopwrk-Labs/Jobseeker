@@ -11,11 +11,11 @@
 - Async rad, fleksibilno vreme ili malo sastanaka +1.
 - Hospitality, restaurant/travel tech, POS, payments ili fintech +1.
 
-## Upiti (minimum po pokretanju)
-- **Mid 8:** project manager, program manager, delivery manager, implementation manager, onboarding manager, technical project manager, operations manager + „remote Europe“, „EMEA“, „contract“, „part-time“, „async“, „flexible hours“.
-- **AI na mid nivou 4:** AI implementation manager, AI program manager, AI automation consultant, AI operations manager.
-- **Quickbase/low-code 6:** quickbase, low-code, airtable, smartsheet, power apps, monday.com.
-- **Upwork 8:** implementation manager, project manager SaaS, delivery/program manager/PMO, operations/process improvement/onboarding, quickbase/airtable/smartsheet/power apps.
+## Upiti (24.12.: oko 10 po pokretanju; reči smenjuj)
+- **Mid 5:** project manager, program manager, delivery manager, implementation manager, onboarding manager, technical project manager, operations manager + „remote Europe“, „EMEA“, „contract“, „part-time“, „async“, „flexible hours“.
+- **AI na mid nivou 2:** AI implementation manager, AI program manager, AI automation consultant, AI operations manager.
+- **Quickbase/low-code 3:** quickbase uvek; ostala dva smenjuj: low-code, airtable, smartsheet, power apps, monday.com.
+- **Upwork 4:** implementation manager, project manager SaaS, quickbase/airtable/low-code i jedan ops upit; samo u prvom pokretanju tog dana.
 
 ## Naglašeni izvori
 - **Quickbase:** Quickbase Partner Directory, LinkedIn/Indeed alertovi za „Quickbase“ na mejlu.

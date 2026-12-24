@@ -11,6 +11,7 @@
  * URL: POST /mcp/<token>, token = app_settings 'mcp_token' of that database.
  */
 import { normAgent, agentFromSummary } from '../../lib/agentStats';
+import { runPlanText, signedInOnly, type PlanPlatform } from '../../lib/runPlan';
 import { Hono } from 'hono';
 import type { Env } from '../../types';
 import { allDbs } from '../../lib/tenant';
@@ -301,7 +302,7 @@ const TOOLS = [
   {
     name: 'sql',
     description:
-      'Za sve ostalo što nema poseban alat (emails, interviews, contacts, assessments, rejections, stories, packages…): JEDNA SQL naredba nad tvojom bazom, tekst kroz params (?). Zabranjeno: promena šeme, users/sessions/invites/d1_migrations, kolona jobs.notes, DELETE iz jobs (koristi close_job) i DELETE/UPDATE bez WHERE. Vraća najviše 200 redova.',
+      'Za sve ostalo što nema poseban alat (emails, interviews, contacts, assessments, rejections, stories, packages…): JEDNA SQL naredba nad tvojom bazom, tekst kroz params (?). Zabranjeno: promena šeme, users/sessions/invites/d1_migrations, kolona jobs.notes, DELETE iz jobs (koristi close_job) i DELETE/UPDATE bez WHERE. Iz app_settings se ne vide tokeni i ključevi, a menja se samo jedan red (WHERE key = ?). Vraća najviše 200 redova.',
     inputSchema: {
       type: 'object',
       required: ['query'],
@@ -342,6 +343,15 @@ async function readRules(db: D1Database, a: Args): Promise<string> {
     }
     const g = groups.find((x) => groupKey(x.id) === k);
     out.push(g ? `===== Grupa pretrage: ${g.name} (nivo ${LEVEL_NAME[g.level]}; u add_job: group "${g.name}", level "${g.level === 'head' ? 'head' : 'mid'}") =====\n${v}` : `===== ${k} =====\n${v}`);
+  }
+  if (wanted.includes('groups')) {
+    const { results: plats } = await db
+      .prepare(`SELECT p.name, p.priority, p.access, p.account, p.login, p.notes, p.last_checked_at,
+          (SELECT max(j.created_at) FROM jobs j WHERE j.platform_id = p.id AND j.source = 'agent') AS last_job
+        FROM platforms p WHERE p.in_search = 1 ORDER BY p.priority, p.name`)
+      .all<PlanPlatform>();
+    const plan = runPlanText(plats ?? []);
+    if (plan) out.push(plan);
   }
   return out.join('\n\n');
 }
@@ -530,20 +540,30 @@ async function exclude(db: D1Database, a: Args) {
 }
 
 async function platformChecked(db: D1Database, a: Args) {
-  const p = await db.prepare('SELECT id FROM platforms WHERE lower(name) = lower(?) LIMIT 1').bind(String(a.name)).first<{ id: number }>();
+  const p = await db.prepare('SELECT id, access, login, notes FROM platforms WHERE lower(name) = lower(?) LIMIT 1').bind(String(a.name)).first<{ id: number; access: string; login: string; notes: string | null }>();
   if (!p) throw new ToolError(`Platforma „${a.name}“ ne postoji u tabeli platforms (proveri tačan naziv).`);
   const result = String(a.result);
   if (!['ok', 'empty', 'blocked', 'error', 'login'].includes(result)) throw new ToolError("result mora biti ok, empty, blocked, error ili login.");
-  // platforms.last_result has no 'login' (older CHECK): store it as 'blocked' there, the history keeps 'login'.
-  const last = result === 'login' ? 'blocked' : result;
+  const agent = normAgent(a.agent);
   const note = str(a.note, 500) ?? (result === 'login' ? 'Traži prijavu.' : null);
+  // A login wall on a public page is a block. On a platform that needs sign-in it is only a skip.
+  // (platforms.last_result has no 'login', older CHECK.)
+  const stored = result === 'login' && !signedInOnly(p) ? 'blocked' : result;
+  const history = db
+    .prepare('INSERT INTO platform_checks (agent, platform_id, result, queries, found, note) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(agent, p.id, stored, num(a.queries), num(a.found) ?? 0, note);
+  if (result === 'login' && signedInOnly(p)) {
+    // Skipping a login wall is not a check: last_result and last_checked_at stay, so the agent that is signed in
+    // still searches the platform. Only the MacBook (signed in) can tell that the session has ended.
+    const expired = db.prepare("UPDATE platforms SET login = 'expired', updated_at = datetime('now') WHERE id = ? AND login = 'yes'").bind(p.id);
+    await db.batch(agent === 'macbook' ? [history, expired] : [history]);
+    return { updated: true };
+  }
   await db.batch([
     db
       .prepare("UPDATE platforms SET last_checked_at = datetime('now'), last_result = ?, last_found = ?, last_note = COALESCE(?, last_note), updated_at = datetime('now') WHERE id = ?")
-      .bind(last, num(a.found) ?? 0, note, p.id),
-    db
-      .prepare('INSERT INTO platform_checks (agent, platform_id, result, queries, found, note) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(normAgent(a.agent), p.id, result, num(a.queries), num(a.found) ?? 0, note),
+      .bind(stored, num(a.found) ?? 0, note, p.id),
+    history,
   ]);
   return { updated: true };
 }
@@ -575,17 +595,40 @@ const SECRET_KEYS = ['oauth_key', 'mcp_token', 'ics_token', 'vapid_keys', 'fatho
 const SECRET_KEY_RX = new RegExp(`\\b(${SECRET_KEYS.join('|')}|fire_\\w+)\\b`, 'i');
 const FORBIDDEN_STMT = /^\s*(create|alter|drop|attach|detach|pragma|vacuum|reindex|analyze|begin|commit|rollback|savepoint|release)\b/i;
 
+/**
+ * The statement as the guard sees it: comments removed only where SQLite would see a comment (never inside a
+ * quoted string, so '--' cannot hide the rest of the query), identifiers unquoted ("jobs", `jobs`, [jobs], main.jobs).
+ */
+export function normalizeSql(q: string): string {
+  return q
+    .replace(/'(?:[^']|'')*'?|"(?:[^"]|"")*"?|`[^`]*`?|\[[^\]]*\]?|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, (m) =>
+      m.startsWith('--') || m.startsWith('/*') ? ' ' : m.startsWith("'") ? m : m.slice(1, -1))
+    .trim().replace(/;\s*$/, '').replace(/\b(main|temp)\s*\.\s*/gi, '');
+}
+
+/** app_settings may be changed one row at a time, chosen by a plain key: a literal or ?. `t` has literals emptied. */
+function oneSettingRow(t: string): boolean {
+  if ((t.match(/\bapp_settings\b/gi) ?? []).length !== 1) return false;
+  const plain = "(?:\\?\\d*|'')";
+  const setList = '(?:(?!\\b(?:key|where|from|select)\\b)[\\s\\S])+?';
+  return [
+    `^update(?:\\s+or\\s+\\w+)?\\s+app_settings\\s+set\\s+${setList}\\s*\\bwhere\\s+key\\s*=\\s*${plain}$`,
+    `^delete\\s+from\\s+app_settings\\s+where\\s+key\\s*=\\s*${plain}$`,
+    `^(?:insert(?:\\s+or\\s+\\w+)?|replace)\\s+into\\s+app_settings\\s*\\(\\s*key\\s*,[^()]*\\)\\s*values\\s*\\(\\s*${plain}\\s*,(?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*\\)` +
+      `(?:\\s*on\\s+conflict\\s*\\(\\s*key\\s*\\)\\s*do\\s+(?:nothing|update\\s+set\\s+${setList}))?$`,
+  ].some((rx) => new RegExp(rx, 'i').test(t));
+}
+
 /** Guard for the free-form tool: one statement, no schema, no auth tables, no jobs.notes. */
 export function guardSql(q: string): string | null {
-  // Normalize identifiers so "jobs", `jobs`, [jobs] and main.jobs are all checked as jobs.
-  const s = q.replace(/--[^\n]*/g, ' ').replace(/\/\*[\s\S]*?\*\//g, ' ').trim().replace(/;\s*$/, '')
-    .replace(/["`\[\]]/g, '').replace(/\b(main|temp)\./gi, '');
+  const s = normalizeSql(q);
   if (!s) return 'Prazan upit.';
   if (s.replace(/'(?:[^']|'')*'/g, "''").includes(';')) return 'Samo JEDNA naredba po pozivu.';
   if (FORBIDDEN_STMT.test(s)) return 'Promena šeme i PRAGMA nisu dozvoljeni.';
   if (FORBIDDEN_TABLES.test(s)) return 'Tabele users, sessions, invites, d1_migrations i push_subscriptions nisu dostupne.';
   if (!/^\s*(select|with|insert|update|delete|replace)\b/i.test(s)) return 'Dozvoljeni su SELECT, INSERT, UPDATE, DELETE i REPLACE.';
-  const writes = /\b(insert|replace|update|delete)\b/i.test(s.replace(/'(?:[^']|'')*'/g, "''")) && !/^\s*select\b/i.test(s);
+  const bare = s.replace(/'(?:[^']|'')*'/g, "''"); // string contents emptied, for structural checks
+  const writes = !/^select\b/i.test(s) && /\b(insert|update|delete)\b|\breplace\s+into\b/i.test(bare);
   // Checked anywhere in the statement, so a leading CTE (WITH …) cannot hide the real target.
   const isUpd = /\bupdate\s+(or\s+\w+\s+)?jobs\b/i.test(s) || /\b(insert|replace)\s+(or\s+\w+\s+)?into\s+jobs\b/i.test(s);
   if (isUpd && /\bnotes\b/i.test(s.replace(/\btrust_notes\b/gi, ''))) return 'Kolona jobs.notes je samo Alexova.';
@@ -596,8 +639,7 @@ export function guardSql(q: string): string | null {
   }
   if (/\bapp_settings\b/i.test(s)) {
     if (SECRET_KEY_RX.test(s)) return 'Ta podešavanja su tajna (tokeni i ključevi) i nisu dostupna.';
-    if (writes && !/\bkey\s*(=|in\b)/i.test(s)) return 'Izmena app_settings mora da navede key (key = ... ili key IN (...)).';
-    if (writes && /\bkey\s+(like|glob)\b/i.test(s)) return 'Izmena app_settings ne sme da koristi LIKE ili GLOB na key.';
+    if (writes && !oneSettingRow(bare)) return 'app_settings se menja samo red po red: UPDATE app_settings SET … WHERE key = ?, DELETE FROM app_settings WHERE key = ?, ili INSERT INTO app_settings (key, value) VALUES (?, ?).';
   }
   return null;
 }
@@ -625,19 +667,27 @@ export function redactSecrets<T extends Record<string, unknown>>(rows: T[], secr
   });
 }
 
+/** Every read of app_settings goes through a view without the secret rows, so no expression (hex, substr…) can reach them. */
+export function hideSecretRows(q: string): string {
+  if (!/app_settings/i.test(q)) return q;
+  const cte = `safe_settings AS (SELECT key, value, updated_at FROM app_settings WHERE key NOT IN (${SECRET_KEYS.map((k) => `'${k}'`).join(', ')}) AND key NOT LIKE 'fire%')`;
+  const body = q.replace(/app_settings/gi, 'safe_settings');
+  const m = body.match(/^\s*with(\s+recursive)?\s+/i);
+  return m ? `WITH${m[1] ?? ''} ${cte}, ${body.slice(m[0].length)}` : `WITH ${cte} ${body}`;
+}
+
 async function runSql(db: D1Database, a: Args) {
   const q = String(a.query ?? '');
   const why = guardSql(q);
   if (why) throw new ToolError(why);
   const params = Array.isArray(a.params) ? a.params.map((p: unknown) => (p === undefined ? null : typeof p === 'object' && p !== null ? JSON.stringify(p) : p)) : [];
   if (/\bapp_settings\b/i.test(q) && params.some((p: unknown) => typeof p === 'string' && SECRET_KEY_RX.test(p))) throw new ToolError('Ta podešavanja su tajna (tokeni i ključevi) i nisu dostupna.');
-  const stmt = db.prepare(q).bind(...params);
   if (/^\s*(select|with)\b/i.test(q)) {
-    const { results } = await stmt.all();
+    const { results } = await db.prepare(hideSecretRows(q)).bind(...params).all();
     const rows = redactSecrets(results ?? [], await secretValues(db));
     return { rows: rows.slice(0, 200), truncated: rows.length > 200 ? `Prikazano 200 od ${rows.length}; suzi upit.` : undefined };
   }
-  const r = await stmt.run();
+  const r = await db.prepare(q).bind(...params).run();
   return { changes: r.meta.changes, last_row_id: r.meta.last_row_id };
 }
 

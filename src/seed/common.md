@@ -37,7 +37,7 @@ WebSearch je samo dopuna, jer uglavnom vraća stare i zatvorene oglase. Glavni i
 - **Feedovi:** We Work Remotely RSS (/categories/<kategorija>.rss), Remote OK API (remoteok.com/api), Working Nomads API (workingnomads.com/api/exposed_jobs/). Remotive API kasni, pa samo kao dopuna.
 - **Ostali boardovi i agregatori (za pronalaženje):** remoterocketship.com/country/serbia, jobgether.com/remote-jobs/serbia, dailyremote, remoteanywherejob, Wellfound, EU Remote Jobs, Welcome to the Jungle (Otta), Arc.dev, HelloWorld, Jobicy API (jobicy.com/api/v2/remote-jobs?geo=europe&tag=<upit>), Jobspresso, Remote.co, NoDesk, JustRemote, Remote First Jobs, Startit poslovi. Joberty: samo brz pregled.
 - **Braintrust, Contra:** samo remote.
-- Svaka grupa ima svoj minimum upita (MacBook: Himalayas + bar jedan drugi izvor; cloud: bar dva druga izvora). Od svih upita bar 8 sa „part-time“, „contract“, „freelance“, „fractional“, „project-based“ ili „interim“.
+- **Koliko upita (24.12.):** oko 30 po pokretanju (Head/Senior 12, Mid 10, Junior 8), ne više od 40. Svaki upit jednom na glavnom izvoru (MacBook: Himalayas; cloud: bilo koja platforma iz plana koja prima upit), a ostalim platformama iz „Plana pokretanja“ 1–2 upita (Upwork po svom pravilu). Od svih upita bar 5 sa „part-time“, „contract“, „freelance“, „fractional“, „project-based“ ili „interim“.
 
 # Preskočeni oglasi u rezimeu
 Svako pokretanje u rezimeu navodi do 10 preskočenih oglasa koji su imali odgovarajuću ulogu (bilo koja grupa): firma, pozicija, link i koji tvrdi filter je presudio (broj iz odeljka Tvrdi filteri). Očigledno nebitni oglasi se ne navode. Ako nijedan nije preskočen, napiši to u jednoj rečenici.

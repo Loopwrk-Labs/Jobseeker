@@ -32,9 +32,9 @@ const STEPS: Step[] = [
     ],
     code: [['code', '`src/modules/users`, `src/modules/onboarding/routes.tsx`'], ['code', '`src/lib/password.ts`, `src/lib/migrate.ts`'], ['code', '`wrangler.toml`: `[[d1_databases]]` `DB`, `DB_U1`–`DB_U4`'], ['db', 'Tables: `invites`, `users`, `app_settings`']],
     where: [['Testers', '/users']] },
-  { k: 'morning', t: 'Morning agent', when: 'Weekdays 7:43', c: '#4f8cff',
+  { k: 'morning', t: 'Morning agent', when: 'Weekday mornings', c: '#4f8cff',
     sys: [
-      ['bot', 'A Claude scheduled task on the MacBook, with the built-in browser. It talks to the app only through the Jobseeker MCP connector.'],
+      ['bot', 'Two Claude scheduled tasks: MacBook with the built-in browser (Tue and Thu 7:43) and cloud without a browser (Mon, Wed and Fri 7:20). Both talk to the app only through the Jobseeker MCP connector.'],
       ['book', 'Starts with `read_rules`: criteria per search group, Procedure, profile and lessons, all stored in the database.'],
       ['route', 'APIs and RSS first (Himalayas, Greenhouse, Lever, Ashby, Workable, job feeds), browser last.'],
       ['shield', 'Anti-blocking protocol: per-site query caps, one platform at a time, stop at the first captcha, 403 or 429.'],
