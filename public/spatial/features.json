@@ -1,6 +1,6 @@
 {
   "merge": { "config:seed-": "config:seeds" },
-  "hide": ["agent:veliki", "agent:mali"],
+  "hide": ["agent:veliki", "agent:mali", "agent:prvi", "agent:provera"],
   "layers": [
     { "name": "Ko radi", "types": ["orchestrator", "agent", "worker"], "width": 112 },
     { "name": "MCP alati", "types": ["tool"], "width": 122, "mono": true },
@@ -75,7 +75,7 @@
     { "short": "Podešavanje", "title": "Prijava i podešavanje",
       "desc": "Jednom, na početku: dodaš CV, kažeš šta tražiš i povežeš svoj AI.", "who": "AI testera i Workers AI", "you": "Uvod u 6 koraka.",
       "subs": [
-        { "name": "Poveži svoj AI", "desc": "Jedna rečenica u Claude-u ili ChatGPT-u i agenti su podešeni.", "use": ["orchestrator:tester-ai", "tool:agent_setup"] },
+        { "name": "Poveži svoj AI", "desc": "Jedna rečenica u Claude-u: agenti su podešeni i odmah traže prve oglase. Drugo dugme proverava vezu.", "use": ["orchestrator:tester-ai", "tool:agent_setup"] },
         { "name": "CV → profil", "desc": "Iz CV-a se predlože iskustvo, rezultati i veštine.", "use": ["agent:ai-aiCv", "external:workers-ai", "data:cv_versions", "config:profile"] },
         { "name": "Uvod u 6 koraka", "desc": "CV, iskustvo, uslovi, šta tražiš, platforme, pregled.", "use": ["config:profile", "config:profile_facts", "config:groups", "config:seeds", "data:platforms"] },
         { "name": "Grupe pretrage", "desc": "Koje uloge i nivo agent traži i šta je tvrdi filter.", "use": ["tool:read_rules", "config:groups"] }
