@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser, ExcludedRow } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
-import { Icon } from '../../views/icon';
+import { Icon, Mi } from '../../views/icon';
 import { Flash, safeUrl, hostOf, fmtDate } from '../../views/helpers';
 
 type Vars = { user: SessionUser | null };
@@ -70,7 +70,7 @@ excludedRoutes.get('/excluded', async (c) => {
                         <button class="btn btn-sm" type="submit" data-tip={r.job_json ? 'Vraća oglas u „Za pregled“ i skida ga sa ove liste.' : 'Skida sa liste. Oglas je izbačen pre nego što smo čuvali kopiju, pa se ne vraća, ali agent može ponovo da ga nađe.'}>Vrati</button>
                       </form>
                       <form method="post" action={`/excluded/${r.id}/purge`}>
-                        <button class="btn btn-sm" type="submit" data-confirm="Sigurno? Klikni ponovo" data-tip="Briše sa liste zauvek. Agent ga i dalje preskače i neće ga vratiti.">Obriši trajno</button>
+                        <button class="btn btn-sm" type="submit" data-confirm="Sigurno? Klikni ponovo" data-tip="Briše sa liste zauvek. Agent ga i dalje preskače i neće ga vratiti."><Mi n="obrisi" />Obriši trajno</button>
                       </form>
                     </div>
                   </td>

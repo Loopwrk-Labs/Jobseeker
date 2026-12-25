@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
 import { Flash, fmtDate, InkNote } from '../../views/helpers';
-import { Icon } from '../../views/icon';
+import { Icon, Mi } from '../../views/icon';
 import { AskClaude, PROMPTS } from '../../lib/claude';
 import { raw } from 'hono/html';
 import { renderMarkdown } from '../../lib/markdown';
@@ -219,11 +219,11 @@ materialsRoutes.get('/materials', async (c) => {
                 <li><Icon n="sat" />Izmenjen {fmtDate(cv.updated_at)}</li>
               </ul>
               <div class="mt-acts">
-                {cv.has_file ? <a href={`/materials/cv/${cv.id}/file`} class="btn btn-go btn-sm">Preuzmi PDF</a> : null}
-                <a href={`/materials?edit=${cv.id}#cvAdd`} class="btn btn-line btn-sm">Izmeni</a>
+                {cv.has_file ? <a href={`/materials/cv/${cv.id}/file`} class="btn btn-go btn-sm"><Mi n="download" />Preuzmi PDF</a> : null}
+                <a href={`/materials?edit=${cv.id}#cvAdd`} class="btn btn-line btn-sm"><Mi n="izmeni" />Izmeni</a>
                 <AskClaude prompt={PROMPTS.cvFormat(cv.id)} label="Sredi sa Claude-om" />
                 <AskClaude prompt={PROMPTS.cv(cv.id)} label="Popuni profil iz CV-a" />
-                <form method="post" action={`/materials/cv/${cv.id}/delete`} data-full><button class="btn btn-line btn-sm " type="submit" data-confirm="Obriši ovu CV verziju?">Obriši</button></form>
+                <form method="post" action={`/materials/cv/${cv.id}/delete`} data-full><button class="btn btn-line btn-sm " type="submit" data-confirm="Obriši ovu CV verziju?"><Mi n="obrisi" />Obriši</button></form>
               </div>
             </div>
           </article>
@@ -273,7 +273,7 @@ materialsRoutes.get('/materials', async (c) => {
                 <div class="mat-title">{d.title}</div>
                 <div class="mat-actions">
                   <a href={`/materials?tab=stories&edit=${d.id}#storyForm`} class="btn btn-line btn-sm">Uredi</a>
-                  <form method="post" action={`/materials/stories/${d.id}/delete`} data-full><button class="btn btn-line btn-sm" type="submit" data-confirm="Obriši?">Obriši</button></form>
+                  <form method="post" action={`/materials/stories/${d.id}/delete`} data-full><button class="btn btn-line btn-sm" type="submit" data-confirm="Obriši?"><Mi n="obrisi" />Obriši</button></form>
                 </div>
               </div>
               <div class="voice-raw">{d.raw}</div>
@@ -304,9 +304,9 @@ materialsRoutes.get('/materials', async (c) => {
                 </div>
               </details>
               <div class="mt-acts">
-                <button type="button" class="btn btn-line btn-sm" data-copy-text={text}>Kopiraj</button>
+                <button type="button" class="btn btn-line btn-sm" data-copy-text={text}><Mi n="kopiraj" />Kopiraj</button>
                 <a href={`/materials?tab=stories&edit=${st.id}#storyForm`} class="btn btn-line btn-sm">{g ? 'Popuni' : 'Izmeni'}</a>
-                <form method="post" action={`/materials/stories/${st.id}/delete`} data-full><button class="btn btn-line btn-sm " type="submit" data-confirm="Obriši priču?">Obriši</button></form>
+                <form method="post" action={`/materials/stories/${st.id}/delete`} data-full><button class="btn btn-line btn-sm " type="submit" data-confirm="Obriši priču?"><Mi n="obrisi" />Obriši</button></form>
               </div>
             </article>
           );
@@ -377,10 +377,10 @@ materialsRoutes.get('/materials', async (c) => {
                 <summary><span class="q">{a.question}</span><span class="meta">{[a.company, ...tagList(a.tags)].filter(Boolean).join(', ')}</span></summary>
                 <div class="prewrap ans-text">{a.answer}</div>
                 <div class="mat-actions">
-                  <button type="button" class="btn btn-go btn-sm" data-copy-text={a.answer}>Kopiraj</button>
+                  <button type="button" class="btn btn-go btn-sm" data-copy-text={a.answer}><Mi n="kopiraj" />Kopiraj</button>
                   {a.job_id && <a href={`/jobs/${a.job_id}`} class="btn btn-line btn-sm">Oglas</a>}
-                  <a href={`/materials?tab=answers&edit=${a.id}#ansForm`} class="btn btn-line btn-sm">Izmeni</a>
-                  <form method="post" action={`/materials/answers/${a.id}/delete`} data-full><button class="btn btn-line btn-sm" type="submit" data-confirm="Obriši odgovor?">Obriši</button></form>
+                  <a href={`/materials?tab=answers&edit=${a.id}#ansForm`} class="btn btn-line btn-sm"><Mi n="izmeni" />Izmeni</a>
+                  <form method="post" action={`/materials/answers/${a.id}/delete`} data-full><button class="btn btn-line btn-sm" type="submit" data-confirm="Obriši odgovor?"><Mi n="obrisi" />Obriši</button></form>
                 </div>
               </details>
             ))}

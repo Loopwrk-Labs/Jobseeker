@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
 import { Flash, safeUrl, fmtDate, InkNote } from '../../views/helpers';
-import { Icon } from '../../views/icon';
+import { Icon, Mi } from '../../views/icon';
 import { notFoundPage } from '../../views/notfound';
 
 /** Same-site path only: "/tests" yes, "//evil.com" and "/\\evil.com" no. */
@@ -98,7 +98,7 @@ export function AssessmentList({ rows, compact, back }: { rows: AssessmentRow[];
               <div class="as-act">
                 {r.has_proof ? <a class="btn btn-line btn-sm" href={`/tests/${r.id}/proof`} target="_blank" rel="noopener">Dokaz ↗</a> : null}
                 {link && <a class="btn btn-line btn-sm" href={link} target="_blank" rel="noopener noreferrer">Link ↗</a>}
-                <a class="btn btn-line btn-sm" href={`/tests/${r.id}?back=${encodeURIComponent(back)}`}>Izmeni</a>
+                <a class="btn btn-line btn-sm" href={`/tests/${r.id}?back=${encodeURIComponent(back)}`}><Mi n="izmeni" />Izmeni</a>
               </div>
             </div>
           </div>
@@ -144,7 +144,7 @@ function TestForm({ r, jobs, back, jobId }: { r?: AssessmentRow; jobs: { id: num
       </div>
       <div class="form-actions" style="justify-content:space-between">
         <button type="submit" class="btn btn-go">{r ? 'Sačuvaj' : 'Dodaj test'}</button>
-        {r && <button type="submit" formaction={`/tests/${r.id}/delete`} class="btn btn-line btn-sm " data-confirm="Obriši test?">Obriši</button>}
+        {r && <button type="submit" formaction={`/tests/${r.id}/delete`} class="btn btn-line btn-sm " data-confirm="Obriši test?"><Mi n="obrisi" />Obriši</button>}
       </div>
     </form>
   );

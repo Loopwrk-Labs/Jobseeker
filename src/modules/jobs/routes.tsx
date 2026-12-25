@@ -32,7 +32,7 @@ import { StageDots, TodoChip, NextIvChip, StagePanel, STAGE_KEYS } from './stage
 import { ReadyHero, ReviewHero, DetailCards, CvRequest, NextSteps } from './overview';
 import { GapChip, GapPanel } from './gapsView';
 import { KCard } from './card';
-import { FitRing, Icon, StageMark } from '../../views/icon';
+import { FitRing, Icon, StageMark, Mi } from '../../views/icon';
 import { jobEmails } from '../emails/routes';
 import { lastStep } from '../../lib/mailfmt';
 import { invalidateGaps, reportFor, cardGaps, type CardGap } from '../../lib/gapsStore';
@@ -181,14 +181,14 @@ function MarketView({ m, job }: { m: MarketRow; job: JobRow }) {
       {m.rationale && <div class="mk-why">{m.rationale}</div>}
       {m.expectation_line && (
         <div class="field pkg-field">
-          <div class="pkg-label"><label>Kad pitaju za očekivanja</label><button type="button" class="btn btn-line btn-sm" data-copy-text={m.expectation_line}>Kopiraj</button></div>
+          <div class="pkg-label"><label>Kad pitaju za očekivanja</label><button type="button" class="btn btn-line btn-sm" data-copy-text={m.expectation_line}><Mi n="kopiraj" />Kopiraj</button></div>
           <div class="prewrap quote">{m.expectation_line}</div>
         </div>
       )}
       {m.counter_amount != null && <div class="faint" style="font-size:.86rem;margin:8px 0">Predlog kontraponude: <b>{fmtMoney(m.counter_amount, cur)}</b></div>}
       {m.counter_text && (
         <div class="field pkg-field">
-          <div class="pkg-label"><label>Tekst za pregovore</label><button type="button" class="btn btn-line btn-sm" data-copy-text={m.counter_text}>Kopiraj</button></div>
+          <div class="pkg-label"><label>Tekst za pregovore</label><button type="button" class="btn btn-line btn-sm" data-copy-text={m.counter_text}><Mi n="kopiraj" />Kopiraj</button></div>
           <div class="prewrap quote">{m.counter_text}</div>
         </div>
       )}
@@ -612,7 +612,7 @@ jobRoutes.get('/share/setup', (c) => {
             <li>Dodirni ikonu sa informacijama (ⓘ) i uključi <b>Prikaži u listi za deljenje</b> (Show in Share Sheet). Za tip ulaza ostavi <b>URL-ovi</b> i <b>Safari web stranice</b>.</li>
             <li>Dodaj akciju <b>Kodiraj URL</b> (URL Encode) i kao ulaz izaberi <b>Ulaz prečice</b> (Shortcut Input).</li>
             <li>Dodaj akciju <b>URL</b> i u nju upiši tačno ovo, pa na kraju ubaci promenljivu <b>Kodiran tekst</b> (Encoded Text):
-              <div class="share-url"><code>{origin}/share?url=</code><button type="button" class="btn btn-line btn-sm ask-copy" data-copy-text={`${origin}/share?url=`}>Kopiraj</button></div></li>
+              <div class="share-url"><code>{origin}/share?url=</code><button type="button" class="btn btn-line btn-sm ask-copy" data-copy-text={`${origin}/share?url=`}><Mi n="kopiraj" />Kopiraj</button></div></li>
             <li>Dodaj akciju <b>Otvori URL-ove</b> (Open URLs). Gotovo.</li>
           </ol>
           <p class="faint">Proba: otvori bilo koji oglas u Safariju → Podeli → Jobseeker. Ako nisi prijavljen, prvo se prijaviš, pa te vrati na oglas.</p>
@@ -833,8 +833,8 @@ jobRoutes.get('/jobs/:id', async (c) => {
             </div>
           </div>
           <div class="inline-actions">
-            {link && job.status !== 'ready' && job.status !== 'review' && <a href={link} target="_blank" rel="noopener noreferrer" class="btn btn-line btn-sm">Otvori oglas ↗</a>}
-            <a href={`/jobs/${id}?edit=1`} class="btn btn-line btn-sm">Izmeni</a>
+            {link && job.status !== 'ready' && job.status !== 'review' && <a href={link} target="_blank" rel="noopener noreferrer" class="btn btn-line btn-sm"><Mi n="otvori" />Otvori oglas</a>}
+            <a href={`/jobs/${id}?edit=1`} class="btn btn-line btn-sm"><Mi n="izmeni" />Izmeni</a>
           </div>
         </div>
 
@@ -862,12 +862,12 @@ jobRoutes.get('/jobs/:id', async (c) => {
               <div class="panel fu-panel" id="followup">
                 <div class="panel-head"><h3>Podsetnik za firmu</h3><span class="faint mono" style="font-size:.9rem">šalješ ti · kopiraj i nalepi</span></div>
                 {job.follow_up_to && <div class="fu-row"><span class="k">Kome</span><span>{job.follow_up_to}</span></div>}
-                {job.follow_up_subject && <div class="fu-row"><span class="k">Naslov</span><span>{job.follow_up_subject}</span><button type="button" class="btn btn-line btn-sm" data-copy-text={job.follow_up_subject}>Kopiraj</button></div>}
+                {job.follow_up_subject && <div class="fu-row"><span class="k">Naslov</span><span>{job.follow_up_subject}</span><button type="button" class="btn btn-line btn-sm" data-copy-text={job.follow_up_subject}><Mi n="kopiraj" />Kopiraj</button></div>}
                 <form method="post" action={`/jobs/${id}/follow-up`}>
                   <textarea name="follow_up_text" id={`fu-${id}`} rows={9}>{job.follow_up_text}</textarea>
                   <div class="form-actions" style="justify-content:space-between">
-                    <button type="button" class="btn btn-go btn-sm" data-copy={`fu-${id}`}>Kopiraj poruku</button>
-                    <span style="display:flex;gap:8px"><button type="submit" class="btn btn-line btn-sm">Sačuvaj izmene</button><button type="submit" name="sent" value="1" class="btn btn-line btn-sm" data-confirm="Označi kao poslato?">Poslao sam</button></span>
+                    <button type="button" class="btn btn-go btn-sm" data-copy={`fu-${id}`}><Mi n="kopiraj" />Kopiraj poruku</button>
+                    <span style="display:flex;gap:8px"><button type="submit" class="btn btn-line btn-sm">Sačuvaj izmene</button><button type="submit" name="sent" value="1" class="btn btn-line btn-sm" data-confirm="Označi kao poslato?"><Mi n="posalji" />Poslao sam</button></span>
                   </div>
                 </form>
               </div>
@@ -899,10 +899,10 @@ jobRoutes.get('/jobs/:id', async (c) => {
                     <summary>Ukloni oglas</summary>
                     <form method="post" action={`/jobs/${id}/exclude`} style="margin-top:12px">
                       <div class="field"><input name="reason" placeholder="Razlog (npr. ne primaju Srbiju)" /></div>
-                      <button type="submit" class="btn btn-line btn-sm" style="width:100%;justify-content:center">Izbaci, agent ga više ne vraća</button>
+                      <button type="submit" class="btn btn-line btn-sm" style="width:100%;justify-content:center"><Mi n="obrisi" />Izbaci, agent ga više ne vraća</button>
                     </form>
                     <form method="post" action={`/jobs/${id}/delete`} style="margin-top:8px" onsubmit="return confirm('Obrisati ovaj posao? Agent može ponovo da ga nađe.')">
-                      <button type="submit" class="btn btn-danger btn-sm" style="width:100%;justify-content:center">Samo obriši</button>
+                      <button type="submit" class="btn btn-danger btn-sm" style="width:100%;justify-content:center"><Mi n="obrisi" />Samo obriši</button>
                     </form>
                   </details>
                 </div>
@@ -974,7 +974,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                           <span class={`chip-s ${cvSrc.origin === 'tailored' ? 'cv-tailored' : ''}`}>
                             {cvSrc.origin === 'tailored' ? `Prilagođen za ovaj oglas${job.cv_tailored_at ? ` · ${fmtDate(job.cv_tailored_at)}` : ''}` : `Osnovna verzija: ${cvSrc.versionName}`}
                           </span>
-                          <span style="display:flex;gap:6px"><a class="btn btn-go btn-sm" href={`/jobs/${id}/cv.pdf`} target="_blank" rel="noopener">Preuzmi PDF</a><a class="btn btn-line btn-sm" href={`/jobs/${id}/cv`} data-panel="cv">Pregled</a></span>
+                          <span style="display:flex;gap:6px"><a class="btn btn-go btn-sm" href={`/jobs/${id}/cv.pdf`} target="_blank" rel="noopener"><Mi n="download" />Preuzmi PDF</a><a class="btn btn-line btn-sm" href={`/jobs/${id}/cv`} data-panel="cv">Pregled</a></span>
                         </div>
                         <CvRequest job={job} />
                         {cvSrc.origin !== 'tailored' && <div class="faint" style="font-size:.9rem;margin-top:6px">Agent sam pravi prilagođen CV uz paket za oglase sa ocenom 7+. Za ostale klikni dugme iznad, ili izmeni tekst ispod i sačuvaj.</div>}
@@ -1005,7 +1005,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                             {l.label ? `${l.label} · ` : ''}{l.views ? `otvoren ${l.views}×, poslednji put ${fmtDateTime(l.last_view_at!)}` : 'još nije otvoren'}{l.active ? '' : ' · isključen'}
                           </div>
                         </div>
-                        <button type="button" class="btn btn-line btn-sm" data-copy-text={`${origin}/cv/${l.token}`}>Kopiraj</button>
+                        <button type="button" class="btn btn-line btn-sm" data-copy-text={`${origin}/cv/${l.token}`}><Mi n="kopiraj" />Kopiraj</button>
                         <form method="post" action={`/cv-links/${l.id}/toggle`}><button class="btn btn-line btn-sm" type="submit">{l.active ? 'Isključi' : 'Uključi'}</button></form>
                       </div>
                     ))}
@@ -1028,7 +1028,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                         const val = (pkg as any)?.[name] as string | null | undefined;
                         return (
                           <div class="field pkg-field">
-                            <div class="pkg-label"><label for={elId}>{label}</label>{val && <button type="button" class="btn btn-line btn-sm" data-copy={elId}>Kopiraj</button>}</div>
+                            <div class="pkg-label"><label for={elId}>{label}</label>{val && <button type="button" class="btn btn-line btn-sm" data-copy={elId}><Mi n="kopiraj" />Kopiraj</button>}</div>
                             <textarea name={name} rows={val ? rows : 3} id={elId}>{val ?? ''}</textarea>
                           </div>
                         );
@@ -1186,10 +1186,10 @@ jobRoutes.get('/jobs/:id', async (c) => {
                   <summary>Ukloni oglas</summary>
                   <form method="post" action={`/jobs/${id}/exclude`} style="margin-top:12px">
                     <div class="field"><input name="reason" placeholder="Razlog (npr. ne primaju Srbiju)" /></div>
-                    <button type="submit" class="btn btn-line btn-sm" style="width:100%;justify-content:center">Izbaci, agent ga više ne vraća</button>
+                    <button type="submit" class="btn btn-line btn-sm" style="width:100%;justify-content:center"><Mi n="obrisi" />Izbaci, agent ga više ne vraća</button>
                   </form>
                   <form method="post" action={`/jobs/${id}/delete`} style="margin-top:8px" onsubmit="return confirm('Obrisati ovaj posao? Agent može ponovo da ga nađe.')">
-                    <button type="submit" class="btn btn-danger btn-sm" style="width:100%;justify-content:center">Samo obriši</button>
+                    <button type="submit" class="btn btn-danger btn-sm" style="width:100%;justify-content:center"><Mi n="obrisi" />Samo obriši</button>
                   </form>
                 </details>
               </div>

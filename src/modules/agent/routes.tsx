@@ -9,8 +9,10 @@ import { renderMarkdown } from '../../lib/markdown';
 import { TASKS } from '../../lib/claude';
 import { getFire, saveFire, fire, validUrl, type Which } from './fire';
 import { safeBack } from '../../lib/safe';
-import { Icon, type IconName } from '../../views/icon';
+import { Icon, type IconName, Mi } from '../../views/icon';
 import { saidWhen } from '../../lib/tz';
+import { langOf } from '../../lib/i18n';
+import { agentLive, liveText, doneText } from '../../lib/agentLive';
 
 type Vars = { user: SessionUser | null };
 export const agentRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -68,7 +70,7 @@ export function McpPanel({ link, tester }: { link: string | null; tester: boolea
           : 'Link preko kog agent radi sa Jobseeker-om kroz proverene alate (add_job, update_job, close_job…) umesto da sam piše SQL. Svaki alat vidi samo tvoju bazu i sam proverava tvrde filtere.'}
         {' '}U Claude-u ga dodaješ kao prilagođeni konektor (custom connector). Čuvaj ga kao lozinku: ko ima link, ima pristup.
       </p>
-      {link && <div class="share-url"><code>{link}</code><button type="button" class="btn btn-line btn-sm ask-copy" data-copy-text={link}>Kopiraj</button></div>}
+      {link && <div class="share-url"><code>{link}</code><button type="button" class="btn btn-line btn-sm ask-copy" data-copy-text={link}><Mi n="kopiraj" />Kopiraj</button></div>}
       <form method="post" action="/agent/mcp/new" style="margin-top:10px">
         <button class="btn btn-line btn-sm" type="submit" {...(link ? { 'data-confirm': 'Stari link prestaje da radi. Sigurno?' } : {})}>{link ? 'Napravi novi link (stari se gasi)' : 'Napravi link'}</button>
       </form>
@@ -147,7 +149,8 @@ agentRoutes.get('/agent', async (c) => {
   const week = ['pon', 'uto', 'sre', 'čet', 'pet', 'sub', 'ned'].map((l, i) => { const d = addDaysISO(monday, i); return { l, d, n: perDay.get(d) }; }).filter((x, i) => i < 5 || x.n != null);
   const added = week.reduce((s, x) => s + (x.n ?? 0), 0), top = Math.max(1, ...week.map((x) => x.n ?? 0));
   const { results: stuck } = await c.env.DB.prepare("SELECT name, last_result FROM platforms WHERE in_search = 1 AND last_result IN ('login','error') ORDER BY last_result DESC, name LIMIT 3").all<{ name: string; last_result: string }>();
-  const stale = !!last && Date.now() - Date.parse(runIso(last.started_at)) > 96 * 3600e3;
+  const live = await agentLive(c.env.DB);
+  const stale = !live.on && !!last && Date.now() - Date.parse(runIso(last.started_at)) > 96 * 3600e3;
   const firstLines = (md: string | null) => (md ?? '').split('\n').filter((l) => l.trim() && !/^\*\*Brza Gmail provera\*\*/.test(l.trim())).slice(0, 4).join('\n');
   return c.html(
     <Layout title="Agent" active="agent" user={user}>
@@ -167,7 +170,7 @@ agentRoutes.get('/agent', async (c) => {
             </div>
           </section>
           <section class="panel s7">
-            <div class="ch"><h2>Pokreni sada</h2><span class="faint">otvori pa klikni „Run now“</span></div>
+            <div class="ch"><h2>Pokreni sada</h2><span class="tag ag-live" data-agent-live={live.on ? '1' : '0'}><Mi n="agent" /><span data-agent-text>{live.on ? liveText(live.n) : ''}</span></span><span class="faint">otvori pa klikni „Run now“</span></div>
             <div class="rows">
               {RUN_LINKS.map(([ic, t, href, d]) => <a href={href} target="_blank" rel="noopener noreferrer" class="row"><span class="ric"><Icon n={ic} /></span><span class="rt"><b>{t}</b><span>{d}</span></span><span class="btn btn-sm"><span class="lb">Otvori</span><span class="ar"><Icon n="desno" /></span></span></a>)}
             </div>
@@ -205,6 +208,15 @@ agentRoutes.get('/agent', async (c) => {
       </div>
     </Layout>,
   );
+});
+
+/** Danas i Agent pitaju ovo dok agent radi (public/mikro.js). */
+agentRoutes.get('/agent/live', async (c) => {
+  const live = await agentLive(c.env.DB);
+  const last = live.on ? null : await c.env.DB.prepare('SELECT added FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 1').first<{ added: number }>();
+  const en = langOf(c.req.header('cookie')) === 'en'; // JSON does not pass through the translator
+  c.header('cache-control', 'no-store');
+  return c.json({ on: live.on, text: live.on ? liveText(live.n, en) : doneText(last?.added ?? 0, en) });
 });
 
 agentRoutes.get('/agent/log', async (c) => {

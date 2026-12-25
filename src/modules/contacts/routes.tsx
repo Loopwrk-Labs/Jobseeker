@@ -1,3 +1,4 @@
+import { Mi } from '../../views/icon';
 import { Hono } from 'hono';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
@@ -206,7 +207,7 @@ contactRoutes.get('/contacts/:id', async (c) => {
             <details class="panel danger-zone">
               <summary>Obriši kontakt</summary>
               <form method="post" action={`/contacts/${id}/delete`} style="margin-top:12px" onsubmit="return confirm('Obrisati kontakt i njegovu istoriju?')">
-                <button type="submit" class="btn btn-danger btn-sm" style="width:100%;justify-content:center">Obriši</button>
+                <button type="submit" class="btn btn-danger btn-sm" style="width:100%;justify-content:center"><Mi n="obrisi" />Obriši</button>
               </form>
             </details>
           </div>

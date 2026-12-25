@@ -2,7 +2,7 @@ import type { FC } from 'hono/jsx';
 import type { SessionUser } from '../types';
 import { BrandLogo } from './logo';
 import { initials } from './helpers';
-import { Icon, type IconName } from './icon';
+import { Icon, type IconName, Mi } from './icon';
 import { Legend } from './legend';
 import { ImpBar } from '../modules/auth/impersonate';
 
@@ -54,7 +54,7 @@ const Meta: FC<{ title: string }> = ({ title }) => (
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
     <link rel="stylesheet" href={FONTS} />
-    <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('js-private')==='1')document.documentElement.setAttribute('data-private','')}catch(e){}" }} />
+    <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('js-private')==='1')document.documentElement.setAttribute('data-private','')}catch(e){}document.documentElement.classList.add('js-draw')" }} />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/jobseeker.css" />
   </>
@@ -66,6 +66,7 @@ export const Head: FC<{ title: string }> = ({ title }) => (
     <script src="/ui.js" defer></script>
     <script src="/copy.js" defer></script>
     <script src="/pwa.js" defer></script>
+    <script src="/mikro.js" defer></script>
     <script src="/seamless.js" defer></script>
   </head>
 );
@@ -134,7 +135,7 @@ function Tools({ user }: { user: SessionUser }) {
         <button type="submit" name="theme" value="light" class="rnd to-l" aria-label="Svetla tema" data-tip="Svetla tema"><Icon n="sunce" /></button>
       </form>
       <details class="pop notif-pop" id="pushBox">
-        <summary class="rnd" aria-label="Notifikacije" data-tip="Notifikacije"><Icon n="zvono" /></summary>
+        <summary class="rnd" aria-label="Notifikacije" data-tip="Notifikacije"><Mi n="zvono" /></summary>
         <div class="pop-card notif-card">
           <b>Notifikacije na ovom uređaju</b>
           <div class="faint">Intervju, odbijenica, ponuda, novi oglasi, 1 h pre intervjua i jutarnji pregled u 8h. Na iPhone-u prvo dodaj Jobseeker na početni ekran (Safari → Share → Add to Home Screen).</div>
@@ -163,7 +164,7 @@ function Tools({ user }: { user: SessionUser }) {
           <button type="button" data-legend-open><Icon n="upit" /><span>Legenda</span><em>?</em></button>
           <a href="/how"><Icon n="kako" />Kako radi</a>
           <a href="/settings"><Icon n="mreza" />Sve stranice</a>
-          <form method="post" action="/logout"><button type="submit"><Icon n="izlaz" />Odjava</button></form>
+          <form method="post" action="/logout"><button type="submit"><Mi n="izlaz" />Odjava</button></form>
         </div>
       </details>
     </div>

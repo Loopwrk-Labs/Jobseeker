@@ -7,7 +7,7 @@ const P = {
   oglasi: 'M4 8.5h16v10H4zM9 8.5V6h6v2.5M4 13h16',
   kal: 'M5 6.5h14v12.5H5zM5 11h14M9 4v4M15 4v4',
   ja: 'M12 11.5a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2zM5 20c.6-3.7 3.4-5.8 7-5.8s6.4 2.1 7 5.8',
-  agent: 'M6 9h12v9.5H6zM12 9V5.5M9.7 13v1M14.3 13v1M3.5 12.5v3M20.5 12.5v3',
+  agent: 'M8.6 9h6.8a2.6 2.6 0 0 1 2.6 2.6V16a2.6 2.6 0 0 1-2.6 2.6H8.6A2.6 2.6 0 0 1 6 16v-4.4A2.6 2.6 0 0 1 8.6 9zM12 9V6M9.7 13v1.4M14.3 13v1.4M3.5 12.6v2.6M20.5 12.6v2.6',
   kako: 'M7 7.5a2 2 0 1 0 0-.01M17 7.5a2 2 0 1 0 0-.01M12 18a2 2 0 1 0 0-.01M8.6 7.5h6.8M8 9.2l3 5.2M16 9.2l-3 5.2',
   traz: 'M11 17.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM16 16l4 4',
   mesec: 'M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z',
@@ -36,7 +36,7 @@ const P = {
   oblak: 'M7.5 18a4 4 0 0 1-.4-8 5.2 5.2 0 0 1 10-.6A4.3 4.3 0 0 1 17 18z',
   vise: 'M6 12h.01M12 12h.01M18 12h.01',
   olovka: 'M5 19l1-4L15.5 5.5l3 3L9 18zM13.5 7.5l3 3',
-  kopiraj: 'M9 9h10v10H9zM5 15V5h10',
+  kopiraj: 'M5 15V5h10M11 9h6.5a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2z',
   korpa: 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12',
   upload: 'M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14',
   download: 'M12 5v11M7.5 11.5 12 16l4.5-4.5M5 19h14',
@@ -55,6 +55,9 @@ const P = {
   knjiga: 'M5 5h5.5a1.5 1.5 0 0 1 1.5 1.5V19a2 2 0 0 0-2-1.5H5zM19 5h-5.5A1.5 1.5 0 0 0 12 6.5V19a2 2 0 0 1 2-1.5h5z',
   novac: 'M4 7h16v10H4zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM7 10v.01M17 14v.01',
   filter: 'M5 7h14M8 12h8M10.5 17h3',
+  izmeni: 'M4.5 17l.9-3.6L13 5.8l2.7 2.7L8.1 16.1zM5 20.3h13',
+  otvori: 'M9 6.5H6V18h11.5v-3M13 5h6v6M19 5l-8.5 8.5',
+  obrisi: 'M7 9l.9 10.5h8.2L17 9M10.3 12v4.5M13.7 12v4.5M5 7h14M10 7V5h4v2',
   istorija: 'M5 12a7 7 0 1 0 2.2-5.1M5 5v3.5h3.5M12 8.5V12l2.5 1.5',
 } as const;
 export type IconName = keyof typeof P;
@@ -62,6 +65,11 @@ export type IconName = keyof typeof P;
 export const iconSvg = (n: IconName, w = 1.7) =>
   `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 export const Icon = ({ n, w }: { n: IconName; w?: number }) => raw(iconSvg(n, w));
+
+/** Ikonice koje umeju da se pomere (pokret je u public/mikro.js, pod istim nazivom). */
+export type MovingIcon = 'posalji' | 'download' | 'izmeni' | 'kopiraj' | 'obrisi' | 'otvori' | 'izlaz' | 'zvono' | 'agent';
+/** Dugme sa ovom ikonicom: na prelaz ili dodir pomeri se jednom. */
+export const Mi = ({ n }: { n: MovingIcon }) => <span class="mi" data-mi={n}>{raw(iconSvg(n))}</span>;
 
 /** Krug koji se puni kroz faze: prazan = za pregled, pun = ponuda, precrtan = odbijeno. */
 const FILL: Record<JobStatus, string> = {

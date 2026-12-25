@@ -1,3 +1,4 @@
+import { Mi } from '../../views/icon';
 import { Hono } from 'hono';
 import type { Env, SessionUser, JobRow } from '../../types';
 import { addEvent } from '../jobs/service';
@@ -77,7 +78,7 @@ export function RejectionPanel({ job, r, rounds }: { job: JobRow; r: RejectionRo
         <label class="k" for="rej-reply">Tvoj odgovor (engleski, direktan ton)</label>
         <textarea id="rej-reply" name="reply" rows={12}>{reply}</textarea>
         <div class="inline-actions" style="margin-top:8px">
-          <button type="button" class="btn btn-solid btn-sm" data-copy="rej-reply">Kopiraj odgovor</button>
+          <button type="button" class="btn btn-solid btn-sm" data-copy="rej-reply"><Mi n="kopiraj" />Kopiraj odgovor</button>
           <button type="submit" class="btn btn-line btn-sm">Sačuvaj</button>
           <button type="submit" class="btn btn-line btn-sm" formaction={`/jobs/${job.id}/rejection/template`}>Vrati šablon</button>
         </div>

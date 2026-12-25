@@ -1,3 +1,4 @@
+import { Mi } from '../views/icon';
 // Links that open Claude with a ready-made request. The app cannot start a
 // Claude task by itself, so a button opens claude.ai with the message typed
 // in; Alex only presses Enter. The same text is copyable as a fallback.
@@ -76,7 +77,7 @@ export function AskClaude({ prompt, label, solid = false }: { prompt: string; la
         {label} ↗
       </a>
       <button type="button" class="btn btn-line btn-sm ask-copy" data-copy-text={prompt} title="Kopiraj poruku za Claude">
-        Kopiraj
+        <Mi n="kopiraj" />Kopiraj
       </button>
     </span>
   );

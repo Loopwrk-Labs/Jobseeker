@@ -49,6 +49,8 @@
     var btn = e.submitter || form.querySelector('[type=submit]');
     if (btn) { btn.disabled = true; btn.dataset.label = btn.innerHTML; if (btn.dataset.busy) btn.textContent = btn.dataset.busy; }
     document.documentElement.classList.add('js-busy');
+    document.dispatchEvent(new CustomEvent('js:busy'));
+    var sentAt = Date.now();
     fetch(a.href, { method: 'POST', body: fd, credentials: 'same-origin', redirect: 'follow' })
       .then(function (r) {
         var ct = r.headers.get('content-type') || '';
@@ -57,14 +59,17 @@
           var dest = new URL(r.url);
           if (/^\/login/.test(dest.pathname)) { location.href = r.url; return; }
           var samePage = dest.pathname === location.pathname;
+          // Kvačica na Danas stigne da se iscrta pre nego što se lista zameni.
+          var hold = window.jsHold ? window.jsHold(form, btn, sentAt) : 0;
+          if (hold) return new Promise(function (go) { setTimeout(function () { swap(html, r.url, samePage); go(); }, hold); });
           swap(html, r.url, samePage);
         });
       })
       .catch(function () {
         toast('Nije sačuvano: veza je prekinuta. Pokušaj ponovo.', 'err');
-        if (btn) { btn.disabled = false; btn.innerHTML = btn.dataset.label; }
+        if (btn) { btn.disabled = false; btn.classList.remove('done'); btn.innerHTML = btn.dataset.label; }
       })
-      .finally(function () { document.documentElement.classList.remove('js-busy'); });
+      .finally(function () { document.documentElement.classList.remove('js-busy'); document.dispatchEvent(new CustomEvent('js:idle')); });
   });
 
   window.addEventListener('popstate', function () { location.reload(); });
@@ -149,7 +154,7 @@
     var fd = new FormData();
     fd.append('status', col.dataset.status);
     fetch('/jobs/' + d.card.dataset.id + '/status', { method: 'POST', body: fd, credentials: 'same-origin' })
-      .then(function (r) { if (!r.ok) throw 0; toast('Status: <b>' + col.querySelector('.col-head .t').textContent + '</b>'); })
+      .then(function (r) { if (!r.ok) throw 0; document.dispatchEvent(new CustomEvent('js:dropped', { detail: { col: col, status: col.dataset.status } })); toast('Status: <b>' + col.querySelector('.col-head .t').textContent + '</b>'); })
       .catch(function () { from.querySelector('.col-body').prepend(d.card); bump(col, -1); bump(from, 1); toast('Status nije sačuvan.', 'err'); });
   }
   document.addEventListener('pointerup', end);
@@ -175,7 +180,8 @@
     var el = document.createElement('div');
     el.className = 'sp-wrap';
     el.innerHTML = '<div class="sp-backdrop"></div><aside class="sp' + (a.hasAttribute('data-panel-wide') || sel === 'cv' ? ' wide' : '') + '" role="dialog" aria-modal="true">' +
-      '<header class="sp-head"><b></b><span class="sp-actions"></span><button type="button" class="sp-x" aria-label="Zatvori"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="sp-body"><div class="sp-load">Učitavam…</div></div></aside>';
+      '<header class="sp-head"><b></b><span class="sp-actions"></span><button type="button" class="sp-x" aria-label="Zatvori"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="sp-body"><div class="sp-load"><span class="mi-load"></span>Učitavam</div></div></aside>';
+    if (window.jsMi) el.querySelector('.mi-load').innerHTML = window.jsMi.svg('pisese');
     el.querySelector('.sp-head b').textContent = a.getAttribute('data-panel-title') || (sel === 'cv' ? 'CV za ovaj oglas' : a.textContent.trim());
     document.body.appendChild(el);
     panel = el;
@@ -185,7 +191,7 @@
     el.querySelector('.sp-x').onclick = close;
     var body = el.querySelector('.sp-body');
     if (sel === 'cv') {
-      el.querySelector('.sp-actions').innerHTML = '<a class="btn btn-go btn-sm" target="_blank" rel="noopener" href="' + url.pathname + '.pdf">Preuzmi PDF</a>';
+      el.querySelector('.sp-actions').innerHTML = '<a class="btn btn-go btn-sm" target="_blank" rel="noopener" href="' + url.pathname + '.pdf"><span class="mi" data-mi="download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v11M7.5 11.5 12 16l4.5-4.5M5 19h14"/></svg></span>Preuzmi PDF</a>';
     } else {
       el.querySelector('.sp-actions').innerHTML = '<a class="btn btn-line btn-sm" href="' + url.pathname + url.search + hash + '">Otvori celo</a>';
     }

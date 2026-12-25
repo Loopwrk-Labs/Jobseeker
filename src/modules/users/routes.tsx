@@ -1,3 +1,4 @@
+import { Mi } from '../../views/icon';
 import { Hono } from 'hono';
 import type { Env, SessionUser } from '../../types';
 import { Door, Layout } from '../../views/layout';
@@ -83,7 +84,7 @@ userRoutes.get('/users', async (c) => {
                 <div class="us-row">
                   <div class="us-who"><b>{i.name ?? 'Bez imena'}</b><span class="faint">napravljena {fmtDateTime(i.created_at)}, mesto {i.db.replace('DB_U', '')}</span></div>
                   <input readonly value={link} onclick="this.select()" class="us-link" />
-                  <button type="button" class="btn btn-solid btn-sm" data-copy-text={link}>Kopiraj</button>
+                  <button type="button" class="btn btn-solid btn-sm" data-copy-text={link}><Mi n="kopiraj" />Kopiraj</button>
                   <form method="post" action={`/users/invite/${i.token}/revoke`} data-full><button type="submit" class="btn btn-sm " data-confirm="Sigurno?">Povuci</button></form>
                 </div>
               );
@@ -112,7 +113,7 @@ userRoutes.get('/users', async (c) => {
                     )}{' '}
                     {u.db !== 'DB' && (
                       <form method="post" action={`/users/${u.id}/delete`} data-full style="display:inline">
-                        <button type="submit" class="btn btn-sm " data-confirm="Obriši nalog i sve podatke?" title="Briše nalog, sesije i celu bazu ovog testera. Ne može da se vrati.">Obriši</button>
+                        <button type="submit" class="btn btn-sm " data-confirm="Obriši nalog i sve podatke?" title="Briše nalog, sesije i celu bazu ovog testera. Ne može da se vrati."><Mi n="obrisi" />Obriši</button>
                       </form>
                     )}
                   </td>

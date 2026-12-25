@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
-import { Icon } from '../../views/icon';
+import { Icon, Mi } from '../../views/icon';
 import { Flash, fmtDateTime, InkNote } from '../../views/helpers';
 import { renderMarkdown } from '../../lib/markdown';
 import { getSetting, setSetting } from '../settings/service';
@@ -52,7 +52,7 @@ function settingPage(key: 'profile' | 'procedure') {
               <h3>{sec.title}</h3>
               <span class="inline-actions">
                 {data && <span class="faint">izmenjeno {fmtDateTime(data.updated_at)}</span>}
-                {!editing && <a href={`${pg.path}?edit=${editKey}#${key}`} class="btn btn-line btn-sm">Izmeni</a>}
+                {!editing && <a href={`${pg.path}?edit=${editKey}#${key}`} class="btn btn-line btn-sm"><Mi n="izmeni" />Izmeni</a>}
               </span>
             </div>
             <p class="lead">{sec.hint}</p>
@@ -141,7 +141,7 @@ profileRoutes.get('/profile', async (c) => {
   const stale = cv && data && Date.parse(cv.updated_at.replace(' ', 'T') + 'Z') > Date.parse(data.updated_at.replace(' ', 'T') + 'Z');
   return c.html(
     <Layout title="Profil" active="profile" user={user}>
-      <Topbar right={<a href="/profile?edit=profile" class="btn btn-go btn-sm">Izmeni profil</a>} />
+      <Topbar right={<a href="/profile?edit=profile" class="btn btn-go btn-sm"><Mi n="izmeni" />Izmeni profil</a>} />
       {raw(`<script>if(location.hash==='#procedure')location.replace('/procedure')</script>`)}
       <div class="content pf">
         {ok && <Flash>Sačuvano. Agent koristi novu verziju od sledećeg pokretanja.</Flash>}

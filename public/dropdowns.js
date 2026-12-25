@@ -131,9 +131,8 @@ document.addEventListener('click', function (e) {
   if (!b) return;
   if (b.classList.contains('armed')) return;
   e.preventDefault(); e.stopPropagation();
-  var orig = b.textContent;
-  b.classList.add('armed'); b.textContent = b.getAttribute('data-confirm');
-  setTimeout(function () { b.classList.remove('armed'); b.textContent = orig; }, 4000);
+  b.classList.add('armed'); var back = window.jsLabel(b, b.getAttribute('data-confirm'));
+  setTimeout(function () { b.classList.remove('armed'); back(); }, 4000);
 }, true);
 
 /* "Nazad" on a job page goes back to where you came from (Danas, Kalendar, the same Kanban column…). */

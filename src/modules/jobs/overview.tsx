@@ -17,7 +17,7 @@ import { parseSteps } from '../../lib/mailfmt';
 import { MailCard, type EmailRow } from '../emails/routes';
 import type { GapReport } from '../../lib/gaps';
 import { gapLine } from './gapsView';
-import { FitRing, Icon as Ico } from '../../views/icon';
+import { FitRing, Icon as Ico, Mi } from '../../views/icon';
 
 type CvSrc = { markdown: string; origin: string; versionName: string | null } | null;
 
@@ -98,7 +98,7 @@ export function ReadyHero({ job, pkg, cvSrc, ats, gap, link }: { job: JobRow; pk
         {items.map((x) => <li><Ico n={x.tone === 'good' ? 'ok' : x.tone === 'bad' ? 'x' : 'upozorenje'} /><span><b>{x.t}</b>{x.d && <span class="d">{x.d}</span>}</span></li>)}
       </ul>
       <div class="hero-actions">
-        {link && <a href={link} target="_blank" rel="noopener noreferrer" class="btn">Otvori oglas i prijavi se ↗</a>}
+        {link && <a href={link} target="_blank" rel="noopener noreferrer" class="btn"><Mi n="otvori" />Otvori oglas i prijavi se</a>}
         <form method="post" action={`/jobs/${id}/status`}><button type="submit" name="status" value="applied" class="btn btn-line">Označi kao prijavljen</button></form>
         <a href="#ukloni" class="btn btn-line" onclick="document.getElementById('ukloni').open=true">Preskoči oglas</a>
       </div>
@@ -121,7 +121,7 @@ export function ReviewHero({ job, link, gap }: { job: JobRow; link: string | nul
       <div class="hero-actions">
         <form method="post" action={`/jobs/${job.id}/status`}><button type="submit" name="status" value="ready" class="btn">Da, pripremi prijavu</button></form>
         {!job.cv_tailored && (cvPending(job) ? <span class="cvreq-wait big"><i></i>Agent pravi prilagođen CV</span> : <form method="post" action={`/jobs/${job.id}/cv-request`}><button type="submit" class="btn btn-line" data-busy="Šaljem…">Napravi prilagođen CV</button></form>)}
-        {link && <a href={link} target="_blank" rel="noopener noreferrer" class="btn btn-line">Otvori oglas ↗</a>}
+        {link && <a href={link} target="_blank" rel="noopener noreferrer" class="btn btn-line"><Mi n="otvori" />Otvori oglas</a>}
         <a href="#ukloni" class="btn btn-line" onclick="document.getElementById('ukloni').open=true">Ne, izbaci</a>
       </div>
     </div>

@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import type { Env, SessionUser, RunRow, JobRow } from '../types';
 import { Layout } from '../views/layout';
 import { fmtDate, Flash } from '../views/helpers';
-import { Icon } from '../views/icon';
+import { Icon, Mi } from '../views/icon';
+import { agentLive, liveText } from '../lib/agentLive';
 import { First, Row, Loop, Flow, Agenda, type Action, type Ahead } from './dashboardView';
 import { statusCounts, followUpsDue, listJobs, setStatus, addEvent } from './jobs/service';
 import { upcomingInterviews } from './calendar/service';
@@ -95,7 +96,8 @@ dashboardRoutes.get('/', async (c) => {
   // Monday of the current Belgrade week (correct in summer time too).
   const todayB = todayISO();
   const monday = addDaysISO(todayB, -((new Date(todayB + 'T12:00:00Z').getUTCDay() + 6) % 7));
-  const [goalRow, appliedWeek, agentDays, ahead] = await Promise.all([
+  const [live, goalRow, appliedWeek, agentDays, ahead] = await Promise.all([
+    agentLive(db),
     db.prepare("SELECT value FROM app_settings WHERE key = 'weekly_goal'").first<{ value: string }>(),
     db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE applied_at >= ?').bind(monday).first<{ n: number }>(),
     db.prepare("SELECT DISTINCT date(started_at, '+1 hour') AS d FROM agent_runs WHERE started_at >= ?").bind(belgradeDayStartUtc(monday)).all<{ d: string }>(),
@@ -209,6 +211,8 @@ dashboardRoutes.get('/', async (c) => {
   const greet = hour < 12 ? 'Dobro jutro' : hour < 18 ? 'Dobar dan' : 'Dobro veče';
   const runAge = lastRun ? daysSince(lastRun.started_at) : null;
 
+  const hot = actions.find((a) => a.waits);
+  if (hot) hot.hot = true;
   const [next, ...rest] = actions;
   const lede = (() => {
     const parts: string[] = [];
@@ -246,7 +250,7 @@ dashboardRoutes.get('/', async (c) => {
 
   return c.html(
     <Layout title="Danas" active="dashboard" user={user}>
-      <div class="content danas">
+      <div class="content danas" data-novo={actions.filter((a) => a.waits && a.key).map((a) => a.key).join(' ')}>
         {firedMsg && <Flash>{firedMsg}</Flash>}
         {doneMsg && <Flash>{doneMsg}</Flash>}
         {welcome && <Flash>{welcome}</Flash>}
@@ -257,10 +261,10 @@ dashboardRoutes.get('/', async (c) => {
             <h1>{greet}, <span data-pii>{vocative(user.name.split(' ')[0])}</span></h1>
             <p>{lede}</p>
           </div>
-          <a href="/agent/log" class="btn btn-sm" data-tip={lastRun ? `${lastRun.added} novih oglasa, ${lastRun.updated} promena. Otvori dnevnik.` : 'Otvori dnevnik'}>
-            {runAge != null && runAge > 1 && <span class="reddot"></span>}
-            <Icon n="agent" />
-            {lastRun ? `Agent je radio ${agoDay(lastRun.started_at)}, ${lastRun.added} ${plural(lastRun.added, 'nov', 'nova', 'novih')}` : 'Agent još nije radio'}
+          <a href="/agent/log" class="btn btn-sm" data-agent-live={live.on ? '1' : '0'} data-tip={lastRun ? `${lastRun.added} novih oglasa, ${lastRun.updated} promena. Otvori dnevnik.` : 'Otvori dnevnik'}>
+            {!live.on && runAge != null && runAge > 1 && <span class="reddot"></span>}
+            <Mi n="agent" />
+            <span data-agent-text>{live.on ? liveText(live.n) : lastRun ? `Agent je radio ${agoDay(lastRun.started_at)}, ${lastRun.added} ${plural(lastRun.added, 'nov', 'nova', 'novih')}` : 'Agent još nije radio'}</span>
           </a>
         </header>
 

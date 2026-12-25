@@ -106,7 +106,7 @@
     };
     rec.onend = function () { if (activeBtn) { activeBtn.classList.remove('rec'); activeBtn.innerHTML = MIC + 'Pričaj'; } rec = null; };
     try { rec.start(); } catch (e) { return; }
-    if (activeBtn) { activeBtn.classList.add('rec'); activeBtn.textContent = '⏹ Kraj'; }
+    if (activeBtn) { activeBtn.classList.add('rec'); activeBtn.innerHTML = (window.jsMi ? window.jsMi.svg('slusa') : MIC) + 'Kraj'; }
   }
 
   form.addEventListener('click', function (e) {

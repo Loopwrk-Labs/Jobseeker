@@ -1,3 +1,4 @@
+import { Mi } from '../../views/icon';
 import { Hono } from 'hono';
 import type { Env, SessionUser, PlatformRow } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
@@ -327,7 +328,7 @@ platformRoutes.get('/platforms/:id', async (c) => {
           </table></div>
         </div>
         <form method="post" action={`/platforms/${p.id}/delete`} class="pf-del" data-confirm={`Obrisati ${p.name}? Oglasi ostaju, samo gube vezu sa platformom.`}>
-          <button class="btn btn-line btn-sm" type="submit">Obriši platformu</button>
+          <button class="btn btn-line btn-sm" type="submit"><Mi n="obrisi" />Obriši platformu</button>
         </form>
       </div>
     </Layout>,

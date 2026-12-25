@@ -43,6 +43,7 @@ form{margin:0}
 .pop>summary.more{list-style:none;cursor:pointer}
 .pop>summary::-webkit-details-marker{display:none}
 .pop-card.goal{width:250px;padding:18px}
+@media (max-width:760px){.pop-card.goal{position:absolute;left:auto;right:0;top:calc(100% + 10px)}}
 .goal label{display:block;margin-bottom:8px;color:var(--ink-dim)}
 .goal div{display:flex;gap:8px}
 .goal input{width:100%;min-width:0}
@@ -330,7 +331,9 @@ a.chip-s:hover,.ref-chip:hover,.ml-score:hover{color:var(--ink)}
 .sp-body .layout{display:block}
 .sp-body .job-head h1{font-size:2.1rem}
 .sp-body .job-head-main{flex-basis:300px}
-.sp-load{color:var(--ink-faint);padding:40px 0;text-align:center}
+.sp-load{color:var(--ink-faint);padding:64px 0;text-align:center}
+.mi-load{display:block;color:var(--ink);margin-bottom:12px}
+.mi-load svg{width:44px;height:44px}
 .sp-cv{background:#f4f4f2;color:#0b0b0c;border-radius:24px;padding:14px}
 
 @media (max-width:1080px){
@@ -719,6 +722,8 @@ a.who:hover b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 .week{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;margin-top:18px}
 .wd5{display:flex;flex-direction:column;align-items:center;gap:9px;color:var(--ink-dim)}
 .wd5 b{font-weight:550}
+.ag-live[data-agent-live="0"]:not(.zavrsio){display:none}
+.ag-live[data-agent-live="1"]~.faint{display:none}
 .tube{width:100%;max-width:74px;height:210px;border-radius:37px;background:var(--glass);display:flex;align-items:flex-end;padding:5px}
 .tube i{display:grid;place-items:start center;width:100%;border-radius:32px;background:var(--t1);color:var(--ink);font:500 1.25rem/1 var(--disp);font-style:normal;padding-top:14px}
 .tube i.k{background:var(--ink);color:var(--on-ink)}
@@ -868,7 +873,8 @@ a.who:hover b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 .pe-talk{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 15px 0 12px;border:0;border-radius:99px;background:var(--glass);color:var(--ink);font-weight:550;font-size:.91rem}
 .pe-talk svg{width:17px;height:17px}
 .pe-talk:hover{background:var(--glass-strong)}
-.pe-talk.rec{color:#fff;background:var(--accent);animation:blinkrec 1.2s infinite}
+.pe-talk.rec{color:var(--on-ink);background:var(--ink)}
+.pe-talk.rec svg{width:22px;height:22px}
 @keyframes blinkrec{50%{opacity:.6}}
 .pe-talkpop{margin-top:14px;border-radius:24px;padding:16px 18px;background:var(--glass)}
 .tp-h{display:flex;align-items:center;justify-content:space-between;gap:8px}

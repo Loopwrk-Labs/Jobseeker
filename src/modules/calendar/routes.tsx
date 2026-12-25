@@ -4,7 +4,7 @@ import type { Env, SessionUser, JobStatus } from '../../types';
 import { STATUSES, STATUS_LABEL } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
 import { Flash, safeUrl } from '../../views/helpers';
-import { Icon, StageMark, type IconName } from '../../views/icon';
+import { Icon, StageMark, type IconName, Mi } from '../../views/icon';
 import { Line, mondayOf, MONTHS, WD, type LineJob } from './lineView';
 import { localToUtc, utcToLocal, fmtWhen } from '../../lib/tz';
 import { upcomingInterviews, pastInterviews, icsToken, buildIcs, allInterviews, extrasFor, avgRating, RATINGS, FEELINGS, type InterviewRow, type FeedbackRow, type RecordingRow } from './service';
@@ -54,12 +54,12 @@ export function InterviewItem({ r, showJob = true, back, fb, rec }: { r: Intervi
       </div>
       <div class="iv-actions">
         <details class="iv-edit">
-          <summary class="btn btn-line btn-sm">Izmeni</summary>
+          <summary class="btn btn-line btn-sm"><Mi n="izmeni" />Izmeni</summary>
           <InterviewForm r={r} back={back} />
         </details>
         <form method="post" action={`/interviews/${r.id}/delete`} onsubmit="return confirm('Obrisati intervju?')">
           <input type="hidden" name="back" value={back} />
-          <button class="btn btn-line btn-sm" type="submit">Obriši</button>
+          <button class="btn btn-line btn-sm" type="submit"><Mi n="obrisi" />Obriši</button>
         </form>
       </div>
     </div>
@@ -488,7 +488,7 @@ export async function CalendarConnections({ db, origin, badge, note, masked }: {
           </ol>
           <div class="ics-row">
             <input readonly value={feed} id="icsUrl" onclick="this.select()" />
-            <button type="button" class="btn btn-solid btn-sm" data-copy-text={feed}>Kopiraj link</button>
+            <button type="button" class="btn btn-solid btn-sm" data-copy-text={feed}><Mi n="kopiraj" />Kopiraj link</button>
           </div>
           <div class="faint" style="font-size:.9rem;margin-top:6px">Link je tajan: ko ga ima, vidi tvoje intervjue. Za iPhone: Settings → Calendar → Accounts → Add Subscribed Calendar.</div>
         </div>
@@ -507,7 +507,7 @@ export async function CalendarConnections({ db, origin, badge, note, masked }: {
                       <span>{l.title ?? 'Snimak'} <span class="faint mono" style="font-size:.9rem">{l.started_at ? fmtWhen(l.started_at) : ''}</span></span>
                       <select name="interview_id"><option value="">Poveži sa intervjuom…</option>{linkable.map((x) => <option value={x.id}>{fmtWhen(x.starts_at)} · {x.company ?? x.title}</option>)}</select>
                       <button class="btn btn-line btn-sm" type="submit">Poveži</button>
-                      <button class="btn btn-line btn-sm" type="submit" formaction={`/recordings/${l.id}/delete`}>Ukloni</button>
+                      <button class="btn btn-line btn-sm" type="submit" formaction={`/recordings/${l.id}/delete`}><Mi n="obrisi" />Ukloni</button>
                     </form>
                   ))}
                 </div>

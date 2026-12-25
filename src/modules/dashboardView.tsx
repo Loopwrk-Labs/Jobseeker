@@ -17,6 +17,8 @@ export interface Action {
   primary?: boolean;
   /** Red dot: this one waits for the user now. */
   waits?: boolean;
+  /** The most urgent of them: its dot pulses. Set for one card only. */
+  hot?: boolean;
   /** Interview start (ISO, UTC): the first card counts down to it. */
   at?: string;
   /** A number worth showing large when this card is the first one. */
@@ -71,7 +73,7 @@ export function First({ a }: { a: Action }) {
     <section class="tus first s8" aria-label="Prvo ovo">
       <div class="first-m">
         <div class="first-t">
-          <span class="tag"><Icon n={icon} />{label}</span>
+          <span class="tag">{a.hot && <span class="reddot puls"></span>}<Icon n={icon} />{label}</span>
           <div><h2 data-pii>{a.title}</h2>{a.sub && <p data-pii>{a.sub}</p>}</div>
           <div class="first-a"><a href={a.href} class="btn" {...peek(a.href, a.title)}>{a.cta}</a><Done a={a} /></div>
         </div>
@@ -84,7 +86,7 @@ export function First({ a }: { a: Action }) {
 
 export const Row = ({ a }: { a: Action }) => (
   <div class="row">
-    <span class="ric"><Icon n={KIND[a.kind][1]} />{a.waits && <span class="reddot"></span>}</span>
+    <span class="ric"><Icon n={KIND[a.kind][1]} />{a.waits && <span class={a.hot ? 'reddot puls' : 'reddot'}></span>}</span>
     <span class="rt"><b data-pii>{a.title}</b>{a.sub && <span data-pii>{a.sub}</span>}</span>
     <a href={a.href} class={`btn btn-sm${a.primary ? ' btn-go' : ''}`} aria-label={`${a.cta}: ${a.title}`} {...peek(a.href, a.title)}><span class="lb">{a.cta}</span><span class="ar"><Icon n="desno" /></span></a>
     <Done a={a} />
@@ -94,9 +96,11 @@ export const Row = ({ a }: { a: Action }) => (
 /** Dva spojena kruga kao „oo“ u logotipu: levi su tvoje prijave, desni dani u kojima je agent radio. */
 export function Loop({ sent, goal, days, workdays }: { sent: number; goal: number; days: number; workdays: number }) {
   const R = 66, pt = (cx: number, a: number) => `${(cx + R * Math.cos((a * Math.PI) / 180)).toFixed(2)} ${(88 + R * Math.sin((a * Math.PI) / 180)).toFixed(2)}`;
-  const arc = (cx: number, a0: number, a1: number, c: string, w = 17, cap = false) => `<path d="M${pt(cx, a0)}A${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${pt(cx, a1)}" fill="none" stroke="${c}" stroke-width="${w}"${cap ? ' stroke-linecap="round"' : ''}/>`;
+  const arc = (cx: number, a0: number, a1: number, c: string, w = 17, cap = false, draw = '') => `<path${draw} d="M${pt(cx, a0)}A${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${pt(cx, a1)}" fill="none" stroke="${c}" stroke-width="${w}"${cap ? ' stroke-linecap="round"' : ''}/>`;
   const ring = (cx: number, c: string, w = 17) => `<circle cx="${cx}" cy="88" r="${R}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
-  const part = (cx: number, f: number, c: string) => (f <= 0 ? '' : f >= 1 ? ring(cx, c) : arc(cx, -90, -90 + 360 * f, c, 17, true));
+  // Pri otvaranju se krug iscrta od vrha (lpd, style.css); deo preko drugog kruga kreće kad glavni luk stigne do njega.
+  const T = 0.9, lpd = (from: number, share: number) => ` pathLength="1" class="lpd" style="--md:${(T * share).toFixed(2)}s;--ml:${(T * from).toFixed(2)}s"`;
+  const part = (cx: number, f: number, c: string) => (f <= 0 ? '' : arc(cx, -90, -90 + 359.9 * Math.min(1, f), c, 17, true, lpd(0, 1)));
   const f = goal ? Math.min(1, sent / goal) : sent ? 1 : 0, g = Math.min(1, days / workdays), end = -90 + 360 * f;
   const text = (x: number, t: string) => `<text x="${x}" y="99" text-anchor="middle" font-size="${t.length > 4 ? 26 : 31}">${t}</text>`;
   return raw(
@@ -104,7 +108,7 @@ export function Loop({ sent, goal, days, workdays }: { sent: number; goal: numbe
       ring(112, 'var(--t1)') + part(112, f, 'var(--ink)') +
       ring(208, 'var(--surface)', 27) + ring(208, 'var(--t1)') + part(208, g, 'var(--t2)') +
       // The left ring passes over the right one at the lower crossing, so the two are linked.
-      arc(112, 18, 68, 'var(--surface)', 27) + (end < 70 ? arc(112, Math.max(15, end - 1), 70, 'var(--t1)') : '') + (end > 16 ? arc(112, 15, Math.min(70, end), 'var(--ink)') : '') +
+      arc(112, 18, 68, 'var(--surface)', 27) + (end < 70 ? arc(112, Math.max(15, end - 1), 70, 'var(--t1)') : '') + (end > 16 ? arc(112, 15, Math.min(70, end), 'var(--ink)', 17, false, lpd(105 / (360 * f), (Math.min(70, end) - 15) / (360 * f))) : '') +
       text(93, goal ? `${sent}/${goal}` : String(sent)) + text(227, `${days}/${workdays}`) + '</svg>',
   );
 }

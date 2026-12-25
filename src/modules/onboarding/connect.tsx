@@ -1,4 +1,4 @@
-import { Icon } from '../../views/icon';
+import { Icon, Mi } from '../../views/icon';
 /**
  * „Poveži AI“ (13.12.): the tester connects Claude or ChatGPT in three clicks, without knowing
  * anything about agents. One link for everyone (…/mcp, OAuth „Dozvoli“), then a prefilled chat
@@ -43,7 +43,7 @@ export function ConnectAI({ origin, ai, st }: { origin: string; ai: string; st: 
               <li>Otvoriće se Jobseeker: klikni <b>Dozvoli</b>.</li>
             </ol>
           )}
-          <div class="cn-link"><code>{link}</code><button type="button" class="btn btn-line btn-sm" data-copy-text={link}>Kopiraj link</button></div>
+          <div class="cn-link"><code>{link}</code><button type="button" class="btn btn-line btn-sm" data-copy-text={link}><Mi n="kopiraj" />Kopiraj link</button></div>
           <a class="btn btn-go btn-sm" href={gpt ? 'https://chatgpt.com/#settings' : 'https://claude.ai/settings/connectors'} target="_blank" rel="noopener">Otvori {gpt ? 'ChatGPT' : 'Claude'}</a>
           <p class="cn-ok" hidden={!st.connected}>Povezano{st.app ? ` (${st.app})` : ''}.</p>
         </div>

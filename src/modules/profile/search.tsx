@@ -4,7 +4,7 @@ import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
-import { Icon } from '../../views/icon';
+import { Icon, Mi } from '../../views/icon';
 import { Flash, fmtDateTime } from '../../views/helpers';
 import { renderMarkdown } from '../../lib/markdown';
 import { getSetting, setSetting } from '../settings/service';
@@ -129,7 +129,7 @@ searchRoutes.get('/search/:id', async (c) => {
             <h1>{p.title}</h1>
             <div class="sub">{p.blurb}</div>
           </div>
-          {!edit && <a href={`/search/${p.id}?edit=1`} class="btn btn-go btn-sm">Izmeni</a>}
+          {!edit && <a href={`/search/${p.id}?edit=1`} class="btn btn-go btn-sm"><Mi n="izmeni" />Izmeni</a>}
         </div>
         <nav class="pl-switch">{tabs.map((x) => <a href={`/search/${x.id}`} class={x.id === p.id ? 'on' : ''}>{x.title}</a>)}</nav>
         <div class="panel pl-doc">
@@ -153,7 +153,7 @@ searchRoutes.get('/search/:id', async (c) => {
         </div>
         {g && edit && groups.length > 1 && (
           <form method="post" action={`/search/${g.id}/delete`} style="margin-top:12px" onsubmit="return confirm('Obrisati ovu grupu? Oglasi iz nje ostaju u trackeru.')">
-            <button type="submit" class="btn btn-line btn-sm">Obriši grupu</button>
+            <button type="submit" class="btn btn-line btn-sm"><Mi n="obrisi" />Obriši grupu</button>
           </form>
         )}
       </div>
