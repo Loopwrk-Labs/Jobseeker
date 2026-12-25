@@ -11,7 +11,7 @@
  * URL: POST /mcp/<token>, token = app_settings 'mcp_token' of that database.
  */
 import { normAgent, agentFromSummary } from '../../lib/agentStats';
-import { TALK_PART, loadTalk, saveTalk, setTalkSection, talkForAgent } from '../../lib/talkTrack';
+import { TALK_PART, loadTalk, saveTalkPart, talkForAgent } from '../../lib/talkTrack';
 import { runPlanText, signedInOnly, type PlanPlatform } from '../../lib/runPlan';
 import { Hono } from 'hono';
 import type { Env } from '../../types';
@@ -719,8 +719,7 @@ async function updateProfile(db: D1Database, a: Args) {
     const t = await loadTalk(db);
     const id = Number(/\d+/.exec(title)?.[0] ?? 0);
     if (/^pri/i.test(title) && !t.stories.some((x) => x.id === id)) throw new ToolError(`Priča ${id} ne postoji.`);
-    const md = setTalkSection(t.md, title, text(4000));
-    await saveTalk(db, md);
+    if (!(await saveTalkPart(db, title, text(4000)))) throw new ToolError('Upis nije prošao, pokušaj ponovo samo za ovaj deo.');
     return { saved: true, section, title, note: 'Kad upišeš sve delove, reci korisniku da otvori Ja → Talk track.' };
   }
   if (section === 'facts') {

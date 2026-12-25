@@ -156,5 +156,15 @@ export async function loadTalk(db: D1Database): Promise<{ md: string; at: string
   const get = (k: string) => (set.results ?? []).find((r) => r.key === k);
   return { md: get('talk_track')?.value ?? '', at: get('talk_track')?.updated_at ?? null, profile: get('profile')?.value ?? '', cv: cv?.content ?? '', stories: st.results ?? [] };
 }
-export const saveTalk = (db: D1Database, md: string) =>
-  db.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('talk_track', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(md).run();
+/** Upis jednog dela. AI ume da pošalje više delova odjednom, pa upis prolazi samo ako se tekst u međuvremenu nije promenio; inače ponovo. */
+export async function saveTalkPart(db: D1Database, title: string, body: string): Promise<boolean> {
+  for (let i = 0; i < 12; i++) {
+    const row = await db.prepare("SELECT value FROM app_settings WHERE key = 'talk_track'").first<{ value: string }>();
+    const md = setTalkSection(row?.value ?? '', title, body);
+    const r = row
+      ? await db.prepare("UPDATE app_settings SET value = ?, updated_at = datetime('now') WHERE key = 'talk_track' AND value = ?").bind(md, row.value).run()
+      : await db.prepare("INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES ('talk_track', ?, datetime('now'))").bind(md).run();
+    if (r.meta.changes || md === row?.value) return true;
+  }
+  return false;
+}
