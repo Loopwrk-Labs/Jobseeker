@@ -17,19 +17,20 @@ export async function destroySession(db: D1Database, sessionId: string): Promise
   await db.prepare('DELETE FROM sessions WHERE id = ?').bind(sessionId).run();
 }
 
+/** expires_at is ISO („…T10:00:00.000Z“), so it goes through datetime(): compared as text it was valid until midnight UTC. */
 export async function loadSessionUser(db: D1Database, sessionId: string): Promise<SessionUser | null> {
   const row = await db
     .prepare(
       `SELECT u.id, u.email, u.name, u.role, u.theme, u.leads_view, COALESCE(u.db, 'DB') AS db,
               s.impersonator_id AS imp_by, s.can_edit AS imp_edit, o.name AS imp_name
        FROM sessions s JOIN users u ON u.id = s.user_id LEFT JOIN users o ON o.id = s.impersonator_id
-       WHERE s.id = ? AND s.expires_at > datetime('now')`,
+       WHERE s.id = ? AND datetime(s.expires_at) > datetime('now')`,
     )
     .bind(sessionId)
     .first<SessionUser & { imp_by: number | null; imp_edit: number | null; imp_name: string | null }>()
     .catch(async () =>
       // Pre migracije 0024 kolone ne postoje: stari upit.
-      db.prepare(`SELECT u.id, u.email, u.name, u.role, u.theme, u.leads_view, COALESCE(u.db, 'DB') AS db FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND s.expires_at > datetime('now')`).bind(sessionId).first<SessionUser & { imp_by: null; imp_edit: null; imp_name: null }>(),
+      db.prepare(`SELECT u.id, u.email, u.name, u.role, u.theme, u.leads_view, COALESCE(u.db, 'DB') AS db FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ? AND datetime(s.expires_at) > datetime('now')`).bind(sessionId).first<SessionUser & { imp_by: null; imp_edit: null; imp_name: null }>(),
     );
   if (!row) return null;
   const { imp_by, imp_edit, imp_name, ...user } = row;

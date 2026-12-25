@@ -76,6 +76,18 @@ export function addDaysISO(iso: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Whole Belgrade calendar days from a date or D1 timestamp to today; 0 for today and later. */
+export function daysSince(value: string | null | undefined, today = todayISO()): number {
+  const day = value ? (/^\d{4}-\d{2}-\d{2}$/.test(value) ? value : belgradeDayOf(value)) : '';
+  return day ? Math.max(0, Math.round((Date.parse(today) - Date.parse(day)) / 86400e3)) : 0;
+}
+
+/** Belgrade "dd.mm. (HH:MM)" and its YYYY-MM-DD day for an instant (default: now). */
+export function bgStamp(at: Date = new Date()): { stamp: string; date: string } {
+  const p = parts(at, true);
+  return { stamp: `${p.day}.${p.month}. (${p.hour === '24' ? '00' : p.hour}:${p.minute})`, date: `${p.year}-${p.month}-${p.day}` };
+}
+
 /** Offset (ms) of Belgrade from UTC at the given instant. */
 function belgradeOffsetMs(at: Date): number {
   const f = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });

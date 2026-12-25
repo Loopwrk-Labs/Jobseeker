@@ -76,12 +76,13 @@ export async function syncTesterPlatforms(main: D1Database, db: D1Database, w: T
     .all<OwnerPlatform>();
   const list = testerPlatforms(results ?? [], w);
   if (!list.length) return 0;
-  await db.prepare('DELETE FROM platforms WHERE id NOT IN (SELECT platform_id FROM jobs WHERE platform_id IS NOT NULL)').run();
-  for (let i = 0; i < list.length; i += 40) {
-    await db.batch(list.slice(i, i + 40).map((p) => db
-      .prepare(`INSERT INTO platforms (name, url, search_url, kind, account, login, access, priority, in_search, notes) VALUES (?, ?, ?, ?, 'none', 'unknown', ?, ?, ?, ?)
+  // One batch = one transaction: if the insert fails, the old list stays. „WHERE true“ separates SELECT from ON CONFLICT.
+  await db.batch([
+    db.prepare('DELETE FROM platforms WHERE id NOT IN (SELECT platform_id FROM jobs WHERE platform_id IS NOT NULL)'),
+    db.prepare(`INSERT INTO platforms (name, url, search_url, kind, account, login, access, priority, in_search, notes)
+        SELECT value ->> 'name', value ->> 'url', value ->> 'search_url', value ->> 'kind', 'none', 'unknown', value ->> 'access', value ->> 'priority', value ->> 'in_search', value ->> 'notes' FROM json_each(?) WHERE true
         ON CONFLICT(name) DO UPDATE SET url = excluded.url, search_url = excluded.search_url, kind = excluded.kind, account = 'none', login = 'unknown', access = excluded.access, priority = excluded.priority, in_search = excluded.in_search, notes = excluded.notes`)
-      .bind(p.name, p.url, p.search_url, p.kind, p.access, p.priority, p.in_search, p.notes)));
-  }
+      .bind(JSON.stringify(list)),
+  ]);
   return list.filter((p) => p.in_search).length;
 }

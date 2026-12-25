@@ -1336,7 +1336,7 @@ button.calc-card:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
 .ob-more textarea{width:100%;margin-top:6px}
 .ob-nav{display:flex;justify-content:space-between;gap:12px;margin-top:26px}
 .ob-nav .btn{min-height:50px;padding:0 28px}
-.ob-skip{display:block;text-align:center;margin-top:18px;color:var(--ink-dim);text-decoration:underline;text-underline-offset:3px}
+.ob-skip{display:block;margin:18px auto 0;padding:8px 12px;border:0;background:none;font:inherit;cursor:pointer;text-align:center;color:var(--ink-dim);text-decoration:underline;text-underline-offset:3px}
 .ob-gl{font-weight:550;margin:20px 0 10px}
 .ob-grp{padding:18px 20px 6px;border-radius:26px;background:var(--surface-2);margin-bottom:10px}
 .ob-group{margin-bottom:18px}

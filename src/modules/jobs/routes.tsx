@@ -1,7 +1,6 @@
 import { OfferMoment, markOfferSeen, unseenOffer } from '../../lib/offer';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
-import { FOLLOW_UP_DAYS } from '../../types';
 import type { Env, SessionUser, JobRow, JobStatus } from '../../types';
 import { STATUSES, STATUS_LABEL, STATUS_COLOR, LEVEL_LABEL, SOURCE_LABEL, isStatus, isLevel } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
@@ -44,6 +43,8 @@ import {
   updateJob,
   setStatus,
   setFollowUp,
+  markFollowUpSent,
+  markAppliedOn,
   addEvent,
   listEvents,
   getPackage,
@@ -673,10 +674,7 @@ async function importLink(c: Context<{ Bindings: Env; Variables: { user: Session
     user.name,
   );
   if (applied) {
-    const d = todayISO();
-    const fu = new Date(Date.parse(d + 'T12:00:00Z') + FOLLOW_UP_DAYS * 86400000).toISOString().slice(0, 10);
-    await c.env.DB.prepare(`UPDATE jobs SET status = 'applied', applied_at = ?, follow_up_on = ?, updated_at = datetime('now') WHERE id = ?`).bind(d, fu, id).run();
-    await c.env.DB.prepare('INSERT INTO job_events (job_id, actor, body) VALUES (?, ?, ?)').bind(id, user.name, `Uvezeno iz linka kao poslata prijava (${fmtDate(d)}). Follow-up ${fmtDate(fu)}.`).run();
+    await markAppliedOn(c.env.DB, id, todayISO(), user.name, 'Uvezeno iz linka kao poslata prijava');
   }
   return c.redirect(`/jobs/${id}?ok=imported`);
 }
@@ -697,9 +695,7 @@ jobRoutes.post('/jobs/new', async (c) => {
   const id = await createJob(c.env.DB, input, 'manual', user.name);
   if (body.already_applied) {
     const d = /^\d{4}-\d{2}-\d{2}$/.test(String(body.applied_on ?? '')) ? String(body.applied_on) : todayISO();
-    const fu = new Date(Date.parse(d + 'T12:00:00Z') + FOLLOW_UP_DAYS * 86400000).toISOString().slice(0, 10);
-    await c.env.DB.prepare(`UPDATE jobs SET status = 'applied', applied_at = ?, follow_up_on = ?, updated_at = datetime('now') WHERE id = ?`).bind(d, fu, id).run();
-    await c.env.DB.prepare('INSERT INTO job_events (job_id, actor, body) VALUES (?, ?, ?)').bind(id, user.name, `Ručno dodato kao poslata prijava (${fmtDate(d)}). Follow-up ${fmtDate(fu)}.`).run();
+    await markAppliedOn(c.env.DB, id, d, user.name, 'Ručno dodato kao poslata prijava');
   }
   return c.redirect(`/jobs/${id}?ok=created`);
 });
@@ -1300,12 +1296,14 @@ jobRoutes.post('/jobs/:id/process-step', async (c) => {
   const id = Number(c.req.param('id'));
   const b = await c.req.parseBody();
   const at = Number(b.at);
-  const job = await c.env.DB.prepare('SELECT process FROM jobs WHERE id = ?').bind(id).first<{ process: string | null }>();
+  const job = await c.env.DB.prepare('SELECT process, status FROM jobs WHERE id = ?').bind(id).first<{ process: string | null; status: string }>();
   const steps = (job?.process ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
   if (!job || !Number.isInteger(at) || at < 0 || at >= steps.length) return c.redirect(`/jobs/${id}#proces`);
   const status = at === steps.length - 1 ? 'offer' : at > 0 ? 'interview' : null;
   await c.env.DB.prepare(`UPDATE jobs SET process_at = ?, status = CASE WHEN ? IS NULL OR status = 'rejected' THEN status ELSE ? END, updated_at = datetime('now') WHERE id = ?`)
     .bind(at, status, status, id).run();
+  // The same consequences as the stage buttons above (no follow-up reminder during a process, applied date kept).
+  if (status && job.status !== 'rejected') await c.env.DB.batch(statusSideEffects(c.env.DB, id, status));
   await addEvent(c.env.DB, id, user.name, `Korak procesa: ${steps[at]}.`);
   return c.redirect(`/jobs/${id}?ok=stage#proces`);
 });
@@ -1341,11 +1339,7 @@ jobRoutes.post('/jobs/:id/follow-up', async (c) => {
   const user = c.get('user') as SessionUser;
   const text = String(b.follow_up_text ?? '').trim().slice(0, 6000);
   if (b.sent === '1') {
-    const next = addDaysISO(todayISO(), 7);
-    await c.env.DB.batch([
-      c.env.DB.prepare("UPDATE jobs SET follow_up_text = NULL, follow_up_subject = NULL, follow_up_to = NULL, follow_up_on = ?, updated_at = datetime('now') WHERE id = ?").bind(next, id),
-      c.env.DB.prepare('INSERT INTO job_events (job_id, actor, body) VALUES (?, ?, ?)').bind(id, user.name, `Follow-up poslat. Sledeća provera ${next.split('-').reverse().join('.')}.`),
-    ]);
+    await markFollowUpSent(c.env.DB, id, user.name);
     return c.redirect(`/jobs/${id}`);
   }
   await c.env.DB.prepare("UPDATE jobs SET follow_up_text = ?, updated_at = datetime('now') WHERE id = ?").bind(text || null, id).run();

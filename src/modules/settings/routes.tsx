@@ -1,4 +1,5 @@
-import { McpPanel } from '../agent/routes';
+import { McpPanel, mcpLinkFor } from '../agent/routes';
+import { refererPath } from '../../lib/safe';
 import { Hono } from 'hono';
 import { CalendarConnections } from '../calendar/routes';
 import { runHealth, type Health, type HealthMap } from '../health/service';
@@ -85,12 +86,7 @@ settingsRoutes.post('/me/theme', async (c) => {
   if (['auto', 'light', 'dark'].includes(theme)) {
     await (c.env.MAIN ?? c.env.DB).prepare('UPDATE users SET theme = ? WHERE id = ?').bind(theme, user.id).run();
   }
-  let target = '/';
-  try {
-    const ref = new URL(c.req.header('Referer') ?? '');
-    if (ref.host === new URL(c.req.url).host) target = ref.pathname + ref.search + ref.hash;
-  } catch { /* missing or malformed Referer */ }
-  return c.redirect(target);
+  return c.redirect(refererPath(c.req.header('referer'), c.req.url, '/'));
 });
 
 /** Veze: sve spoljne veze na jednom mestu (Gmail, Google Calendar, Fathom). */
@@ -113,7 +109,7 @@ function HealthLine({ h }: { h?: Health }) {
 settingsRoutes.get('/veze', async (c) => {
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
-  const health: HealthMap = await runHealth(db, { notify: true });
+  const health: HealthMap = await runHealth(db, { notify: !user.imp }); // no push to a tester because the owner opened their page
   const mcpTok = await db.prepare("SELECT value FROM app_settings WHERE key = 'mcp_token'").first<{ value: string }>();
   const f = c.req.query('fathom');
   const bad = Object.values(health).filter((h) => h.state === 'warn' || h.state === 'err').length;
@@ -131,7 +127,7 @@ settingsRoutes.get('/veze', async (c) => {
             <div class="sub">{bad ? `${bad} ${bad === 1 ? 'veza traži' : 'veze traže'} pažnju.` : 'Sve podešene veze rade.'} Proveravam ih same svakih sat vremena i javljam notifikacijom ako nešto pukne.</div>
           </div>
         </div>
-        <McpPanel link={mcpTok ? `${new URL(c.req.url).origin}/mcp/${mcpTok.value}` : null} tester={(user.db ?? 'DB') !== 'DB'} />
+        <McpPanel {...mcpLinkFor(user, c.req.url, mcpTok?.value)} tester={(user.db ?? 'DB') !== 'DB'} />
         <CalendarConnections masked={!!c.get('user')?.imp} db={db} origin={new URL(c.req.url).origin} badge={(k) => <HealthBadge h={health[k]} />} note={(k) => <HealthLine h={health[k]} />} />
       </div>
     </Layout>,

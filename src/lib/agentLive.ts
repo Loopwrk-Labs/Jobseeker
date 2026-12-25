@@ -1,3 +1,11 @@
+import { belgradeDayOf, belgradeDayStartUtc } from './format';
+
+/** Beogradski dani (YYYY-MM-DD) u kojima je agent radio, od datog dana. Dan se računa ovde, jer pomeraj prema UTC-u nije isti zimi i leti. */
+export async function agentDaysSince(db: D1Database, day: string): Promise<string[]> {
+  const { results } = await db.prepare('SELECT started_at FROM agent_runs WHERE datetime(started_at) >= ?').bind(belgradeDayStartUtc(day)).all<{ started_at: string }>();
+  return [...new Set((results ?? []).map((r) => belgradeDayOf(r.started_at)))];
+}
+
 // Da li agent upravo radi: svaka proverena platforma ostavlja red u platform_checks, a kraj rada red u agent_runs.
 // Radi = poslednja provera je mlađa od 20 minuta i posle nje nije upisan kraj.
 const QUIET_MS = 20 * 60e3;

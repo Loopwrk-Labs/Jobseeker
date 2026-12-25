@@ -3,7 +3,8 @@ import { raw } from 'hono/html';
 import type { Env, SessionUser, RunRow } from '../../types';
 import { ConnectAI, ConnectState, aiStatus } from '../onboarding/connect';
 import { TesterNote } from '../users/routes';
-import { belgradeDayOf, todayISO, addDaysISO } from '../../lib/format';
+import { belgradeDayOf, belgradeDayStartUtc, todayISO, addDaysISO } from '../../lib/format';
+import { refererPath } from '../../lib/safe';
 import { Layout, Topbar } from '../../views/layout';
 import { Flash, fmtDateTime } from '../../views/helpers';
 import { renderMarkdown } from '../../lib/markdown';
@@ -61,20 +62,27 @@ const Nums = ({ r }: { r: { added: number; updated: number; drafts: number; clos
   </div>
 );
 
-export function McpPanel({ link, tester }: { link: string | null; tester: boolean }) {
+/** The secret link of this account. While the owner looks at a tester's account it is never put on the page at all. */
+export function mcpLinkFor(user: SessionUser, url: string, token: string | null | undefined): { link: string | null; hidden: boolean } {
+  return { link: token && !user.imp ? `${new URL(url).origin}/mcp/${token}` : null, hidden: !!token && !!user.imp };
+}
+
+export function McpPanel({ link, hidden, tester }: { link: string | null; hidden?: boolean; tester: boolean }) {
+  const has = !!link || !!hidden;
   return (
     <div class="panel mcp-panel" id="mcp">
-      <div class="panel-head"><h3>Veza za AI (MCP)</h3>{link ? <span class="tag"><Icon n="ok" />link postoji</span> : <span class="tag"><span class="reddot"></span>nije napravljen</span>}</div>
+      <div class="panel-head"><h3>Veza za AI (MCP)</h3>{has ? <span class="tag"><Icon n="ok" />link postoji</span> : <span class="tag"><span class="reddot"></span>nije napravljen</span>}</div>
       <p class="lead">
         {tester
           ? 'Lični link preko kog tvoj AI (Claude) radi sa tvojim Jobseeker-om: čita tvoja pravila, upisuje oglase i vodi dnevnik. Vidi samo tvoje podatke.'
           : 'Link preko kog agent radi sa Jobseeker-om kroz proverene alate (add_job, update_job, close_job…) umesto da sam piše SQL. Svaki alat vidi samo tvoju bazu i sam proverava tvrde filtere.'}
         {' '}U Claude-u ga dodaješ kao prilagođeni konektor (custom connector). Čuvaj ga kao lozinku: ko ima link, ima pristup.
       </p>
+      {hidden && <p class="faint">Link je skriven dok gledaš kao korisnik. Vidi ga i menja samo vlasnik naloga.</p>}
       {link && <div class="share-url"><code>{link}</code><button type="button" class="btn btn-line btn-sm ask-copy" data-copy-text={link}><Mi n="kopiraj" />Kopiraj</button></div>}
-      <form method="post" action="/agent/mcp/new" style="margin-top:10px">
+      {!hidden && <form method="post" action="/agent/mcp/new" style="margin-top:10px">
         <button class="btn btn-line btn-sm" type="submit" {...(link ? { 'data-confirm': 'Stari link prestaje da radi. Sigurno?' } : {})}>{link ? 'Napravi novi link (stari se gasi)' : 'Napravi link'}</button>
-      </form>
+      </form>}
     </div>
   );
 }
@@ -90,15 +98,13 @@ agentRoutes.post('/agent/mcp/new', async (c) => {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   const token = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   await c.env.DB.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('mcp_token', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(token).run();
-  const back = c.req.header('referer');
-  const path = back && new URL(back).host === new URL(c.req.url).host ? new URL(back).pathname : '/veze';
-  return c.redirect(`${path}#mcp`);
+  return c.redirect(`${refererPath(c.req.header('referer'), c.req.url, '/veze')}#mcp`);
 });
 
 agentRoutes.get('/agent', async (c) => {
   const user = c.get('user') as SessionUser;
   const tok = await c.env.DB.prepare("SELECT value FROM app_settings WHERE key = 'mcp_token'").first<{ value: string }>();
-  const mcpLink = tok ? `${new URL(c.req.url).origin}/mcp/${c.get('user')?.imp ? '•••••••• (skriveno dok gledaš kao korisnik)' : tok.value}` : null;
+  const mcp = mcpLinkFor(user, c.req.url, tok?.value);
   if ((user.db ?? 'DB') !== 'DB') {
     // Tester: agenti rade u njegovom AI nalogu (Claude ili ChatGPT), povezani kroz OAuth i agent_setup.
     const st = await aiStatus(c.env.DB);
@@ -129,7 +135,7 @@ agentRoutes.get('/agent', async (c) => {
           )}
           {!st.runs && <div class="panel"><TesterNote /></div>}
           <div class="inline-actions" style="margin:4px 0 16px"><a href="/search" class="btn btn-line btn-sm">Grupe pretrage</a><a href="/platforms" class="btn btn-line btn-sm">Platforme</a><a href="/agent/log" class="btn btn-line btn-sm">Dnevnik agenta</a></div>
-          <details class="panel ag-adv"><summary class="panel-sum">Napredno: lični link za AI</summary><McpPanel link={mcpLink} tester /></details>
+          <details class="panel ag-adv"><summary class="panel-sum">Napredno: lični link za AI</summary><McpPanel {...mcp} tester /></details>
         </div>
       </Layout>,
     );
@@ -223,8 +229,9 @@ agentRoutes.get('/agent/log', async (c) => {
   const all = c.req.query('all') === '1';
   const where: string[] = [];
   const args: string[] = [];
-  if (od) { where.push('substr(started_at,1,10) >= ?'); args.push(od); }
-  if (doo) { where.push('substr(started_at,1,10) <= ?'); args.push(doo); }
+  // Days are Belgrade days, the same as the headings below.
+  if (od) { where.push('datetime(started_at) >= ?'); args.push(belgradeDayStartUtc(od)); }
+  if (doo) { where.push('datetime(started_at) < ?'); args.push(belgradeDayStartUtc(addDaysISO(doo, 1))); }
   const lim = all || where.length ? 500 : 30;
   const { results } = await c.env.DB.prepare(`SELECT * FROM agent_runs ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY started_at DESC, id DESC LIMIT ${lim + 1}`).bind(...args).all<RunRow>();
   const more = (results ?? []).length > lim;

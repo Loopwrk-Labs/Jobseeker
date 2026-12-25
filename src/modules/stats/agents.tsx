@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
-import { getGroups } from '../../lib/groups';
+import { findGroup, getGroups, groupJobIds } from '../../lib/groups';
 import { Icon } from '../../views/icon';
 import {
   AGENTS, AGENT_LABEL, PERIODS, PERIOD_LABEL, QRANGES,
@@ -86,13 +86,15 @@ agentStatsRoutes.get('/stats/agents', async (c) => {
   const f: Filters = parseFilters((k) => c.req.query(k), (k) => c.req.queries(k) ?? []);
   const now = new Date();
   const run = <T,>(q: { sql: string; binds: unknown[] }) => db.prepare(q.sql).bind(...q.binds).all<T>().then((r) => r.results ?? []);
-  const [jobs, checks, days, runs, plats, groups] = await Promise.all([
-    run<JobAgg>(jobsQuery(f, now)),
+  const groups = await getGroups(db);
+  const sel = f.group ? findGroup(groups, f.group) : null;
+  const inGroup = sel ? await groupJobIds(db, groups, sel.id) : [];
+  const [jobs, checks, days, runs, plats] = await Promise.all([
+    run<JobAgg>(jobsQuery(f, now, inGroup)),
     run<CheckAgg>(checksQuery(f, now)),
-    run<DayAgg>(daysQuery(f, now)),
+    run<DayAgg>(daysQuery(f, now, inGroup)),
     run<RunAgg>(runsQuery(f, now)),
     run<PlatformRow>(platformsQuery(f, now)),
-    getGroups(db),
   ]);
   const names = new Map(plats.map((p) => [p.id, p.name]));
   const perPlatform = byPlatform(jobs, checks, names);

@@ -4,11 +4,11 @@ import { STATUSES, STATUS_LABEL } from '../../types';
 import { Icon, StageMark } from '../../views/icon';
 import { Layout, Topbar } from '../../views/layout';
 import { hostOf } from '../../views/helpers';
-import { parseRisks } from '../jobs/facts';
+import { getGroups, groupLine, groupOfJob, type SearchGroup } from '../../lib/groups';
 import { FEELINGS } from '../calendar/service';
 import { REPLY_STATUS_LABEL, type RejectionRow } from '../rejections/routes';
 import { STAGE_LABEL } from '../rejections/template';
-import { fmtDate } from '../../lib/format';
+import { addDaysISO, fmtDate, todayISO } from '../../lib/format';
 
 type Vars = { user: SessionUser | null };
 export const statsRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -41,20 +41,11 @@ function contract(j: J): string {
   if (/contractor|contract|b2b|eor/.test(t)) return 'Contractor / B2B';
   return 'Zaposlenje (full-time)';
 }
-function group(j: J): string {
-  const g = parseRisks(j.risks).facts.find((f) => f.key === 'group')?.head;
-  if (g) {
-    const s = g.toLowerCase();
-    // Custom group names (testers, new groups) are shown as they are.
-    if (!/junior ops|quickbase|low-code|paralel|head|senior|\bmid\b/.test(s)) return g.replace(/\.$/, '').trim();
-    if (s.includes('junior ops')) return 'Junior ops/admin';
-    if (s.includes('quickbase') || s.includes('low-code')) return 'Quickbase / low-code';
-    if (s.includes('paralel')) return 'Paralelno / Mid';
-    if (s.includes('head') || s.includes('senior')) return 'Head / Senior';
-    if (s.includes('mid')) return 'Mid';
-  }
-  return j.level === 'head' ? 'Head / Senior' : 'Mid';
-}
+/** The user's own group, by the same rule as the Oglasi filter; the line itself if the group no longer exists at that level. */
+const groupName = (groups: SearchGroup[]) => (j: J): string => {
+  const line = groupLine(j.risks);
+  return groupOfJob(groups, line, j.level)?.name ?? line ?? 'Bez grupe';
+};
 
 interface Agg { key: string; total: number; applied: number; responded: number; interviews: number; offers: number }
 function aggregate(jobs: J[], by: (j: J) => string): Agg[] {
@@ -112,12 +103,8 @@ function Bars({ cols }: { cols: { label: string; iv: number; rej: number; wait: 
 }
 const Legend = () => <div class="leg"><span><i></i>čeka</span><span><i class="r"></i>odbijeno</span><span><i class="k"></i>intervju</span></div>;
 
-function isoWeekStart(d: Date): string {
-  const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-  const day = (x.getUTCDay() + 6) % 7;
-  x.setUTCDate(x.getUTCDate() - day);
-  return x.toISOString().slice(0, 10);
-}
+/** Monday of the week of a YYYY-MM-DD day. */
+const weekStart = (day: string): string => addDaysISO(day, -((new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7));
 
 statsRoutes.get('/stats', async (c) => {
   const user = c.get('user') as SessionUser;
@@ -147,22 +134,22 @@ statsRoutes.get('/stats', async (c) => {
   // Applications per week, last 12 weeks, stacked by outcome.
   const outcome = (j: J) => (j.status === 'offer' || interviewed(j) ? 'iv' : j.status === 'rejected' ? 'rej' : 'wait');
   const weeks: { w: string; iv: number; rej: number; wait: number }[] = [];
-  const now = new Date();
-  for (let i = 11; i >= 0; i--) weeks.push({ w: isoWeekStart(new Date(now.getTime() - i * 7 * 86400000)), iv: 0, rej: 0, wait: 0 });
+  const today = todayISO(); // Belgrade day, so the week and the year turn over at Belgrade midnight
+  for (let i = 11; i >= 0; i--) weeks.push({ w: weekStart(addDaysISO(today, -7 * i)), iv: 0, rej: 0, wait: 0 });
   // Months of the current year.
-  const year = now.getUTCFullYear();
+  const year = Number(today.slice(0, 4));
   const months = Array.from({ length: 12 }, (_, m) => ({ m, iv: 0, rej: 0, wait: 0, found: 0 }));
   for (const j of jobs) {
     if (j.found_at && j.found_at.startsWith(String(year))) months[Number(j.found_at.slice(5, 7)) - 1].found++;
     if (!j.applied_at) continue;
     const o = outcome(j);
-    const w = weeks.find((x) => x.w === isoWeekStart(new Date(j.applied_at + 'T12:00:00Z')));
+    const w = weeks.find((x) => x.w === weekStart(j.applied_at!.slice(0, 10)));
     if (w) w[o]++;
     if (j.applied_at.startsWith(String(year))) months[Number(j.applied_at.slice(5, 7)) - 1][o]++;
   }
   const MN = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'avg', 'sep', 'okt', 'nov', 'dec'];
   const statusN = STATUSES.map((st) => ({ st, n: jobs.filter((j) => j.status === st).length })).filter((x) => x.n);
-  const byGroup = aggregate(jobs, group);
+  const byGroup = aggregate(jobs, groupName(await getGroups(c.env.DB)));
   const funnel = [['Pronađeno', tot.total, 'b1'], ['Poslato', tot.applied, 'b3'], ['Odgovorili', tot.responded, 'b4'], ['Intervju', tot.interviews, 'b4'], ['Ponuda', tot.offers, 'b5']] as const;
   // Prazne nedelje na početku se ne crtaju (najmanje 6 poslednjih ostaje).
   const firstW = Math.min(weeks.findIndex((w) => w.iv + w.rej + w.wait > 0) >>> 0, weeks.length - 6);

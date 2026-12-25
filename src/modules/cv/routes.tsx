@@ -171,7 +171,14 @@ cvRoutes.post('/cv-links/:lid/toggle', async (c) => {
   return c.redirect(row?.job_id ? `/jobs/${row.job_id}?tab=prijava#cvlink` : '/jobs');
 });
 
-/** Public, token-protected CV page. Every visit by someone other than Alex is logged. */
+/** Link previews (Slack, LinkedIn, WhatsApp…), crawlers, scripts and browser prefetch: they get the page, but nobody has read the CV. */
+export function isRobotVisit(h: (name: string) => string | undefined): boolean {
+  const ua = h('user-agent') ?? '';
+  if (/prefetch|preview|prerender/i.test(`${h('sec-purpose') ?? ''} ${h('purpose') ?? ''} ${h('x-purpose') ?? ''}`)) return true;
+  return !ua || /bot\b|crawler|spider|slurp|preview|slack-img|facebookexternalhit|^whatsapp|embedly|headless|python|^curl|^wget|okhttp|go-http|node-fetch|axios|^java\//i.test(ua);
+}
+
+/** Public, token-protected CV page. A visit by a person other than Alex is logged, once per 30 minutes from the same browser and place. */
 cvRoutes.get('/cv/:token', async (c) => {
   const token = c.req.param('token');
   const link = await c.env.DB
@@ -185,17 +192,21 @@ cvRoutes.get('/cv/:token', async (c) => {
   const src = job ? await cvFor(c.env.DB, job) : null;
   if (!src) return c.text('This link is no longer available.', 404);
 
-  if (!c.get('user')) {
+  if (!c.get('user') && c.req.method === 'GET' && !isRobotVisit((n) => c.req.header(n))) {
     const cf = (c.req.raw as unknown as { cf?: { country?: string; city?: string } }).cf;
-    const now = new Date();
-    const notify = !link.notified_at || now.getTime() - Date.parse(link.notified_at) > 6 * 3600e3;
-    await c.env.DB.batch([
-      c.env.DB
-        .prepare('INSERT INTO cv_views (link_id, country, city, ua, referer) VALUES (?, ?, ?, ?, ?)')
-        .bind(link.id, cf?.country ?? null, cf?.city ?? null, (c.req.header('user-agent') ?? '').slice(0, 300), (c.req.header('referer') ?? '').slice(0, 300) || null),
-      c.env.DB
-        .prepare(`UPDATE cv_links SET views = views + 1, last_view_at = datetime('now')${notify ? ', notified_at = ?' : ''} WHERE id = ?`)
-        .bind(...(notify ? [now.toISOString(), link.id] : [link.id])),
+    const ua = (c.req.header('user-agent') ?? '').slice(0, 300);
+    const seen = await c.env.DB
+      .prepare(`INSERT INTO cv_views (link_id, country, city, ua, referer) SELECT ?1, ?2, ?3, ?4, ?5
+        WHERE NOT EXISTS (SELECT 1 FROM cv_views WHERE link_id = ?1 AND ua = ?4 AND country IS ?2 AND city IS ?3 AND at > datetime('now', '-30 minutes'))`)
+      .bind(link.id, cf?.country ?? null, cf?.city ?? null, ua, (c.req.header('referer') ?? '').slice(0, 300) || null)
+      .run();
+    const fresh = seen.meta.changes > 0; // a refresh is not a new visit
+    const notify = fresh && !!(await c.env.DB
+      .prepare("UPDATE cv_links SET notified_at = datetime('now') WHERE id = ? AND (notified_at IS NULL OR datetime(notified_at) < datetime('now', '-6 hours')) RETURNING id")
+      .bind(link.id)
+      .first());
+    if (fresh) await c.env.DB.batch([
+      c.env.DB.prepare("UPDATE cv_links SET views = views + 1, last_view_at = datetime('now') WHERE id = ?").bind(link.id),
       c.env.DB
         .prepare(`INSERT INTO job_events (job_id, actor, body) VALUES (?, 'sistem', ?)`)
         .bind(link.job_id, `CV link otvoren${cf?.city || cf?.country ? ` (${[cf?.city, cf?.country].filter(Boolean).join(', ')})` : ''}.`),

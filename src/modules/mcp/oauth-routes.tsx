@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser } from '../../types';
 import { Door } from '../../views/layout';
-import { allowedRedirect, issueCode, metadata, randomToken, tokenExchange } from './oauth';
+import { getSessionCookie } from '../auth/session';
+import { allowedRedirect, consentToken, consentValid, isLocalRedirect, issueCode, metadata, randomToken, tokenExchange } from './oauth';
 
 type Vars = { user: SessionUser | null };
 export const oauthRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -40,7 +41,7 @@ function appName(redirect: string): string {
   const h = new URL(redirect).hostname;
   if (/claude|anthropic/.test(h)) return 'Claude';
   if (/chatgpt|openai/.test(h)) return 'ChatGPT';
-  return 'Tvoj AI';
+  return isLocalRedirect(redirect) ? 'Program na ovom računaru' : 'Tvoj AI';
 }
 
 const Page = ({ title, children }: { title: string; children?: any }) => <Door title={title}><section class="door-card">{children}</section></Door>;
@@ -74,6 +75,7 @@ oauthRoutes.get('/oauth/authorize', async (c) => {
   const err = checkParams(p);
   if (err) return c.html('<!doctype html>' + <Page title="Veza"><div class="error-box">{err}</div></Page>, 400);
   const app = appName(p.redirect_uri);
+  const form = await consentToken(c.env.MAIN ?? c.env.DB, getSessionCookie(c) ?? '', p);
   return c.html(
     '<!doctype html>' +
       (
@@ -82,8 +84,11 @@ oauthRoutes.get('/oauth/authorize', async (c) => {
           <p class="lead">
             Prijavljen si kao <b>{user.name}</b>. {app} će moći da čita tvoja pravila pretrage i profil, upisuje nove oglase i ažurira prijave iz mejlova. Ne može da šalje mejlove ni prijave i ne vidi tuđe podatke.
           </p>
+          <p class="faint">
+            Posle „Dozvoli“ vraćaš se na <b>{new URL(p.redirect_uri).hostname}</b>.{isLocalRedirect(p.redirect_uri) ? ' Dozvoli samo ako si upravo ti pokrenuo povezivanje na ovom računaru.' : ''}
+          </p>
           <form method="post" action="/oauth/authorize">
-            {Object.entries(p).map(([k, v]) => <input type="hidden" name={k} value={v} />)}
+            {Object.entries({ ...p, form }).map(([k, v]) => <input type="hidden" name={k} value={v} />)}
             <button type="submit" name="decision" value="allow" class="btn btn-go">Dozvoli</button>
             <button type="submit" name="decision" value="deny" class="btn">Odbij</button>
           </form>
@@ -99,6 +104,8 @@ oauthRoutes.post('/oauth/authorize', async (c) => {
   const p = readParams((k) => (typeof b[k] === 'string' ? b[k] : undefined));
   const err = checkParams(p);
   if (err) return c.text(err, 400);
+  // Not from our page, from another session, or left open for over an hour: show the question again.
+  if (!(await consentValid(c.env.MAIN ?? c.env.DB, String(b.form ?? ''), getSessionCookie(c) ?? '', p))) return c.redirect(`/oauth/authorize?${new URLSearchParams(p)}`, 303);
   const to = new URL(p.redirect_uri);
   if (p.state) to.searchParams.set('state', p.state);
   if (b.decision !== 'allow') {
@@ -119,6 +126,9 @@ oauthRoutes.post('/oauth/token', async (c) => {
   try {
     form = ct.includes('json') ? await c.req.json() : (Object.fromEntries(Object.entries(await c.req.parseBody()).map(([k, v]) => [k, String(v)])) as Record<string, string>);
   } catch { /* empty */ }
+  // A client may name itself in the Basic header instead of the form (RFC 6749, section 2.3.1).
+  const basic = /^Basic\s+(\S+)$/i.exec(c.req.header('authorization') ?? '');
+  if (basic && !form.client_id) { try { form.client_id = decodeURIComponent(atob(basic[1]).split(':')[0]); } catch { /* not ours */ } }
   const r = await tokenExchange(c.env, c.env.MAIN ?? c.env.DB, form); // signing key lives in the owner's DB, whoever calls
   return c.json(r.body, r.status as 200 | 400, { ...cors, 'cache-control': 'no-store' });
 });

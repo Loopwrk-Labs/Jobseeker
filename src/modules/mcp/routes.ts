@@ -27,7 +27,7 @@ import { getFacts, saveFacts, invalidateGaps, refreshReport } from '../../lib/ga
 import { parseProfile, buildProfileMd, resultItems, tagItems } from '../../lib/profileDoc';
 import { ensureMigrated } from '../../lib/migrate';
 import { workFilter } from '../../lib/workmode';
-import { KINDS_IN, KINDS_OUT, MailError, checkJobs, cvStats, gmailQuery, higherActive, levelRank, matchEmail, normProcess, recordEmail } from './mail';
+import { KINDS_IN, KINDS_OUT, MailError, checkJobs, cvStats, gmailChecked, gmailQuery, higherActive, levelRank, matchEmail, normProcess, recordEmail } from './mail';
 
 type Json = Record<string, unknown>;
 type Args = Record<string, any>;
@@ -94,12 +94,12 @@ const TOOLS = [
       'Upisuje nov oglas koji si pronašao (status review, source agent, found_at i verified_at = danas). Aplikacija sama odbija duplikate, Izbačene, Toptal, prevaru, fit ispod 5 i oglase koji ne prolaze tvrde filtere iz checks. U checks moraš iskreno da potvrdiš tvrde filtere za taj oglas. Vraća id ili razlog odbijanja.',
     inputSchema: {
       type: 'object',
-      required: ['company', 'title', 'url', 'level', 'fit', 'group', 'checks'],
+      required: ['company', 'title', 'url', 'fit', 'group', 'checks'],
       properties: {
         company: { type: 'string' },
         title: { type: 'string' },
         url: { type: 'string', description: 'Link na ORIGINALNI oglas (poslodavac, ATS ili platforma), ne agregator.' },
-        level: { type: 'string', enum: ['head', 'mid'] },
+        level: { type: 'string', enum: ['head', 'mid'], description: 'Nije obavezno: nivo se uvek uzima iz grupe.' },
         fit: { type: 'number', minimum: 1, maximum: 10 },
         group: { type: 'string', description: 'Ime grupe pretrage tačno kao u read_rules (korisnik ima 1–5 svojih grupa). Nivo (level) se uzima iz grupe.' },
         location: { type: 'string' },
@@ -243,6 +243,7 @@ const TOOLS = [
       properties: {
         added: { type: 'number' }, closed: { type: 'number' }, updated: { type: 'number' }, drafts: { type: 'number' },
         unverified: { type: 'string' }, summary: { type: 'string', description: 'Markdown na srpskom, po formatu iz Postupka.' },
+        gmail_ok: { type: 'boolean', description: 'false ako si pozvao gmail_query, a Gmail pretraga nije uspela (nije povezan, greška). Tada sledeće pokretanje ponovo čita isti period.' },
         agent: { type: 'string', enum: ['cloud', 'macbook', 'mali', 'other'], description: 'Koji agent radi: cloud (Veliki Agent u cloudu), macbook (Veliki Agent na MacBook-u), mali (Gmail provera), other (sve ostalo, npr. tester).' },
       },
     },
@@ -429,14 +430,13 @@ function hardFilter(a: Args, modes?: unknown): string | null {
 }
 
 async function addJob(db: D1Database, a: Args) {
-  for (const k of ['company', 'title', 'url', 'level', 'group']) if (!str(a[k])) throw new ToolError(`Fali polje ${k}.`);
+  for (const k of ['company', 'title', 'url', 'group']) if (!str(a[k])) throw new ToolError(`Fali polje ${k}.`);
   if (!/^https?:\/\//i.test(String(a.url))) throw new ToolError('url mora da počinje sa https://');
   const groups = await getGroups(db);
   const grp = findGroup(groups, String(a.group));
   if (!grp) throw new ToolError(`Nepoznata grupa „${a.group}“. Grupe ovog korisnika: ${groups.map((g) => g.name).join(', ')}.`);
   a.group = grp.name;
   a.level = grp.level === 'head' ? 'head' : 'mid'; // level always follows the group
-  if (!['head', 'mid'].includes(a.level)) throw new ToolError("level mora biti 'head' ili 'mid'.");
   const facts = await getFacts(db);
   const rejected = hardFilter(a, facts.work_modes);
   if (rejected) return { added: false, reason: rejected };
@@ -592,13 +592,14 @@ async function logRun(db: D1Database, a: Args) {
     .prepare('INSERT INTO agent_runs (added, closed, updated, drafts, unverified, summary, agent) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .bind(num(a.added) ?? 0, num(a.closed) ?? 0, num(a.updated) ?? 0, num(a.drafts) ?? 0, str(a.unverified, 5000), summary, normAgent(a.agent) ?? agentFromSummary(summary))
     .run();
+  await gmailChecked(db, a.gmail_ok !== false);
   return { logged: true, run_id: r.meta.last_row_id };
 }
 
-const FORBIDDEN_TABLES = /\b(users|sessions|invites|d1_migrations|sqlite_master|sqlite_schema|sqlite_temp_master|_cf_kv|push_subscriptions)\b/i;
+const FORBIDDEN_TABLES = /\b(users|sessions|invites|d1_migrations|sqlite_master|sqlite_schema|sqlite_temp_master|sqlite_temp_schema|_cf_kv|push_subscriptions)\b/i;
 /** app_settings keys that hold credentials: never readable or writable through the free-form tool. */
 const SECRET_KEYS = ['oauth_key', 'mcp_token', 'ics_token', 'vapid_keys', 'fathom', 'fire_gmail', 'fire_agent', 'gmail_bridge'];
-const SECRET_KEY_RX = new RegExp(`\\b(${SECRET_KEYS.join('|')}|fire_\\w+)\\b`, 'i');
+const SECRET_KEY_RX = new RegExp(`\\b(${SECRET_KEYS.join('|')}|fire_\\w+|oauth_\\w+)\\b`, 'i');
 const FORBIDDEN_STMT = /^\s*(create|alter|drop|attach|detach|pragma|vacuum|reindex|analyze|begin|commit|rollback|savepoint|release)\b/i;
 
 /**
@@ -673,18 +674,29 @@ export function redactSecrets<T extends Record<string, unknown>>(rows: T[], secr
   });
 }
 
-/** Every read of app_settings goes through a view without the secret rows, so no expression (hex, substr…) can reach them. */
+/** The same statement without comments; quoted text and identifiers stay as written. */
+export function stripComments(q: string): string {
+  return q.replace(/'(?:[^']|'')*'?|"(?:[^"]|"")*"?|`[^`]*`?|\[[^\]]*\]?|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g, (m) => (m.startsWith('--') || m.startsWith('/*') ? ' ' : m)).trim();
+}
+
+/**
+ * Every read of app_settings goes through a view without the secret rows, so no expression (hex, substr…) can reach them.
+ * Expects a statement without comments. Text in single quotes is left alone, except a literal that is exactly
+ * 'app_settings': SQLite accepts that as a table name too (FROM 'app_settings'), so it must not slip past.
+ */
 export function hideSecretRows(q: string): string {
   if (!/app_settings/i.test(q)) return q;
-  const cte = `safe_settings AS (SELECT key, value, updated_at FROM app_settings WHERE key NOT IN (${SECRET_KEYS.map((k) => `'${k}'`).join(', ')}) AND key NOT LIKE 'fire%')`;
-  const body = q.replace(/app_settings/gi, 'safe_settings');
+  if (/\bsafe_settings\b/i.test(q)) throw new ToolError('Ime safe_settings je zauzeto; nazovi svoj WITH drugačije.');
+  const cte = `safe_settings AS (SELECT key, value, updated_at FROM app_settings WHERE key NOT IN (${SECRET_KEYS.map((k) => `'${k}'`).join(', ')}) AND key NOT LIKE 'fire%' AND key NOT LIKE 'oauth%')`;
+  const body = q.replace(/'(?:[^']|'')*'|(?:\b(?:main|temp)\s*\.\s*)?app_settings/gi, (m) => (m.startsWith("'") ? (m.toLowerCase() === "'app_settings'" ? 'safe_settings' : m) : 'safe_settings'));
   const m = body.match(/^\s*with(\s+recursive)?\s+/i);
   return m ? `WITH${m[1] ?? ''} ${cte}, ${body.slice(m[0].length)}` : `WITH ${cte} ${body}`;
 }
 
 async function runSql(db: D1Database, a: Args) {
-  const q = String(a.query ?? '');
-  const why = guardSql(q);
+  const raw = String(a.query ?? '');
+  const why = guardSql(raw);
+  const q = stripComments(raw); // a leading comment must not turn a SELECT into a write without rows
   if (why) throw new ToolError(why);
   const params = Array.isArray(a.params) ? a.params.map((p: unknown) => (p === undefined ? null : typeof p === 'object' && p !== null ? JSON.stringify(p) : p)) : [];
   if (/\bapp_settings\b/i.test(q) && params.some((p: unknown) => typeof p === 'string' && SECRET_KEY_RX.test(p))) throw new ToolError('Ta podešavanja su tajna (tokeni i ključevi) i nisu dostupna.');
@@ -875,7 +887,7 @@ mcpRoutes.get('/mcp', (c) => c.body(null, 405, { Allow: 'POST' }));
 mcpRoutes.options('/mcp', (c) => c.body(null, 204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type, mcp-protocol-version, mcp-session-id', 'access-control-allow-methods': 'POST, OPTIONS' }));
 
 async function serveRpc(c: any, hit: RpcCtx) {
-  if (hit.key !== 'DB') await ensureMigrated(hit.key, hit.db).catch(() => {});
+  if (hit.key !== 'DB') await ensureMigrated(hit.key, hit.db).catch((e) => console.error('migracija', hit.key, e));
   let body: unknown;
   try { body = await c.req.json(); } catch { return c.json(rpcError(null, -32700, 'Neispravan JSON'), 400); }
   if (Array.isArray(body)) {

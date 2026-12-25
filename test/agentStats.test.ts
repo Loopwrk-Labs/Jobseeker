@@ -43,12 +43,12 @@ describe('filters', () => {
 });
 
 describe('SQL builders', () => {
-  it('jobs: agent incl. unknown, platforms, group with LIKE escaping, fit', () => {
-    const q = jobsQuery(F({ agent: ['cloud', 'unknown'], p: '4', group: 'AI_100%', fit: '7' }), NOW);
+  it('jobs: agent incl. unknown, platforms, jobs of the group, fit', () => {
+    const q = jobsQuery(F({ agent: ['cloud', 'unknown'], p: '4', group: 'AI_100%', fit: '7' }), NOW, [3, 9]);
     expect(q.sql).toContain("j.source = 'agent'");
     expect(q.sql).toContain('(j.agent IN (?) OR j.agent IS NULL)');
     expect(q.sql).toContain('j.platform_id IN (?)');
-    expect(q.binds).toEqual(['2026-11-22 10:00:00', 'cloud', 4, 'Grupa: AI\\_100\\%%', 7]);
+    expect(q.binds).toEqual(['2026-11-22 10:00:00', 'cloud', 4, '[3,9]', 7]);
   });
   it('checks: query ranges', () => {
     expect(checksQuery(F({ q: '3-5' }), NOW).binds).toEqual(['2026-11-22 10:00:00', 3, 5]);

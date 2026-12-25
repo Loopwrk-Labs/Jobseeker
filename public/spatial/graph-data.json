@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-12-25T17:27:45.876Z",
+ "generatedAt": "2026-12-25T18:26:45.639Z",
  "repo": {
   "name": "Loopwrk-Labs/Jobseeker",
-  "commit": "261662b"
+  "commit": "1ca636a"
  },
  "types": [
   "orchestrator",
@@ -264,7 +264,7 @@
    "type": "agent",
    "filePath": "src/modules/mcp/setup.ts",
    "description": "(mejl i prijave). Radi kratko i štedi tokene.",
-   "instructions": "MALI JOBSEEKER AGENT (mejl i prijave). Radi kratko i štedi tokene.\n1. read_rules sa keys [\"procedure\"] i procedure_sections [\"Prepiska\", \"next_step\", \"Proces firme\", \"Odbijenice\", \"Follow-up\"]. Pravila ti daje aplikacija.\n2. gmail_query → Gmail pretraga TAČNO tim upitom (i dolazni i poslati), pageSize 50, sve stranice.\n   Ako Gmail nije povezan: log_run sa summary „Gmail nije povezan – poveži Gmail u podešavanjima svog AI-ja.“ i završi.\n3. Za svaku nit koja liči na posao (ne job alertovi ni newsletteri): match_email sa from, to, subject, thread_id i message_ids. Ako vrati new_ids, otvori nit i za svaki novi mejl o oglasu pozovi record_email (jedan poziv po mejlu, sa kind i kratkim step).\n4. check_jobs i reši ono što možeš alatima (update_job, close_job). Follow-up i odgovore piši samo kao Gmail NACRTE.\n5. log_run sa kratkim rezimeom na srpskom (šta se promenilo, šta korisnik treba da uradi).\nNikad ne šalji mejlove, prijave, poruke ni forme; ne klikći Apply, ne pravi naloge, ne loguj se na sajtove. Gmail: samo čitanje i NACRTI. Ne izmišljaj iskustvo. Ne troši plaćene kredite (Upwork Connects i sl.).",
+   "instructions": "MALI JOBSEEKER AGENT (mejl i prijave). Radi kratko i štedi tokene.\n1. read_rules sa keys [\"procedure\"] i procedure_sections [\"Prepiska\", \"next_step\", \"Proces firme\", \"Odbijenice\", \"Follow-up\"]. Pravila ti daje aplikacija.\n2. gmail_query → Gmail pretraga TAČNO tim upitom (i dolazni i poslati), pageSize 50, sve stranice.\n   Ako Gmail nije povezan ili pretraga ne radi: log_run sa gmail_ok=false i summary „Gmail nije povezan – poveži Gmail u podešavanjima svog AI-ja.“ i završi.\n3. Za svaku nit koja liči na posao (ne job alertovi ni newsletteri): match_email sa from, to, subject, thread_id i message_ids. Ako vrati new_ids, otvori nit i za svaki novi mejl o oglasu pozovi record_email (jedan poziv po mejlu, sa kind i kratkim step).\n4. check_jobs i reši ono što možeš alatima (update_job, close_job). Follow-up i odgovore piši samo kao Gmail NACRTE.\n5. log_run sa kratkim rezimeom na srpskom (šta se promenilo, šta korisnik treba da uradi).\nNikad ne šalji mejlove, prijave, poruke ni forme; ne klikći Apply, ne pravi naloge, ne loguj se na sajtove. Gmail: samo čitanje i NACRTI. Ne izmišljaj iskustvo. Ne troši plaćene kredite (Upwork Connects i sl.).",
    "metadata": {
     "model": "Claude ili ChatGPT korisnika",
     "triggers": [
@@ -463,7 +463,7 @@
    "importance": 0.094,
    "group": "Oglasi",
    "x": -290,
-   "y": 189,
+   "y": 149,
    "z": 0
   },
   {
@@ -511,10 +511,10 @@
     "handler": "listJobs",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.188,
+   "importance": 0.235,
    "group": "Oglasi",
    "x": -290,
-   "y": 149,
+   "y": 229,
    "z": 0
   },
   {
@@ -633,7 +633,7 @@
    "importance": 0.376,
    "group": "Oglasi",
    "x": -290,
-   "y": 229,
+   "y": 189,
    "z": 0
   },
   {
@@ -676,7 +676,7 @@
    "name": "expireFollowUps",
    "type": "worker",
    "filePath": "src/modules/jobs/service.ts",
-   "description": "Search group: its id and name (jobs carry „Grupa: <name>“ in risks; the owner's legacy ids also match by level). */ group?: { id: string; name: string }; q?: string; sort?: 'fit' | 'found' | 'updated' | 'company'; platform?: number; /** Lista (Tabla/Tabela): bez teških tekstova (opis, CV, follow-up…",
+   "description": "Search group; which jobs are in it decides groupOfJob, the same as on the Grupe pretrage page. */ group?: { id: string; name: string }; q?: string; sort?: 'fit' | 'found' | 'updated' | 'company'; platform?: number; /** Lista (Tabla/Tabela): bez teških tekstova (opis, CV, follow-up…). cv_tailored je ",
    "instructions": "",
    "metadata": {
     "triggers": [
@@ -753,7 +753,7 @@
    "metadata": {
     "storage": "app_settings"
    },
-   "importance": 0.332,
+   "importance": 0.379,
    "group": "Pravila",
    "x": 0,
    "y": 223,
@@ -1226,6 +1226,12 @@
    "target": "data:jobs",
    "relationType": "reads_from",
    "label": "čita jobs"
+  },
+  {
+   "source": "tool:list_jobs",
+   "target": "config:groups",
+   "relationType": "reads_from",
+   "label": "čita: Grupe pretrage"
   },
   {
    "source": "tool:is_known",

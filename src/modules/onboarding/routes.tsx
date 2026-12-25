@@ -378,8 +378,9 @@ const Rad = ({ name, value, label, on }: { name: string; value: string; label: s
 onboardingRoutes.get('/onboarding', async (c) => {
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
+  const look = !!user.imp && !user.imp.edit; // „samo gledanje“ must not change anything, not even through a GET
   // A reset tester account has no platforms: copy the current public list again.
-  if ((user.db ?? 'DB') !== 'DB' && !(await db.prepare('SELECT COUNT(*) AS n FROM platforms').first<{ n: number }>())?.n) await prepareTenant(c.env, user.db);
+  if (!look && (user.db ?? 'DB') !== 'DB' && !(await db.prepare('SELECT COUNT(*) AS n FROM platforms').first<{ n: number }>())?.n) await prepareTenant(c.env, user.db);
   const d = await getDraft(db);
   const q = c.req.query('step');
   if (q === 'povezi' || q === 'ai') return c.redirect((await onboardingDone(db)) ? '/agent' : '/onboarding?step=kraj');
@@ -402,8 +403,8 @@ onboardingRoutes.get('/onboarding', async (c) => {
             <textarea name="cv_text" id="cvText" data-no-mic rows={10} placeholder="Tekst CV-a…"></textarea>
           </details>
           <Nav next="Pročitaj CV" />
-          <a href="/onboarding/skip-cv" class="ob-skip">Preskoči, popuniću ručno</a>
         </form>
+        <form method="post" action="/onboarding/skip-cv"><button type="submit" class="ob-skip">Preskoči, popuniću ručno</button></form>
         <script type="module" src="/onboarding.js"></script>
       </Shell>,
     );
@@ -517,7 +518,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
   }
 
   if (step === 'platforme') {
-    await pickPlatforms(c.env, d);
+    if (!look) await pickPlatforms(c.env, d);
     const { results } = await db.prepare('SELECT id, name, kind, in_search FROM platforms ORDER BY priority, name').all<{ id: number; name: string; kind: string; in_search: number }>();
     const all = results ?? [];
     const on = all.filter((p) => p.in_search), off = all.filter((p) => !p.in_search);
@@ -590,7 +591,7 @@ onboardingRoutes.post('/onboarding/cv', async (c) => {
   return c.redirect('/onboarding?step=iskustvo');
 });
 
-onboardingRoutes.get('/onboarding/skip-cv', async (c) => {
+onboardingRoutes.post('/onboarding/skip-cv', async (c) => {
   await saveDraft(c.env.DB, { cvDone: true });
   return c.redirect('/onboarding?step=iskustvo');
 });

@@ -11,7 +11,7 @@ export const AGENT_PROMPTS = {
   mali: `MALI JOBSEEKER AGENT (mejl i prijave). Radi kratko i štedi tokene.
 1. read_rules sa keys ["procedure"] i procedure_sections ["Prepiska", "next_step", "Proces firme", "Odbijenice", "Follow-up"]. Pravila ti daje aplikacija.
 2. gmail_query → Gmail pretraga TAČNO tim upitom (i dolazni i poslati), pageSize 50, sve stranice.
-   Ako Gmail nije povezan: log_run sa summary „Gmail nije povezan – poveži Gmail u podešavanjima svog AI-ja.“ i završi.
+   Ako Gmail nije povezan ili pretraga ne radi: log_run sa gmail_ok=false i summary „Gmail nije povezan – poveži Gmail u podešavanjima svog AI-ja.“ i završi.
 3. Za svaku nit koja liči na posao (ne job alertovi ni newsletteri): match_email sa from, to, subject, thread_id i message_ids. Ako vrati new_ids, otvori nit i za svaki novi mejl o oglasu pozovi record_email (jedan poziv po mejlu, sa kind i kratkim step).
 4. check_jobs i reši ono što možeš alatima (update_job, close_job). Follow-up i odgovore piši samo kao Gmail NACRTE.
 5. log_run sa kratkim rezimeom na srpskom (šta se promenilo, šta korisnik treba da uradi).

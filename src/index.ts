@@ -40,6 +40,7 @@ import { onboardingRoutes, onboardingDone } from './modules/onboarding/routes';
 import { dbFor, allDbs } from './lib/tenant';
 import { getGroups } from './lib/groups';
 import { ensureMigrated } from './lib/migrate';
+import { refererPath } from './lib/safe';
 import { expireFollowUps } from './modules/jobs/service';
 import { mcpRoutes } from './modules/mcp/routes';
 import { oauthRoutes } from './modules/mcp/oauth-routes';
@@ -58,7 +59,7 @@ app.use('*', async (c, next) => {
   if (u && u.db && u.db !== 'DB') {
     const own = dbFor(c.env, u.db);
     if (!own) return c.text('Tvoj nalog trenutno nije dostupan. Javi Alexu.', 503);
-    await ensureMigrated(u.db, own).catch(() => {});
+    await ensureMigrated(u.db, own).catch((e) => console.error('migracija', u.db, e));
     c.env = { ...c.env, MAIN: main, DB: own, AI: undefined, AI_ONBOARD: c.env.AI };
   } else {
     c.env = { ...c.env, MAIN: main };
@@ -123,8 +124,7 @@ app.use('*', impGuard);
 // SR/EN toggle (cookie read by the i18n middleware).
 app.get('/lang/:l', (c) => {
   const l = c.req.param('l') === 'en' ? 'en' : 'sr';
-  const back = c.req.header('referer');
-  const to = back && new URL(back).host === new URL(c.req.url).host ? new URL(back).pathname + new URL(back).search : '/';
+  const to = refererPath(c.req.header('referer'), c.req.url, '/');
   c.header('set-cookie', `js_lang=${l}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`);
   if (l === 'en') {
     // Warm the translation cache for the main pages in the background.
@@ -185,8 +185,8 @@ export default {
       ctx.waitUntil(runNotifications(db).catch(() => null));
       ctx.waitUntil(maybeRunHealth(db).catch(() => null));
       const ready = key === 'DB' ? Promise.resolve() : ensureMigrated(key, db);
-      ctx.waitUntil(ready.then(() => gapTick(db)).catch(() => 0));
-      ctx.waitUntil(ready.then(() => expireFollowUps(db)).catch(() => 0));
+      ctx.waitUntil(ready.then(() => gapTick(db)).catch((e) => console.error('gapTick', key, e)));
+      ctx.waitUntil(ready.then(() => expireFollowUps(db)).catch((e) => console.error('expireFollowUps', key, e)));
     }
     // learned "taste" model: owner database only (testers have no Workers AI)
     ctx.waitUntil(mlTick(env.DB, env.AI).catch(() => null));

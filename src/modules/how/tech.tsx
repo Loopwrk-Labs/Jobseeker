@@ -51,6 +51,7 @@ const STEPS: Step[] = [
       ['filter', '`add_job` enforces hard filters 1–7 through `checks`, catches duplicates, Excluded, Toptal and scam, rejects fit under 5 and caps fit at 6 when Serbia is unconfirmed.'],
       ['pen', '`update_job` has a column whitelist, never touches `notes` and always writes a `job_events` row.'],
       ['shield', '`sql`: one statement, no schema changes, no auth tables, no `DELETE` from jobs, `UPDATE` and `DELETE` only with `WHERE`.'],
+      ['link', 'Testers connect through OAuth at `/mcp`: a code works once, access lasts 24 hours and is renewed with a rotating refresh token.'],
     ],
     code: [['code', '`src/modules/mcp/routes.ts`'], ['db', 'Tables: `jobs`, `job_events`, `excluded`, `platforms`, `agent_runs`, `app_settings`']],
     where: [['Connections', '/veze'], ['Agent', '/agent']] },
@@ -85,7 +86,7 @@ const STEPS: Step[] = [
     where: [['Today', '/'], ['Jobs', '/jobs'], ['CV & materials', '/materials']] },
   { k: 'public', t: 'Public entry points', when: 'Without a session',
     sys: [
-      ['link', '`/cv/<token>`: shareable CV, random 22-char token, every open logged, can be switched off.'],
+      ['link', '`/cv/<token>`: shareable CV, random 22-char token, opens by people are logged (not robots or link previews), can be switched off.'],
       ['cal', '`/calendar.ics?t=`: calendar feed protected by `ics_token`, subscribed from a phone or Google Calendar.'],
       ['video', '`/fathom/webhook`: HMAC-SHA256 signature check, the recording attaches to the interview.'],
       ['send', '`/share`: Android share sheet and iPhone Shortcut. Signed out, a `js_next` cookie brings you back after sign-in.'],

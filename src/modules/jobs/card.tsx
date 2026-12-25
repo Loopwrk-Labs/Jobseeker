@@ -4,7 +4,7 @@
 // Boja je samo tačka uz ikonicu: crvena = čeka tebe, žuta = pazi, zelena = dobra vest.
 // Oznake su opisane u CARD_LEGEND, iz koje se pravi i Legenda.
 import type { JobRow } from '../../types';
-import { todayISO } from '../../lib/format';
+import { daysSince, todayISO } from '../../lib/format';
 import { saidWhen } from '../../lib/tz';
 import { FitRing, IconUse, TONE_CLASS, type IconName, type Tone } from '../../views/icon';
 import type { CardGap } from '../../lib/gapsStore';
@@ -30,7 +30,6 @@ export const CARD_LEGEND: readonly (readonly [IconName | 'dot' | 'dotw' | 'dotg'
 ];
 
 const short = (iso: string) => `${Number(iso.slice(8, 10))}.${Number(iso.slice(5, 7))}.`;
-const daysSince = (iso?: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - Date.parse(iso.slice(0, 10) + 'T12:00:00Z')) / 86400e3)) : null);
 
 const days = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'dan' : 'dana'}`;
 
@@ -48,7 +47,7 @@ export function cardNext(j: JobRow, x: CardInfo): Next | null {
     case 'applied': {
       if (x.mail?.waiting) return { text: 'Čeka tvoj odgovor', waits: true };
       if (j.todo) return todo();
-      const d = daysSince(j.applied_at);
+      const d = j.applied_at ? daysSince(j.applied_at) : null;
       if (j.follow_up_on && j.follow_up_on <= t) {
         const over = Math.round((Date.parse(t) - Date.parse(j.follow_up_on)) / 86400e3);
         return { text: over ? `Podsetnik kasni ${days(over)}` : 'Podsetnik danas', waits: true };

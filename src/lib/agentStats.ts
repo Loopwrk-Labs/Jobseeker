@@ -115,14 +115,15 @@ export interface DayAgg { d: string; agent: string | null; added: number; fit7: 
 export interface RunAgg { agent: string | null; runs: number }
 export interface PlatformRow { id: number; name: string; in_search: number; last_result: string | null; last_checked_at: string | null; notes: string | null; last_job: string | null; bad: number; checks: number }
 
-export function jobsQuery(f: Filters, now = new Date()): { sql: string; binds: unknown[] } {
+/** `groupIds`: the jobs of the chosen group (groupJobIds), needed only when f.group is set. */
+export function jobsQuery(f: Filters, now = new Date(), groupIds: number[] = []): { sql: string; binds: unknown[] } {
   const binds: unknown[] = [];
   let w = "j.source = 'agent'";
   const s = since(f.period, now);
   if (s) { w += ' AND j.created_at >= ?'; binds.push(s); }
   w += agentSql('j.agent', f.agents, binds);
   w += platformSql('j.platform_id', f, binds);
-  if (f.group) { w += " AND j.risks LIKE ? ESCAPE '\\'"; binds.push(`Grupa: ${f.group.replace(/[\\%_]/g, (m) => '\\' + m)}%`); }
+  if (f.group) { w += ' AND j.id IN (SELECT value FROM json_each(?))'; binds.push(JSON.stringify(groupIds)); }
   if (f.fit) { w += ' AND j.fit >= ?'; binds.push(f.fit); }
   const sql = `SELECT j.platform_id, j.agent, count(*) AS added, sum(j.fit >= 7) AS fit7, sum(coalesce(j.fit,0)) AS fit_sum,
       sum(j.applied_at IS NOT NULL OR j.status IN ('applied','interview','offer')) AS applied,
@@ -131,8 +132,8 @@ export function jobsQuery(f: Filters, now = new Date()): { sql: string; binds: u
   return { sql, binds };
 }
 
-export function daysQuery(f: Filters, now = new Date()): { sql: string; binds: unknown[] } {
-  const q = jobsQuery(f, now);
+export function daysQuery(f: Filters, now = new Date(), groupIds: number[] = []): { sql: string; binds: unknown[] } {
+  const q = jobsQuery(f, now, groupIds);
   return {
     sql: q.sql
       .replace(/^SELECT[\s\S]*?FROM jobs j/, 'SELECT date(j.created_at) AS d, j.agent, count(*) AS added, sum(j.fit >= 7) AS fit7 FROM jobs j')

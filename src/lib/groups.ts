@@ -67,14 +67,31 @@ export function nextGroupId(groups: SearchGroup[]): string {
 }
 export const nextColor = (groups: SearchGroup[]) => COLORS.find((c) => !groups.some((g) => g.color === c)) ?? COLORS[groups.length % COLORS.length];
 
-/** Group a job belongs to, from its „Grupa: …“ risks line (case-insensitive, prefix match), else by level. */
-export function groupOfJob(groups: SearchGroup[], groupLine: string | null | undefined, level: string): SearchGroup | null {
-  const g = String(groupLine ?? '').toLowerCase().trim();
+/** The text after the first „Grupa:“ in risks („Mid (AI transformacija)“), or null. Same rule as parseRisks, without parsing the rest. */
+export function groupLine(risks: string | null | undefined): string | null {
+  const m = /(?:^|\n|[.;]\s+)\s*[-•*]?\s*Grupa\s*:[ \t]*([^\n]*)/.exec(String(risks ?? ''));
+  if (!m) return null;
+  const v = m[1].trim();
+  const end = v.search(/\.\s+[A-ZČĆŠĐŽ]/); // „Junior ops/admin. Onboarding novih…“
+  return (end > 0 ? v.slice(0, end) : v).replace(/\.$/, '') || null;
+}
+
+/** A name at the start of the text: the whole text, or followed by a non-letter („Mid. Part-time…“), never „Middle…“ for „Mid“. The longest name wins („Product Ops“ before „Product“). */
+function byName(groups: SearchGroup[], text: string): SearchGroup | null {
+  const t = text.trim().toLowerCase();
+  return groups
+    .filter((g) => t.startsWith(g.name.toLowerCase()) && !/[\p{L}\p{N}]/u.test(t.charAt(g.name.length)))
+    .sort((a, b) => b.name.length - a.name.length)[0] ?? null;
+}
+
+/** Group a job belongs to, from its „Grupa: …“ line (see groupLine), else by level. Every list, filter and count uses this one rule. */
+export function groupOfJob(groups: SearchGroup[], line: string | null | undefined, level: string): SearchGroup | null {
+  const g = String(line ?? '').toLowerCase().trim();
   if (g) {
-    // Exact name, or the name followed by a non-letter („Mid. Part-time…“), never „Middle…“ for „Mid“.
-    const exact = groups.find((x) => g === x.name.toLowerCase()) ?? groups.find((x) => g.startsWith(x.name.toLowerCase()) && !/[\p{L}\p{N}]/u.test(g.charAt(x.name.length)));
-    if (exact) return exact;
-    if (g.includes('junior')) return groups.find((x) => x.level === 'junior') ?? null;
+    const hit = byName(groups, g);
+    if (hit) return hit;
+    // Only the name itself, not a remark in brackets („Paralelno/Mid (nađeno uz Junior ops/admin)“).
+    if (g.split('(')[0].includes('junior')) return groups.find((x) => x.level === 'junior') ?? null;
   }
   return groups.find((x) => x.level === (level === 'head' ? 'head' : 'mid')) ?? null;
 }
@@ -83,5 +100,11 @@ export function groupOfJob(groups: SearchGroup[], groupLine: string | null | und
 export function findGroup(groups: SearchGroup[], name: string): SearchGroup | null {
   const n = String(name ?? '').trim().toLowerCase();
   if (!n) return null;
-  return groups.find((g) => g.name.toLowerCase() === n || g.id === n) ?? groups.find((g) => n.startsWith(g.name.toLowerCase()) && !/[\p{L}\p{N}]/u.test(n.charAt(g.name.length))) ?? null;
+  return groups.find((g) => g.name.toLowerCase() === n || g.id === n) ?? byName(groups, n);
+}
+
+/** Ids of all jobs in one group (for SQL filters: `id IN (SELECT value FROM json_each(?))`). */
+export async function groupJobIds(db: D1Database, groups: SearchGroup[], id: string): Promise<number[]> {
+  const { results } = await db.prepare('SELECT id, level, risks FROM jobs').all<{ id: number; level: string; risks: string | null }>();
+  return (results ?? []).filter((j) => groupOfJob(groups, groupLine(j.risks), j.level)?.id === id).map((j) => j.id);
 }

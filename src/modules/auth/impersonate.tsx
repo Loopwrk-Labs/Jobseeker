@@ -1,11 +1,12 @@
 // „Uđi kao korisnik“ (15.12.2026): vlasnik otvara sesiju testera radi pomoći i troubleshooting-a.
 // - Podrazumevano samo gledanje; izmene se uključuju posebnim klikom u crvenoj traci (do kraja sesije).
-// - Nikad (ni sa izmenama): lozinka, novi MCP link, OAuth, okidači agenata, push na ovom uređaju, Korisnici.
+// - Nikad (ni sa izmenama): lozinka, novi MCP link, OAuth, okidači agenata, Fathom veza, push na ovom uređaju, Korisnici.
 // - Sesija ističe za 1 h; „Izađi“ vraća u vlasnikovu sesiju. Svaki ulazak se beleži u admin_access
 //   (vidi samo vlasnik, na stranici Korisnici). Tester to ne vidi (Alex, 15.12.).
 import { Icon } from '../../views/icon';
 import { Hono, type MiddlewareHandler } from 'hono';
 import type { Env, SessionUser } from '../../types';
+import { refererPath } from '../../lib/safe';
 import { createImpersonation, getSessionCookie, setImpersonationCookie, setSessionCookie, clearSessionCookie } from './session';
 
 type Vars = { user: SessionUser | null };
@@ -14,7 +15,7 @@ const main = (env: Env) => env.MAIN ?? env.DB;
 const isOwner = (u: SessionUser | null) => !!u && !u.imp && u.role === 'admin' && (u.db ?? 'DB') === 'DB';
 
 /** Putanje koje su zabranjene dok vlasnik gleda tuđi nalog, čak i sa uključenim izmenama. */
-const NEVER = [/^\/agent\/mcp\b/, /^\/agent\/fire\b/, /^\/push\//, /^\/oauth\//, /^\/setup\b/, /^\/users\b/, /^\/me\/password\b/];
+const NEVER = [/^\/agent\/mcp\b/, /^\/agent\/fire\b/, /^\/push\//, /^\/oauth\//, /^\/fathom\//, /^\/setup\b/, /^\/users\b/, /^\/me\/password\b/];
 
 export const impGuard: MiddlewareHandler<{ Bindings: Env; Variables: Vars }> = async (c, next) => {
   const u = c.get('user');
@@ -31,7 +32,7 @@ export const impGuard: MiddlewareHandler<{ Bindings: Env; Variables: Vars }> = a
       403,
     );
   };
-  if (NEVER.some((rx) => rx.test(p))) return deny(`Dok gledaš nalog korisnika ${u.name}, ovo je zabranjeno (lozinka, AI veza, push i slično menja samo korisnik).`);
+  if (NEVER.some((rx) => rx.test(p))) return deny(`Dok gledaš nalog korisnika ${u.name}, ovo je zabranjeno (lozinka, AI i Fathom veza, push i slično menja samo korisnik).`);
   if (write && !u.imp.edit) return deny('Samo gledanje: izmene su isključene. Uključi ih u crvenoj traci na vrhu („Uključi izmene“) ako stvarno treba nešto da popraviš.');
   return next();
 };
@@ -42,8 +43,9 @@ impersonateRoutes.post('/users/:id/impersonate', async (c) => {
   if (!isOwner(me)) return c.text('Samo vlasnik.', 403);
   const id = Number(c.req.param('id'));
   const db = main(c.env);
-  const target = await db.prepare('SELECT id, name FROM users WHERE id = ?').bind(id).first<{ id: number; name: string }>();
-  if (!target || target.id === me!.id) return c.redirect('/users');
+  const target = await db.prepare("SELECT id, role, COALESCE(db, 'DB') AS db FROM users WHERE id = ?").bind(id).first<{ id: number; role: string; db: string }>();
+  // Only testers: never another admin, and never an account that shares the owner's database.
+  if (!target || target.id === me!.id || target.role === 'admin' || target.db === 'DB') return c.redirect('/users');
   const cur = getSessionCookie(c);
   if (!cur) return c.redirect('/login');
   const sid = await createImpersonation(db, me!.id, target.id, cur);
@@ -60,7 +62,7 @@ impersonateRoutes.post('/impersonate/edit', async (c) => {
     db.prepare('UPDATE sessions SET can_edit = 1 WHERE id = ?').bind(u.imp.session),
     db.prepare('UPDATE admin_access SET edits = 1 WHERE session_id = ?').bind(u.imp.session),
   ]);
-  return c.redirect(c.req.header('referer') && new URL(c.req.header('referer')!).origin === new URL(c.req.url).origin ? new URL(c.req.header('referer')!).pathname : '/');
+  return c.redirect(refererPath(c.req.header('referer'), c.req.url, '/'));
 });
 
 // Izlaz: nazad u vlasnikovu sesiju (ako je još važeća), inače na prijavu.
@@ -75,7 +77,7 @@ impersonateRoutes.on(['GET', 'POST'], '/impersonate/exit', async (c) => {
     db.prepare("UPDATE admin_access SET ended_at = datetime('now') WHERE session_id = ? AND ended_at IS NULL").bind(sid),
     db.prepare('DELETE FROM sessions WHERE id = ?').bind(sid),
   ]);
-  const back = row.return_session ? await db.prepare("SELECT id FROM sessions WHERE id = ? AND expires_at > datetime('now') AND impersonator_id IS NULL").bind(row.return_session).first() : null;
+  const back = row.return_session ? await db.prepare("SELECT id FROM sessions WHERE id = ? AND datetime(expires_at) > datetime('now') AND impersonator_id IS NULL").bind(row.return_session).first() : null;
   if (back) { setSessionCookie(c, row.return_session!); return c.redirect('/users'); }
   clearSessionCookie(c);
   return c.redirect('/login');

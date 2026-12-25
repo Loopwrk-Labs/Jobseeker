@@ -6,17 +6,17 @@ import { Icon, Mi } from '../views/icon';
 import { agentLive, liveText } from '../lib/agentLive';
 import { OfferMoment, unseenOffer } from '../lib/offer';
 import { First, Row, Loop, Flow, Agenda, type Action, type Ahead } from './dashboardView';
-import { statusCounts, followUpsDue, listJobs, setStatus, addEvent } from './jobs/service';
+import { statusCounts, followUpsDue, listJobs, markFollowUpSent, setStatus, addEvent } from './jobs/service';
 import { upcomingInterviews } from './calendar/service';
 import { saidWhen } from '../lib/tz';
-import { addDaysISO, belgradeDayOf, belgradeDayStartUtc, todayISO } from '../lib/format';
+import { addDaysISO, belgradeDayOf, belgradeDayStartUtc, daysSince, todayISO } from '../lib/format';
+import { agentDaysSince } from '../lib/agentLive';
 import { vocative } from '../lib/vocative';
 
 type Vars = { user: SessionUser | null };
 export const dashboardRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 const BG = 'Europe/Belgrade';
-const daysSince = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).getTime()) / 86400e3)) : 0);
 const plural = (n: number, one: string, few: string, many: string) => {
   const m10 = n % 10, m100 = n % 100;
   if (m10 === 1 && m100 !== 11) return one;
@@ -58,19 +58,12 @@ dashboardRoutes.post('/danas/done', async (c) => {
   const key = String((await c.req.parseBody()).key ?? '');
   const [kind, ref] = key.split(':');
   const id = Number(ref);
-  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: BG, ...o }).format(new Date());
-  const stamp = `${part({ day: '2-digit' })}.${part({ month: '2-digit' })}. (${part({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })})`;
   if (kind === 'todo' && id) {
     const prev = await db.prepare('SELECT todo FROM jobs WHERE id = ?').bind(id).first<{ todo: string | null }>();
     await db.prepare("UPDATE jobs SET todo = NULL, todo_due = NULL, updated_at = datetime('now') WHERE id = ?").bind(id).run();
     await addEvent(db, id, user.name, `Urađeno: ${prev?.todo ?? 'zadatak'}.`);
   } else if (kind === 'follow' && id) {
-    await db
-      // Same rule as the agent and the job page: next follow-up in 7 Belgrade days, and the sent draft is cleared.
-      .prepare("UPDATE jobs SET follow_up_on = ?, follow_up_text = NULL, follow_up_subject = NULL, follow_up_to = NULL, next_step = COALESCE(next_step || char(10), '') || ?, updated_at = datetime('now') WHERE id = ?")
-      .bind(addDaysISO(todayISO(), 7), `${stamp}: Follow-up poslat (označeno na Danas). Sledeći za 7 dana.`, id)
-      .run();
-    await addEvent(db, id, user.name, 'Follow-up poslat.');
+    await markFollowUpSent(db, id, user.name);
   } else if (kind === 'rej' && id) {
     await db.prepare("UPDATE rejections SET reply_status = 'sent', updated_at = datetime('now') WHERE job_id = ?").bind(id).run();
     await addEvent(db, id, user.name, 'Odgovor na odbijenicu poslat.');
@@ -91,17 +84,17 @@ dashboardRoutes.post('/danas/done', async (c) => {
 dashboardRoutes.get('/', async (c) => {
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
-  const weekAgo = new Date(Date.now() - 7 * 86400e3).toISOString().slice(0, 10);
-  const twoWeeksAgo = new Date(Date.now() - 14 * 86400e3).toISOString().slice(0, 10);
   // Nedeljni cilj (Faza B): prijave od ponedeljka
   // Monday of the current Belgrade week (correct in summer time too).
   const todayB = todayISO();
+  const weekAgo = addDaysISO(todayB, -7);
+  const twoWeeksAgo = addDaysISO(todayB, -14);
   const monday = addDaysISO(todayB, -((new Date(todayB + 'T12:00:00Z').getUTCDay() + 6) % 7));
   const [live, goalRow, appliedWeek, agentDays, ahead] = await Promise.all([
     agentLive(db),
     db.prepare("SELECT value FROM app_settings WHERE key = 'weekly_goal'").first<{ value: string }>(),
     db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE applied_at >= ?').bind(monday).first<{ n: number }>(),
-    db.prepare("SELECT DISTINCT date(started_at, '+1 hour') AS d FROM agent_runs WHERE started_at >= ?").bind(belgradeDayStartUtc(monday)).all<{ d: string }>(),
+    agentDaysSince(db, monday),
     db.prepare("SELECT id, company, follow_up_on FROM jobs WHERE status = 'applied' AND follow_up_on > ? AND follow_up_on <= ? ORDER BY follow_up_on LIMIT 30").bind(todayB, addDaysISO(todayB, 7)).all<{ id: number; company: string; follow_up_on: string }>(),
   ]);
   const goal = Math.max(0, Number(goalRow?.value ?? 5) || 0);
@@ -123,10 +116,10 @@ dashboardRoutes.get('/', async (c) => {
         `SELECT
            (SELECT COUNT(*) FROM jobs WHERE applied_at >= ?1) AS applied,
            (SELECT COUNT(*) FROM jobs WHERE found_at >= ?1) AS found,
-           (SELECT COUNT(*) FROM interviews WHERE substr(starts_at,1,10) >= ?1 AND substr(starts_at,1,10) <= date('now','+7 days')) AS ivs,
+           (SELECT COUNT(*) FROM interviews WHERE substr(starts_at,1,10) >= ?1 AND substr(starts_at,1,10) <= ?2) AS ivs,
            (SELECT COUNT(*) FROM rejections WHERE created_at >= ?1) AS rej`,
       )
-      .bind(weekAgo)
+      .bind(weekAgo, addDaysISO(todayB, 7))
       .first<{ applied: number; found: number; ivs: number; rej: number }>(),
     db
       .prepare(
@@ -155,7 +148,6 @@ dashboardRoutes.get('/', async (c) => {
   const doneMsg = c.req.query('done') === 'follow' ? 'Podsetnik pomeren za 7 dana.' : c.req.query('done') ? 'Označeno kao završeno.' : null;
   const firedErr = f === 'err' ? c.req.query('msg') ?? 'Pokretanje nije uspelo.' : null;
 
-  const today = new Date().toISOString().slice(0, 10);
   const dismissed = await getDismissed(db);
   // What needs Alex today, most time-critical first.
   const all: Action[] = [];
@@ -182,14 +174,14 @@ dashboardRoutes.get('/', async (c) => {
       sub: names(ready),
       waits: true,
       big: [String(ready.length), plural(ready.length, 'spreman oglas', 'spremna oglasa', 'spremnih oglasa')],
-      key: ready.length === 1 ? `apply:${ready[0].id}` : `applyday:${today}`,
+      key: ready.length === 1 ? `apply:${ready[0].id}` : `applyday:${todayB}`,
       href: ready.length === 1 ? `/jobs/${ready[0].id}` : '/jobs?status=ready',
       cta: 'Pregledaj',
       primary: true,
     });
   }
   for (const t of todos.results ?? []) {
-    const late = t.todo_due && t.todo_due < new Date().toISOString().slice(0, 10);
+    const late = t.todo_due && t.todo_due < todayB;
     actions.push({ kind: 'todo', title: t.todo, sub: `${t.company}${t.todo_due ? `, ${late ? 'kasni, rok je bio' : 'rok je'} ${fmtDate(t.todo_due)}` : ''}`, href: `/jobs/${t.id}`, cta: 'Otvori', waits: !!late, tone: t.todo_due && t.todo_due <= addDaysISO(todayB, 2) ? 'warn' : undefined, key: `todo:${t.id}` });
   }
   for (const j of due.slice(0, 3)) {
@@ -202,7 +194,7 @@ dashboardRoutes.get('/', async (c) => {
     actions.push({ kind: 'rej', waits: true, title: `${r.company}, ${r.generic ? 'generička odbijenica' : 'odbijenica'}`, sub: 'Odgovor je napisan i čeka tebe', href: `/jobs/${r.job_id}`, cta: 'Pogledaj', key: `rej:${r.job_id}` });
   }
   const reviewN = counts.review ?? 0;
-  if (reviewN) actions.push({ kind: 'review', title: `${reviewN} ${plural(reviewN, 'oglas čeka', 'oglasa čekaju', 'oglasa čeka')} tvoj pregled`, sub: 'Agent ih je našao i proverio', big: [String(reviewN), plural(reviewN, 'nov oglas', 'nova oglasa', 'novih oglasa')], href: '/jobs?status=review', cta: 'Pregledaj', key: `reviewday:${today}` });
+  if (reviewN) actions.push({ kind: 'review', title: `${reviewN} ${plural(reviewN, 'oglas čeka', 'oglasa čekaju', 'oglasa čeka')} tvoj pregled`, sub: 'Agent ih je našao i proverio', big: [String(reviewN), plural(reviewN, 'nov oglas', 'nova oglasa', 'novih oglasa')], href: '/jobs?status=review', cta: 'Pregledaj', key: `reviewday:${todayB}` });
 
   const visible = all.filter((a) => !a.key || !dismissed[a.key]);
   actions.length = 0;
@@ -285,7 +277,7 @@ dashboardRoutes.get('/', async (c) => {
                 </form>
               </details>
             </div>
-            <Loop sent={doneWeek} goal={goal} days={agentDays.results?.length ?? 0} workdays={5} />
+            <Loop sent={doneWeek} goal={goal} days={agentDays.length} workdays={5} />
             <div class="lp"><div><b>Ti</b><span>poslate prijave</span></div><div><b>Agent</b><span>dana je radio</span></div></div>
           </section>
 

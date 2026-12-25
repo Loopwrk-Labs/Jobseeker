@@ -8,8 +8,7 @@ import { Icon, Mi } from '../../views/icon';
 import { Flash, fmtDateTime } from '../../views/helpers';
 import { renderMarkdown } from '../../lib/markdown';
 import { getSetting, setSetting } from '../settings/service';
-import { parseRisks } from '../jobs/facts';
-import { getGroups, groupKey, groupOfJob, LEVEL_NAME, LEVELS, MAX_GROUPS, nextColor, nextGroupId, saveGroups, type GroupLevel, type SearchGroup } from '../../lib/groups';
+import { getGroups, groupKey, groupLine, groupOfJob, LEVEL_NAME, LEVELS, MAX_GROUPS, nextColor, nextGroupId, saveGroups, type GroupLevel, type SearchGroup } from '../../lib/groups';
 import commonMd from '../../seed/common.md';
 import headMd from '../../seed/head.md';
 import midMd from '../../seed/mid.md';
@@ -56,7 +55,7 @@ searchRoutes.get('/search', async (c) => {
   const { results } = await db.prepare("SELECT risks, level FROM jobs WHERE status <> 'rejected'").all<{ risks: string | null; level: string }>();
   const active: Record<string, number> = {};
   for (const j of results ?? []) {
-    const g = groupOfJob(groups, parseRisks(j.risks).facts.find((f) => f.key === 'group')?.head, j.level);
+    const g = groupOfJob(groups, groupLine(j.risks), j.level);
     if (g) active[g.id] = (active[g.id] ?? 0) + 1;
   }
   const cards = [{ ...COMMON, text: texts[0] }, ...groups.map((g, i) => ({ id: g.id, title: g.name, color: g.color, blurb: [LEVEL_NAME[g.level], blurbOf(texts[i + 1]?.value ?? '')].filter(Boolean).join(': '), text: texts[i + 1] }))];
@@ -161,6 +160,23 @@ searchRoutes.get('/search/:id', async (c) => {
   );
 });
 
+/** Renamed group or changed level: updates its existing jobs. `groups` is the list before the change, so membership is decided by the old name. */
+async function moveGroupJobs(db: D1Database, groups: SearchGroup[], g: SearchGroup, name: string, level: GroupLevel): Promise<void> {
+  const { results } = await db.prepare('SELECT id, level, risks FROM jobs').all<{ id: number; level: string; risks: string | null }>();
+  const rx = new RegExp(`^([ \\t]*[-•*]?[ \\t]*Grupa\\s*:\\s*)${g.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gimu');
+  const lv = level === 'head' ? 'head' : 'mid';
+  const changed = (results ?? [])
+    .filter((j) => groupOfJob(groups, groupLine(j.risks), j.level)?.id === g.id)
+    .map((j) => ({ id: j.id, level: level === g.level ? j.level : lv, risks: j.risks && j.risks.replace(rx, (_m, p: string) => p + name), old: j }))
+    .filter((j) => j.level !== j.old.level || j.risks !== j.old.risks)
+    .map(({ id, level, risks }) => ({ id, level, risks }));
+  if (!changed.length) return;
+  await db
+    .prepare("UPDATE jobs SET level = u.value ->> 'level', risks = u.value ->> 'risks' FROM json_each(?) AS u WHERE jobs.id = u.value ->> 'id'")
+    .bind(JSON.stringify(changed))
+    .run();
+}
+
 searchRoutes.post('/search/:id', async (c) => {
   const db = c.env.DB;
   const id = c.req.param('id');
@@ -179,14 +195,8 @@ searchRoutes.post('/search/:id', async (c) => {
   const level = (['head', 'mid', 'junior'] as const).find((x) => x === body.level) ?? g.level;
   await setSetting(db, groupKey(g.id), value);
   await saveGroups(db, groups.map((x) => (x.id === g.id ? { ...x, name, level } : x)));
-  // Renaming: keep existing jobs in the group by updating their „Grupa: …“ line.
-  if (name !== g.name) {
-    // Only whole lines „Grupa: <old name>“ (not „Grupa: <old name>X“).
-    const { results } = await db.prepare("SELECT id, risks FROM jobs WHERE instr(risks, ?) > 0").bind(`Grupa: ${g.name}`).all<{ id: number; risks: string }>();
-    const rx = new RegExp(`^Grupa: ${g.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[.\n])`, 'm');
-    const upd = (results ?? []).filter((r) => rx.test(r.risks)).map((r) => db.prepare('UPDATE jobs SET risks = ? WHERE id = ?').bind(r.risks.replace(rx, `Grupa: ${name}`), r.id));
-    for (let i = 0; i < upd.length; i += 50) await db.batch(upd.slice(i, i + 50));
-  }
+  // The jobs already in this group stay in it: new name in their „Grupa: …“ line, new level in jobs.level.
+  if (name !== g.name || level !== g.level) await moveGroupJobs(db, groups, g, name, level);
   return c.redirect(`/search/${g.id}?ok=1`);
 });
 

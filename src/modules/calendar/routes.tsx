@@ -15,6 +15,7 @@ import { AskClaude, PROMPTS } from '../../lib/claude';
 import { getConfig } from '../fathom/service';
 import { fmtDateTime } from '../../views/helpers';
 import { safeBack } from '../../lib/safe';
+import { agentDaysSince } from '../../lib/agentLive';
 
 /** Constant-time comparison, so response time does not reveal how much of the token matched. */
 function sameToken(a: string, b: string): boolean {
@@ -391,7 +392,7 @@ calendarRoutes.get('/calendar', async (c) => {
     const [lj, mails, runs] = await Promise.all([
       DB.prepare("SELECT id, company, title, status, fit, trust, applied_at, found_at, follow_up_on, todo, todo_due, stage FROM jobs WHERE status IN ('applied','interview','offer') ORDER BY applied_at DESC LIMIT 150").all<LineJob>(),
       DB.prepare("SELECT job_id, (SELECT direction FROM emails e2 WHERE e2.job_id = e.job_id ORDER BY sent_at DESC LIMIT 1) AS dir FROM emails e WHERE job_id IS NOT NULL GROUP BY job_id").all<{ job_id: number; dir: string }>(),
-      DB.prepare("SELECT DISTINCT date(started_at, '+1 hour') AS d FROM agent_runs WHERE started_at >= ?").bind(from).all<{ d: string }>(),
+      agentDaysSince(DB, from),
     ]);
     const jobs = lj.results ?? [];
     const mail = new Set((mails.results ?? []).filter((r) => r.dir === 'in').map((r) => r.job_id));
@@ -404,7 +405,7 @@ calendarRoutes.get('/calendar', async (c) => {
         <div class="content">
           {ok && <CalFlash ok={ok} />}
           <h1 class="vh">Kalendar</h1>
-          <Line jobs={jobs} ivs={up} mail={mail} runs={(runs.results ?? []).map((r) => r.d)} today={today} from={from} />
+          <Line jobs={jobs} ivs={up} mail={mail} runs={runs} today={today} from={from} />
           <div class="g12">
             <NextIv r={up[0]} today={today} />
             <section class="panel s5">
@@ -488,7 +489,7 @@ export async function CalendarConnections({ db, origin, badge, note, masked }: {
           </ol>
           <div class="ics-row">
             <input readonly value={feed} id="icsUrl" onclick="this.select()" />
-            <button type="button" class="btn btn-solid btn-sm" data-copy-text={feed}><Mi n="kopiraj" />Kopiraj link</button>
+            {!masked && <button type="button" class="btn btn-solid btn-sm" data-copy-text={feed}><Mi n="kopiraj" />Kopiraj link</button>}
           </div>
           <div class="faint" style="font-size:.9rem;margin-top:6px">Link je tajan: ko ga ima, vidi tvoje intervjue. Za iPhone: Settings → Calendar → Accounts → Add Subscribed Calendar.</div>
         </div>

@@ -7,7 +7,7 @@
  * One call per mail instead of 3–5, and no long rules for the model to interpret.
  */
 
-import { belgradeDayOf, todayISO } from '../../lib/format';
+import { addDaysISO as addDays, belgradeDayOf, bgStamp as stampOf, todayISO } from '../../lib/format';
 import { findGroup, getGroups, LEVEL_RANK, type SearchGroup } from '../../lib/groups';
 
 type Args = Record<string, any>;
@@ -47,16 +47,8 @@ function domainTokens(email: string): string[] {
 export function bgStamp(iso: string): { stamp: string; date: string } {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) throw new MailError(`Neispravan sent_at: ${iso}`);
-  const p = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Belgrade', ...o }).format(d);
-  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Belgrade' }).format(d); // YYYY-MM-DD
-  return { stamp: `${p({ day: '2-digit' })}.${p({ month: '2-digit' })}. (${p({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })})`, date };
+  return stampOf(d);
 }
-
-const addDays = (ymd: string, n: number) => {
-  const d = new Date(`${ymd}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
 
 // ---------------------------------------------------------------- company process (kockice)
 
@@ -123,6 +115,11 @@ async function matchCore(db: D1Database, a: Args) {
   }
   // The account owner's own addresses never identify a job (each tester DB passes its users' emails as _self).
   const self = new Set((Array.isArray(a._self) ? a._self : []).map((x: unknown) => lower(x)));
+  // Nor does any other address they send from (Gmail different from the sign-in email), unless it has also written to them.
+  const { results: mine } = await db
+    .prepare("SELECT DISTINCT lower(from_email) AS e FROM emails WHERE direction = 'out' AND from_email IS NOT NULL AND lower(from_email) NOT IN (SELECT lower(from_email) FROM emails WHERE direction = 'in' AND from_email IS NOT NULL)")
+    .all<{ e: string }>();
+  for (const m of mine ?? []) self.add(m.e);
   const people = [...addrs(a.from), ...addrs(a.to)].filter((e) => !ME.test(e) && !self.has(e));
   const subject = lower(a.subject);
   const score = new Map<number, { s: number; how: Set<string> }>();
@@ -183,13 +180,15 @@ export async function recordEmail(db: D1Database, a: Args) {
   if (!job) throw new MailError(`Oglas ${id} ne postoji.`);
 
   // Duplicate check first; every write below goes in ONE batch, so a failure leaves nothing half-done.
-  if (await db.prepare('SELECT 1 AS x FROM emails WHERE gmail_id = ?').bind(gmailId).first()) return { recorded: false, duplicate: true, note: 'Ovaj mejl je već obrađen; ništa nije menjano.' };
+  const duplicate = { recorded: false, duplicate: true, note: 'Ovaj mejl je već obrađen; ništa nije menjano.' };
+  if (await db.prepare('SELECT 1 AS x FROM emails WHERE gmail_id = ?').bind(gmailId).first()) return duplicate;
   const sentIso = new Date(String(a.sent_at)).toISOString();
   // A mail older than something already recorded for this job must not undo later progress (e.g. old rejection after an invite).
   const newer = await db.prepare('SELECT 1 AS x FROM emails WHERE job_id = ? AND sent_at > ? LIMIT 1').bind(id, sentIso).first();
   const pre: D1PreparedStatement[] = [];
   const insEmail = db
-    .prepare('INSERT OR IGNORE INTO emails (job_id, gmail_id, thread_id, direction, from_name, from_email, to_emails, subject, sent_at, body, attachments) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+    // No OR IGNORE: if the same mail arrives twice at once, the second insert fails and takes its whole batch with it.
+    .prepare('INSERT INTO emails (job_id, gmail_id, thread_id, direction, from_name, from_email, to_emails, subject, sent_at, body, attachments) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
     .bind(id, gmailId, a.thread_id ? String(a.thread_id) : null, dir, a.from_name ?? null, a.from_email ? lower(a.from_email) : null,
       Array.isArray(a.to_emails) ? a.to_emails.join(', ') : a.to_emails ?? null, a.subject ?? null, sentIso,
       String(a.body ?? '').slice(0, 40000) || null, Array.isArray(a.attachments) ? a.attachments.join('\n') || null : a.attachments ?? null);
@@ -241,9 +240,11 @@ export async function recordEmail(db: D1Database, a: Args) {
     case 'task_done': clearTodo(); break;
     case 'offer': toStatus('offer'); toStage('offer'); clearFollowUp(); markApplied(); break;
     case 'followup': {
+      // An older mail recorded late must not pull the reminder back or delete a draft written after it.
       const next = addDays(date, 7);
-      set.follow_up_on = next; set.follow_up_text = null; set.follow_up_subject = null; set.follow_up_to = null;
-      changes.push(`Sledeći follow-up ${next}`);
+      const later = !job.follow_up_on || next > job.follow_up_on;
+      if (later || !newer) { set.follow_up_text = null; set.follow_up_subject = null; set.follow_up_to = null; }
+      if (later && job.status === 'applied') { set.follow_up_on = next; changes.push(`Sledeći follow-up ${next}`); }
       break;
     }
     case 'rejection_reply': {
@@ -290,7 +291,12 @@ export async function recordEmail(db: D1Database, a: Args) {
   const cols = Object.keys(set);
   const stmts = [db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, `Mejl (${kind}${dir === 'out' ? ', poslat' : ''}): ${step || a.subject || ''}${changes.length ? ` · ${changes.join(' · ')}` : ''}`)];
   if (cols.length) stmts.unshift(db.prepare(`UPDATE jobs SET ${cols.map((k) => `${k} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`).bind(...cols.map((k) => set[k] ?? null), id));
-  await db.batch([...pre, ...stmts]);
+  try {
+    await db.batch([...pre, ...stmts]);
+  } catch (e) {
+    if (/UNIQUE constraint failed: emails\.gmail_id/i.test(String(e))) return duplicate;
+    throw e;
+  }
   return { recorded: true, job_id: id, changes, hint };
 }
 
@@ -346,10 +352,36 @@ export async function cvStats(db: D1Database) {
 /**
  * The exact Gmail search for this run, so the model never builds dates itself
  * (Gmail ignores "after:2026/12/09 15:47"; it needs a date or epoch seconds).
- * Window: from the previous run minus 2 hours (overlap is safe: record_email is idempotent), at most 7 days.
+ * Window: from the last run that really read Gmail, minus a day (overlap is safe: record_email is idempotent), at most 30 days.
+ * gmail_query leaves the start in 'gmail_check'; log_run at the end of that run confirms it (gmailChecked). A run that
+ * never asked for Gmail, or reported gmail_ok=false, does not move the window.
  */
+const CHECK = 'gmail_check';
+async function readCheck(db: D1Database): Promise<{ start?: string; ok?: string }> {
+  const row = await db.prepare('SELECT value FROM app_settings WHERE key = ?').bind(CHECK).first<{ value: string }>();
+  try { return JSON.parse(row?.value ?? '{}') ?? {}; } catch { return {}; }
+}
+const saveCheck = (db: D1Database, v: { start?: string; ok?: string }) =>
+  db.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(CHECK, JSON.stringify(v)).run();
+
+/**
+ * End of a run (log_run): if it asked for Gmail and did not report a failure, its start becomes the new lower bound.
+ * A start older than 3 hours belongs to a run that broke off, so a later run must not confirm it.
+ */
+export async function gmailChecked(db: D1Database, ok: boolean): Promise<void> {
+  const c = await readCheck(db);
+  if (!c.start) return;
+  const mine = Date.now() - Date.parse(c.start) < 3 * 3600e3;
+  await saveCheck(db, { ok: ok && mine ? c.start : c.ok });
+}
+
 export async function gmailQuery(db: D1Database) {
-  const last = await db.prepare('SELECT started_at FROM agent_runs ORDER BY id DESC LIMIT 1').first<{ started_at: string }>();
+  const check = await readCheck(db);
+  // Before the first confirmed check: the last run of an agent that reads Gmail (a tester's search runs are 'other').
+  const last = check.ok
+    ? { started_at: check.ok }
+    : await db.prepare("SELECT started_at FROM agent_runs WHERE agent IN ('mali', 'cloud', 'macbook') ORDER BY id DESC LIMIT 1").first<{ started_at: string }>();
+  await saveCheck(db, { ...check, start: new Date().toISOString() });
   const now = Date.now();
   const raw = String(last?.started_at ?? '').trim();
   // started_at is SQLite UTC ("YYYY-MM-DD HH:MM:SS") or ISO with zone; parse both.
@@ -368,18 +400,8 @@ export async function gmailQuery(db: D1Database) {
 
 // ---------------------------------------------------------------- check_jobs
 
-let activeCache: { id: number; company: string; title: string; level: string | null; risks: string | null }[] | null = null;
-let groupsCache: SearchGroup[] = [];
-async function higherActiveCached(db: D1Database, company: string, rank: number) {
-  const key = normCompany(company);
-  if (!key) return null;
-  activeCache ??= ((await db.prepare("SELECT id, company, title, level, risks FROM jobs WHERE status IN ('applied','interview','offer')").all<any>()).results ?? []);
-  return activeCache.find((j) => normCompany(j.company) === key && levelRank(j.level, j.risks, groupsCache) > rank) ?? null;
-}
-
 export async function checkJobs(db: D1Database) {
-  activeCache = null;
-  groupsCache = await getGroups(db);
+  const groups = await getGroups(db);
   const today = todayISO();
   const [active, rejMail] = await Promise.all([
     db.prepare("SELECT id, company, status, stage, next_step, follow_up_on, follow_up_text, todo, todo_due FROM jobs WHERE status IN ('applied','interview','offer')")
@@ -401,8 +423,15 @@ export async function checkJobs(db: D1Database) {
   // Lower-level jobs from a company where Alex already applied higher: close them.
   const { results: waiting } = await db.prepare("SELECT id, company, level, risks FROM jobs WHERE status IN ('review','ready')")
     .all<{ id: number; company: string; level: string | null; risks: string | null }>();
+  // Read once per call and kept local: a module-level cache would mix the owner's and a tester's jobs when both agents run at once.
+  const { results: current } = waiting?.length
+    ? await db.prepare("SELECT id, company, title, level, risks FROM jobs WHERE status IN ('applied','interview','offer')").all<{ id: number; company: string; title: string; level: string | null; risks: string | null }>()
+    : { results: [] };
+  const higher = (current ?? []).map((j) => ({ ...j, key: normCompany(j.company), rank: levelRank(j.level, j.risks, groups) }));
   for (const w of waiting ?? []) {
-    const hi = await higherActiveCached(db, w.company, levelRank(w.level, w.risks, groupsCache));
+    const key = normCompany(w.company);
+    const rank = levelRank(w.level, w.risks, groups);
+    const hi = key ? higher.find((j) => j.key === key && j.rank > rank) : null;
     if (hi) issues.push({ job_id: w.id, company: w.company, issue: `Niža pozicija, a već si prijavljen na višu u istoj firmi (#${hi.id} ${hi.title}).`, fix: `close_job sa razlogom „Već prijavljen na višu poziciju u ovoj firmi (#${hi.id})“.` });
   }
   // ATS faza 1: aktivni oglasi sa tekstom, a bez analize zahteva (najviše 5 po pokretanju).

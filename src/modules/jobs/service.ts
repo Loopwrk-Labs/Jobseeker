@@ -1,11 +1,12 @@
 import type { JobRow, JobStatus, EventRow, PackageRow, JobLevel, JobSource } from '../../types';
 import { STATUS_LABEL, FOLLOW_UP_DAYS } from '../../types';
-import { addDaysISO, todayISO } from '../../lib/format';
+import { addDaysISO, bgStamp, todayISO } from '../../lib/format';
+import { getGroups, groupLine, groupOfJob } from '../../lib/groups';
 
 export interface JobFilter {
   status?: JobStatus[];
   level?: JobLevel;
-  /** Search group: its id and name (jobs carry „Grupa: <name>“ in risks; the owner's legacy ids also match by level). */
+  /** Search group; which jobs are in it decides groupOfJob, the same as on the Grupe pretrage page. */
   group?: { id: string; name: string };
   q?: string;
   sort?: 'fit' | 'found' | 'updated' | 'company';
@@ -16,13 +17,16 @@ export interface JobFilter {
 
 // 15.12.: SELECT * je vukao ~400 KB teksta za listu i probijao CPU limit Workera (greška 1102).
 const HEAVY = new Set(['description', 'cv_tailored', 'follow_up_text', 'ats_keywords', 'trust_notes', 'ml_explain', 'process', 'notes']);
-let lightCols: string | null = null;
+// Per database: one Worker instance serves the owner and the testers, and their schemas can differ for a moment.
+const lightCols = new WeakMap<D1Database, string>();
 async function lightSelect(db: D1Database): Promise<string> {
-  if (lightCols) return lightCols;
+  const known = lightCols.get(db);
+  if (known) return known;
   const { results } = await db.prepare("SELECT name FROM pragma_table_info('jobs')").all<{ name: string }>();
   const cols = (results ?? []).map((r) => r.name).filter((n) => !HEAVY.has(n));
-  lightCols = [...cols, "CASE WHEN COALESCE(cv_tailored, '') <> '' THEN '1' END AS cv_tailored"].join(', ');
-  return lightCols;
+  const list = [...cols, "CASE WHEN COALESCE(cv_tailored, '') <> '' THEN '1' END AS cv_tailored"].join(', ');
+  lightCols.set(db, list);
+  return list;
 }
 
 export async function listJobs(db: D1Database, f: JobFilter = {}): Promise<JobRow[]> {
@@ -36,10 +40,6 @@ export async function listJobs(db: D1Database, f: JobFilter = {}): Promise<JobRo
     where.push('level = ?');
     args.push(f.level);
   }
-  if (f.group?.id === 'head') where.push("level = 'head'");
-  else if (f.group?.id === 'mid') where.push("level = 'mid' AND COALESCE(risks, '') NOT LIKE '%Grupa: Junior%'");
-  else if (f.group?.id === 'junior') where.push("COALESCE(risks, '') LIKE '%Grupa: Junior%'");
-  else if (f.group) { where.push("instr(COALESCE(risks, ''), ?) > 0"); args.push(`Grupa: ${f.group.name}`); }
   if (f.platform) {
     where.push('platform_id = ?');
     args.push(f.platform);
@@ -58,8 +58,9 @@ export async function listJobs(db: D1Database, f: JobFilter = {}): Promise<JobRo
       ? 'company COLLATE NOCASE ASC'
       : 'COALESCE(fit,0) DESC, found_at DESC';
   const sql = `SELECT ${f.light ? await lightSelect(db) : '*'} FROM jobs ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order}`;
-  const { results } = await db.prepare(sql).bind(...args).all<JobRow>();
-  return results ?? [];
+  const [{ results }, groups] = await Promise.all([db.prepare(sql).bind(...args).all<JobRow>(), f.group ? getGroups(db) : null]);
+  const jobs = results ?? [];
+  return groups ? jobs.filter((j) => groupOfJob(groups, groupLine(j.risks), j.level)?.id === f.group!.id) : jobs;
 }
 
 export async function getJob(db: D1Database, id: number): Promise<JobRow | null> {
@@ -162,6 +163,27 @@ export async function expireFollowUps(db: D1Database, today = todayISO()): Promi
     db.prepare(`UPDATE jobs SET follow_up_on = NULL WHERE ${stale}`).bind(cut),
   ]);
   return update.meta.changes;
+}
+
+/** „Poslao sam follow-up“, sa Danas ili sa strane posla: podsetnik za 7 dana, poslat nacrt se briše, a datum ulazi u Sledeći korak. */
+export async function markFollowUpSent(db: D1Database, id: number, actor: string): Promise<void> {
+  const next = addDaysISO(todayISO(), 7);
+  const line = `${bgStamp().stamp}: Follow-up poslat. Sledeći za 7 dana.`;
+  const upd = db
+    .prepare(`UPDATE jobs SET follow_up_on = ?, follow_up_text = NULL, follow_up_subject = NULL, follow_up_to = NULL,
+        next_step = CASE WHEN COALESCE(next_step, '') = '' THEN ? ELSE next_step || char(10) || ? END, updated_at = datetime('now') WHERE id = ?`)
+    .bind(next, line, line, id);
+  await db.batch([upd, db.prepare('INSERT INTO job_events (job_id, actor, body) SELECT id, ?, ? FROM jobs WHERE id = ?').bind(actor, `Follow-up poslat. Sledeća provera ${next.split('-').reverse().join('.')}.`, id)]);
+}
+
+/** Oglas dodat kao već poslata prijava (ručno ili iz linka): isti status, faza i podsetnik kao kad ga upiše agent. */
+export async function markAppliedOn(db: D1Database, id: number, date: string, actor: string, how: string): Promise<void> {
+  const fu = addDaysISO(date, FOLLOW_UP_DAYS);
+  const sr = (d: string) => `${d.split('-').reverse().join('.')}.`;
+  await db.batch([
+    db.prepare("UPDATE jobs SET status = 'applied', stage = COALESCE(stage, 'applied'), applied_at = ?, follow_up_on = ?, updated_at = datetime('now') WHERE id = ?").bind(date, fu, id),
+    db.prepare('INSERT INTO job_events (job_id, actor, body) VALUES (?, ?, ?)').bind(id, actor, `${how} (${sr(date)}). Follow-up ${sr(fu)}`),
+  ]);
 }
 
 export async function setFollowUp(db: D1Database, id: number, date: string | null, actor: string): Promise<void> {

@@ -5,6 +5,7 @@ import { Layout, Topbar } from '../../views/layout';
 import { Flash, safeUrl, fmtDate, InkNote } from '../../views/helpers';
 import { Icon, Mi } from '../../views/icon';
 import { notFoundPage } from '../../views/notfound';
+import { todayISO } from '../../lib/format';
 
 /** Same-site path only: "/tests" yes, "//evil.com" and "/\\evil.com" no. */
 const localPath = (v: unknown, fallback: string) => (typeof v === 'string' && /^\/(?![\/\\])/.test(v) ? v : fallback);
@@ -162,7 +163,7 @@ assessmentRoutes.get('/tests', async (c) => {
   const done = rows.filter((r) => r.status !== 'invited');
   const pct = done.filter((r) => r.percentile != null).map((r) => r.percentile!);
   const ok = c.req.query('ok');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const daysTo = (d: string) => Math.round((Date.parse(d) - Date.parse(today)) / 864e5);
   const first = invited[0];
   const byKind = Object.entries(KINDS).map(([k, label]) => {
