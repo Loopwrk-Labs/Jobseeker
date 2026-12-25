@@ -5,6 +5,7 @@ import { Door, Layout } from '../../views/layout';
 import { Flash, fmtDateTime } from '../../views/helpers';
 import { TENANT_DBS, dbFor, isTenantKey } from '../../lib/tenant';
 import { migrate } from '../../lib/migrate';
+import { syncTesterPlatforms } from '../../lib/testerPlatforms';
 import { hashPassword, randomToken } from '../../lib/password';
 import { createSession, setSessionCookie } from '../auth/session';
 
@@ -17,28 +18,32 @@ const main = (env: Env) => env.MAIN ?? env.DB;
 interface InviteRow { token: string; db: string; name: string | null; created_at: string; used_at: string | null; used_by: number | null }
 interface UserRow { id: number; name: string; email: string; role: string; db: string; last_seen_at: string | null; created_at: string }
 
-/** Prepares a tester database: schema, plus the public list of job platforms (without the owner's notes and logins). */
+/**
+ * Prepares a tester database: schema plus a clean list of job platforms. The migration itself fills in the owner's
+ * old list (29.11.), so a database nobody uses yet always gets the current one (src/lib/testerPlatforms.ts);
+ * after that the list follows the tester's own answers in onboarding.
+ */
 export async function prepareTenant(env: Env, key: string): Promise<void> {
   const db = dbFor(env, key);
   if (!db || key === 'DB') return;
   await migrate(db);
+  const used = await db.prepare("SELECT (SELECT COUNT(*) FROM jobs) + (SELECT COUNT(*) FROM app_settings WHERE key IN ('onboarding', 'onboarding_done', 'profile')) AS n").first<{ n: number }>();
   const has = await db.prepare('SELECT COUNT(*) AS n FROM platforms').first<{ n: number }>();
-  if (!has?.n) {
-    const { results } = await main(env)
-      .prepare("SELECT name, url, search_url, kind, access, priority, in_search FROM platforms WHERE account <> 'excluded'")
-      .all<{ name: string; url: string | null; search_url: string | null; kind: string; access: string; priority: number; in_search: number }>();
-    const rows = results ?? [];
-    for (let i = 0; i < rows.length; i += 40) {
-      await db.batch(
-        rows.slice(i, i + 40).map((p) =>
-          db
-            .prepare("INSERT INTO platforms (name, url, search_url, kind, account, login, access, priority, in_search) VALUES (?, ?, ?, ?, 'none', 'unknown', ?, ?, ?)")
-            .bind(p.name, p.url, p.search_url, p.kind, p.access === 'session' ? 'session' : p.access, p.priority, p.in_search),
-        ),
-      );
-    }
-  }
+  if (!used?.n || !has?.n) await syncTesterPlatforms(main(env), db, {});
 }
+
+/** Radna verzija: šta tester dobija i šta se od njega očekuje. Isti tekst na pozivnici i na strani Agent. */
+export const TesterNote = () => (
+  <div class="tn">
+    <b>Ovo je radna verzija</b>
+    <p>Aplikacija je pravljena prvo za Alexa i još se menja, pa ponešto neće odmah raditi kako treba. Zato si tu.</p>
+    <ol>
+      <li>Završi uvod, oko 10 minuta.</li>
+      <li>Sa računara poveži svoj AI i pusti agenta da radi.</li>
+      <li>Kad nešto ne radi ili te zbuni, pošalji Alexu snimak ekrana i jednu rečenicu.</li>
+    </ol>
+  </div>
+);
 
 // ------------------------------------------------------------------ owner: Korisnici i pozivnice
 
@@ -217,6 +222,7 @@ function InvitePage({ inv, err }: { inv: InviteRow; err?: string }) {
       <section class="door-card">
         <h1>Zdravo{inv.name ? `, ${inv.name}` : ''}.</h1>
         <p class="lead">Alex te poziva da probaš Jobseeker: lični tracker za traženje posla sa agentom koji traži oglase umesto tebe. Napravi nalog, pa za par minuta podešavaš svoj profil.</p>
+        <TesterNote />
         {err && <div class="error-box">{err}</div>}
         <form method="post">
           <div class="field"><label for="in">Ime i prezime</label><input id="in" name="name" required value={inv.name ?? ''} autocomplete="name" /></div>
@@ -225,7 +231,7 @@ function InvitePage({ inv, err }: { inv: InviteRow; err?: string }) {
           <button type="submit" class="btn btn-go">Napravi nalog</button>
         </form>
       </section>
-      <p class="door-note">Tvoji podaci su u tvojoj zasebnoj bazi. Alex ih ne vidi u aplikaciji.</p>
+      <p class="door-note">Tvoji podaci su u tvojoj zasebnoj bazi i drugi testeri ih ne vide. Alex može da uđe u tvoj nalog kad treba nešto da proveri ili popravi.</p>
     </Door>
   );
 }

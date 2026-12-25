@@ -253,8 +253,8 @@ const TOOLS = [
   },
   {
     name: 'agent_setup',
-    description: 'Podešavanje i pokretanje Jobseeker agenata. Bez argumenata: uputstvo kako da napraviš mali i veliki agent za korisnika. which="mali" ili "veliki": tačno uputstvo za to pokretanje (uvek ga pozovi na početku zakazanog zadatka). done=[...]: javi aplikaciji šta si napravio.',
-    inputSchema: { type: 'object', properties: { which: { type: 'string', enum: ['mali', 'veliki'] }, done: { type: 'array', items: { type: 'string' } }, scheduled: { type: 'boolean' } } },
+    description: 'Podešavanje i pokretanje Jobseeker agenata. Bez argumenata: uputstvo kako da napraviš mali i veliki agent za korisnika. which="mali" ili "veliki": tačno uputstvo za to pokretanje (uvek ga pozovi na početku zakazanog zadatka); which="prvi": kratko prvo pokretanje; which="provera": provera veze. done=[...], scheduled, gmail: javi aplikaciji šta si napravio i da li imaš Gmail alate.',
+    inputSchema: { type: 'object', properties: { which: { type: 'string', enum: ['mali', 'veliki', 'prvi', 'provera'] }, done: { type: 'array', items: { type: 'string' } }, scheduled: { type: 'boolean' }, gmail: { type: 'boolean' } } },
   },
   {
     name: 'gmail_query',
@@ -770,9 +770,9 @@ const HANDLERS: Record<string, (db: D1Database, a: Args) => Promise<unknown>> = 
   exclude, platform_checked: platformChecked, add_lesson: addLesson, log_run: logRun, sql: runSql,
   agent_setup: async (db, a) => {
     if (Array.isArray(a.done)) {
-      const v = JSON.stringify({ done: a.done.map(String).slice(0, 4), scheduled: a.scheduled !== false, at: new Date().toISOString() });
+      const v = JSON.stringify({ done: a.done.map(String).slice(0, 4), scheduled: a.scheduled !== false, ...(typeof a.gmail === 'boolean' ? { gmail: a.gmail } : {}), at: new Date().toISOString() });
       await db.prepare("INSERT INTO app_settings (key, value, updated_at) VALUES ('agents_ready', ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(v).run();
-      return { saved: true, note: 'Aplikacija sada pokazuje da agenti rade. Napiši korisniku kratak rezime.' };
+      return { saved: true, note: 'Aplikacija sada pokazuje šta radi. Ako je ovo prvo podešavanje, sada uradi agent_setup which="prvi".' };
     }
     return agentSetup(a);
   },

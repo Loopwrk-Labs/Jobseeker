@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-12-25T16:20:22.900Z",
+ "generatedAt": "2026-12-25T17:09:21.655Z",
  "repo": {
   "name": "Loopwrk-Labs/Jobseeker",
-  "commit": "67b83ac"
+  "commit": "cd51341"
  },
  "types": [
   "orchestrator",
@@ -27,9 +27,9 @@
    "type": "agent",
    "label": "Agenti",
    "x": -580,
-   "count": 5,
-   "top": 80,
-   "bottom": -80,
+   "count": 7,
+   "top": 120,
+   "bottom": -120,
    "groups": []
   },
   {
@@ -138,14 +138,14 @@
    "type": "orchestrator",
    "filePath": "src/modules/mcp/setup.ts",
    "description": "Podesi dva agenta za ovog korisnika Jobseeker-a. Korisnik ne mora ništa da zna o agentima: uradi sve sam i samo mu reci šta da odobri.",
-   "instructions": "steps: [\n      'Ako imaš alat za zakazane zadatke (scheduled tasks), napravi DVA zakazana zadatka sa ovim tačnim porukama i rasporedom, u vremenskoj zoni korisnika (ako je ne znaš, uzmi Europe/Belgrade). Uključi im Jobseeker konektor i Gmail, ako je Gmail povezan.',\n      'Zadatak 1 – naziv „Jobseeker · mali agent“, svaki dan u 8:20 i 16:20, poruka: „Pokreni mali Jobseeker agent: pozovi Jobseeker alat agent_setup sa which=\\\"mali\\\" i uradi tačno uputstvo koje vrati.“',\n      'Zadatak 2 – naziv „Jobseeker · veliki agent“, radnim danima u 7:20, poruka: „Pokreni veliki Jobseeker agent: pozovi Jobseeker alat agent_setup sa which=\\\"veliki\\\" i uradi tačno uputstvo koje vrati.“',\n      'Ako nemaš alat za zakazane zadatke (npr. ChatGPT), ne pravi ništa: reci korisniku da agente pokreće porukom „Pokreni mali agent“ ili „Pokreni veliki agent“ u ovom razgovoru, a ti tada pozoveš agent_setup sa which i uradiš uputstvo.',\n      'Proveri da li je Gmail povezan (da li imaš Gmail alate). Ako nije, reci korisniku jednom rečenicom da ga poveže u podešavanjima konektora, jer bez njega mali agent ne vidi mejlove.',\n      'Kad završiš, pozovi agent_setup sa done=[\"mali\",\"veliki\"] (ili šta si stvarno napravio) i scheduled=true/false. Aplikacija tada korisniku pokaže zeleno „Agenti rade“.',\n      'Na kraju korisniku napiši 2–3 rečenice: šta je napravljeno, kada se pokreće, i da može odmah da pokrene veliki agent jednom porukom ako želi prve oglase danas.',\n    ",
+   "instructions": "steps: [\n      'Ako imaš alat za zakazane zadatke (scheduled tasks), napravi DVA zakazana zadatka sa ovim tačnim porukama i rasporedom, u vremenskoj zoni korisnika (ako je ne znaš, uzmi Europe/Belgrade). Uključi im Jobseeker konektor i Gmail, ako je Gmail povezan. Dozvole postavi na automatsko odobravanje ako možeš; ako te aplikacija pita za Jobseeker alate, reci korisniku da izabere dozvolu za sva pokretanja, inače agent svako jutro čeka na njega.',\n      'Zadatak 1 – naziv „Jobseeker · mali agent“, svaki dan u 8:20 i 16:20, poruka: „Pokreni mali Jobseeker agent: pozovi Jobseeker alat agent_setup sa which=\\\"mali\\\" i uradi tačno uputstvo koje vrati.“',\n      'Zadatak 2 – naziv „Jobseeker · veliki agent“, radnim danima u 7:20, poruka: „Pokreni veliki Jobseeker agent: pozovi Jobseeker alat agent_setup sa which=\\\"veliki\\\" i uradi tačno uputstvo koje vrati.“',\n      'Ako nemaš alat za zakazane zadatke (npr. ChatGPT), ne pravi ništa: reci korisniku da agente pokreće porukom „Pokreni mali agent“ ili „Pokreni veliki agent“ u ovom razgovoru, a ti tada pozoveš agent_setup sa which i uradiš uputstvo.',\n      'Proveri da li je Gmail povezan (da li imaš Gmail alate). Ako nije, reci korisniku jednom rečenicom da ga poveže u podešavanjima konektora, jer bez njega mali agent ne vidi mejlove.',\n      'Kad završiš, pozovi agent_setup sa done=[\"mali\",\"veliki\"] (ili šta si stvarno napravio) scheduled=true/false i gmail=true/false. Aplikacija tada korisniku pokaže šta radi, a šta još fali.', …",
    "metadata": {
     "model": "korisnikov nalog",
     "triggers": [
      "zakazani zadatak (Claude) ili poruka (ChatGPT)"
     ]
    },
-   "importance": 0.538,
+   "importance": 0.632,
    "x": -870,
    "y": 60,
    "z": 0
@@ -223,7 +223,7 @@
    },
    "importance": 0.297,
    "x": -580,
-   "y": 0,
+   "y": -40,
    "z": 0
   },
   {
@@ -239,7 +239,7 @@
    },
    "importance": 0.297,
    "x": -580,
-   "y": -40,
+   "y": -80,
    "z": 0
   },
   {
@@ -255,7 +255,7 @@
    },
    "importance": 0.297,
    "x": -580,
-   "y": -80,
+   "y": -120,
    "z": 0
   },
   {
@@ -273,6 +273,42 @@
    },
    "importance": 0.815,
    "x": -580,
+   "y": 0,
+   "z": 0
+  },
+  {
+   "id": "agent:provera",
+   "name": "provera",
+   "type": "agent",
+   "filePath": "src/modules/mcp/setup.ts",
+   "description": "PROVERA VEZE. Uradi sve sam i ne pitaj korisnika ništa što možeš sam da proveriš.",
+   "instructions": "PROVERA VEZE. Uradi sve sam i ne pitaj korisnika ništa što možeš sam da proveriš.\n1. Jobseeker: read_rules sa keys [\"profile\"]. Ako vrati profil, veza radi.\n2. Gmail: proveri da li imaš Gmail alate (pretraga i čitanje mejlova).\n3. Zakazani zadaci: proveri da li postoje „Jobseeker · mali agent“ i „Jobseeker · veliki agent“, da li su uključeni i da li je poslednje pokretanje uspelo. Ako neki fali ili je isključen, napravi ga ili uključi po uputstvu koje vraća agent_setup bez argumenata.\n4. Javi aplikaciji: agent_setup sa done=[samo agenti koji stvarno postoje], scheduled=true/false, gmail=true/false.\n5. Korisniku napiši najviše 4 kratka reda: šta radi, šta ne radi i šta tačno treba da klikne.\nNikad ne šalji mejlove, prijave, poruke ni forme; ne klikći Apply, ne pravi naloge, ne loguj se na sajtove. Gmail: samo čitanje i NACRTI. Ne izmišljaj iskustvo. Ne troši plaćene kredite (Upwork Connects i sl.).",
+   "metadata": {
+    "model": "Claude ili ChatGPT korisnika",
+    "triggers": [
+     "agent_setup which=\"provera\""
+    ]
+   },
+   "importance": 0.485,
+   "x": -580,
+   "y": 120,
+   "z": 0
+  },
+  {
+   "id": "agent:prvi",
+   "name": "prvi",
+   "type": "agent",
+   "filePath": "src/modules/mcp/setup.ts",
+   "description": "(kratko, da korisnik odmah vidi prve oglase; najviše 10 minuta).",
+   "instructions": "PRVO POKRETANJE (kratko, da korisnik odmah vidi prve oglase; najviše 10 minuta).\n1. read_rules sa keys [\"criteria\", \"groups\", \"profile\"]. Pravila i grupe pretrage drže se tačno.\n2. Uzmi najviše 4 platforme iz „Plana pokretanja“, ATS API-ji uvek među njima. Adrese: sql: SELECT name, url, search_url, kind, notes FROM platforms WHERE in_search = 1.\n3. Najviše 8 upita ukupno, iz uloga u grupama pretrage. Koristi web pretragu i otvaranje javnih stranica, bez prijave na sajtove.\n4. Kandidate proveri JEDNIM is_known pozivom, otvori originale i upiši 3–5 najboljih kroz add_job (level, fit, risks, description), pa ODMAH analyze_job za svaki. Ako add_job odbije oglas, poštuj razlog i idi dalje.\n5. Posle svake platforme platform_checked, na kraju log_run (summary počinje sa „Prvo pokretanje“).\n6. Napiši korisniku u 2–3 rečenice koliko oglasa ga čeka u Jobseekeru pod „Oglasi“ i koji je najbolji. Ako nije nađen nijedan, reci tačno zašto.\nNikad ne šalji mejlove, prijave, poruke ni forme; ne klikći Apply, ne pravi naloge, ne loguj se na sajtove. Gmail: samo čitanje i NACRTI. Ne izmišljaj iskustvo. Ne troši plaćene kredite (Upwork Connects i sl.).",
+   "metadata": {
+    "model": "Claude ili ChatGPT korisnika",
+    "triggers": [
+     "agent_setup which=\"prvi\""
+    ]
+   },
+   "importance": 0.768,
+   "x": -580,
    "y": 40,
    "z": 0
   },
@@ -282,7 +318,7 @@
    "type": "agent",
    "filePath": "src/modules/mcp/setup.ts",
    "description": "(traženje oglasa).",
-   "instructions": "VELIKI JOBSEEKER AGENT (traženje oglasa).\n1. read_rules bez argumenata: kriterijumi, grupe pretrage, profil, Postupak i lekcije. To su pravila; drži ih se tačno.\n2. Platforme za ovo pokretanje su u „Planu pokretanja“ (read_rules, uz grupe). Njihove adrese: sql: SELECT name, url, search_url, kind, login, notes FROM platforms WHERE in_search = 1.\n3. Za svaku platformu: pretraži je po grupama pretrage koristeći web pretragu i otvaranje javnih stranica (bez logovanja; ako stranica traži prijavu, platform_checked sa result \"login\" i idi dalje).\n4. Kandidate skupi, pa JEDNOM pozovi is_known za sve linkove. Otvori samo nepoznate, proveri ih po kriterijumima (remote, nivo, plata, jezik, zemlja) i upiši prolazne kroz add_job (sa level, fit, risks, description), pa ODMAH analyze_job za taj job_id (obavezno/poželjno/knockout iz teksta oglasa). Ako add_job odbije oglas, poštuj razlog.\n5. Posle svake platforme: platform_checked (ok / empty / blocked / login / error, found).\n6. Na kraju check_jobs (uradi i analyze_job za oglase koje navede), pa log_run (added, summary: koliko platformi, koliko novih oglasa i najbolji među njima).\nNikad ne šalji mejlove, prijave, poruke ni forme; ne klikći Apply, ne pravi naloge, ne loguj se na sajtove. Gmail: samo čitanje i NACRTI. Ne izmišljaj iskustvo. Ne troši plaćene kredite (Upwork Connects i sl.).",
+   "instructions": "VELIKI JOBSEEKER AGENT (traženje oglasa).\n1. read_rules bez argumenata: kriterijumi, grupe pretrage, profil, Postupak i lekcije. To su pravila; drži ih se tačno.\n2. Platforme za ovo pokretanje su u „Planu pokretanja“ (read_rules, uz grupe). Njihove adrese: sql: SELECT name, url, search_url, kind, login, notes FROM platforms WHERE in_search = 1.\n3. Za svaku platformu: pretraži je po grupama pretrage koristeći web pretragu i otvaranje javnih stranica (bez logovanja; ako stranica traži prijavu, platform_checked sa result \"login\" i idi dalje).\n   Ako stranica ne daje oglase kao tekst (prazna, 403, 429, CAPTCHA), probaj JEDNOM web upit site:<domen> <uloga>; ako ni to ne da oglase, platform_checked sa result \"blocked\". Zabranu iz robots.txt ne zaobilazi.\n4. Kandidate skupi, pa JEDNOM pozovi is_known za sve linkove. Otvori samo nepoznate, proveri ih po kriterijumima (remote, nivo, plata, jezik, zemlja) i upiši prolazne kroz add_job (sa level, fit, risks, description), pa ODMAH analyze_job za taj job_id (obavezno/poželjno/knockout iz teksta oglasa). Ako add_job odbije oglas, poštuj razlog.\n5. Posle svake platforme: platform_checked (ok / empty / blocked / login / error, found).\n6. Na kraju check_jobs (uradi i analyze_job za oglase koje navede), pa log_run (added, summary: koliko platformi, koliko novih oglasa i najbolji među njima).\nNikad ne šalji mejlove, prijave, poruke ni forme; ne klikći Apply, ne pravi naloge, ne loguj se na sajtove. Gmail: samo čitanje i NACRTI. Ne izmišljaj …",
    "metadata": {
     "model": "Claude ili ChatGPT korisnika",
     "triggers": [
@@ -305,10 +341,10 @@
     "handler": "addJob",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.471,
+   "importance": 0.518,
    "group": "Oglasi",
    "x": -290,
-   "y": 349,
+   "y": 389,
    "z": 0
   },
   {
@@ -334,12 +370,12 @@
    "type": "tool",
    "filePath": "src/modules/mcp/setup.ts",
    "description": "Podešavanje i pokretanje Jobseeker agenata.",
-   "instructions": "Podešavanje i pokretanje Jobseeker agenata. Bez argumenata: uputstvo kako da napraviš mali i veliki agent za korisnika. which=\"mali\" ili \"veliki\": tačno uputstvo za to pokretanje (uvek ga pozovi na početku zakazanog zadatka). done=[...]: javi aplikaciji šta si napravio.",
+   "instructions": "Podešavanje i pokretanje Jobseeker agenata. Bez argumenata: uputstvo kako da napraviš mali i veliki agent za korisnika. which=\"mali\" ili \"veliki\": tačno uputstvo za to pokretanje (uvek ga pozovi na početku zakazanog zadatka); which=\"prvi\": kratko prvo pokretanje; which=\"provera\": provera veze. done=[...], scheduled, gmail: javi aplikaciji šta si napravio i da li imaš Gmail alate.",
    "metadata": {
     "handler": "agentSetup",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.141,
+   "importance": 0.282,
    "group": "Pravila i profil",
    "x": -290,
    "y": -103,
@@ -356,7 +392,7 @@
     "handler": "analyzeJob",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.235,
+   "importance": 0.282,
    "group": "Oglasi",
    "x": -290,
    "y": 429,
@@ -458,10 +494,10 @@
     "handler": "isKnown",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.235,
+   "importance": 0.282,
    "group": "Oglasi",
    "x": -290,
-   "y": 389,
+   "y": 349,
    "z": 0
   },
   {
@@ -492,10 +528,10 @@
     "handler": "logRun",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.282,
+   "importance": 0.329,
    "group": "Evidencija",
    "x": -290,
-   "y": -389,
+   "y": -429,
    "z": 0
   },
   {
@@ -526,10 +562,10 @@
     "handler": "platformChecked",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.235,
+   "importance": 0.282,
    "group": "Evidencija",
    "x": -290,
-   "y": -429,
+   "y": -389,
    "z": 0
   },
   {
@@ -543,7 +579,7 @@
     "handler": "readRules",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.612,
+   "importance": 0.706,
    "group": "Pravila i profil",
    "x": -290,
    "y": -183,
@@ -577,7 +613,7 @@
     "handler": "runSql",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.376,
+   "importance": 0.424,
    "group": "Evidencija",
    "x": -290,
    "y": -349,
@@ -632,7 +668,7 @@
    },
    "importance": 0.094,
    "x": 580,
-   "y": -40,
+   "y": 80,
    "z": 0
   },
   {
@@ -650,7 +686,7 @@
    },
    "importance": 0.094,
    "x": 580,
-   "y": 80,
+   "y": 40,
    "z": 0
   },
   {
@@ -686,7 +722,7 @@
    },
    "importance": 0.188,
    "x": 580,
-   "y": 40,
+   "y": -40,
    "z": 0
   },
   {
@@ -912,7 +948,7 @@
    "importance": 0.047,
    "group": "Oglasi",
    "x": 290,
-   "y": 149,
+   "y": 349,
    "z": 0
   },
   {
@@ -940,7 +976,7 @@
    "importance": 0.188,
    "group": "Oglasi",
    "x": 290,
-   "y": 349,
+   "y": 309,
    "z": 0
   },
   {
@@ -996,7 +1032,7 @@
    "importance": 0.329,
    "group": "Oglasi",
    "x": 290,
-   "y": 269,
+   "y": 229,
    "z": 0
   },
   {
@@ -1010,7 +1046,7 @@
    "importance": 0.8,
    "group": "Oglasi",
    "x": 290,
-   "y": 229,
+   "y": 269,
    "z": 0
   },
   {
@@ -1024,7 +1060,7 @@
    "importance": 0.047,
    "group": "Oglasi",
    "x": 290,
-   "y": 309,
+   "y": 149,
    "z": 0
   },
   {
@@ -1093,7 +1129,7 @@
    "metadata": {},
    "importance": 0.097,
    "x": 870,
-   "y": -60,
+   "y": -20,
    "z": 0
   },
   {
@@ -1104,7 +1140,7 @@
    "description": "Mejlovi o prijavama: čitanje i nacrti, nikad slanje.",
    "instructions": "",
    "metadata": {},
-   "importance": 0.285,
+   "importance": 0.379,
    "x": 870,
    "y": 60,
    "z": 0
@@ -1117,7 +1153,7 @@
    "description": "Oglasi sa javnih stranica i web pretrage (bez logovanja).",
    "instructions": "",
    "metadata": {},
-   "importance": 0.238,
+   "importance": 0.285,
    "x": 870,
    "y": 20,
    "z": 0
@@ -1132,7 +1168,7 @@
    "metadata": {},
    "importance": 0.238,
    "x": 870,
-   "y": -20,
+   "y": -60,
    "z": 0
   }
  ],
@@ -1558,6 +1594,78 @@
    "label": "Gmail: čitanje i nacrti"
   },
   {
+   "source": "agent:prvi",
+   "target": "tool:read_rules",
+   "relationType": "uses_tool",
+   "label": "koristi read_rules"
+  },
+  {
+   "source": "agent:prvi",
+   "target": "tool:is_known",
+   "relationType": "uses_tool",
+   "label": "koristi is_known"
+  },
+  {
+   "source": "agent:prvi",
+   "target": "tool:add_job",
+   "relationType": "uses_tool",
+   "label": "koristi add_job"
+  },
+  {
+   "source": "agent:prvi",
+   "target": "tool:analyze_job",
+   "relationType": "uses_tool",
+   "label": "koristi analyze_job"
+  },
+  {
+   "source": "agent:prvi",
+   "target": "tool:platform_checked",
+   "relationType": "uses_tool",
+   "label": "koristi platform_checked"
+  },
+  {
+   "source": "agent:prvi",
+   "target": "tool:log_run",
+   "relationType": "uses_tool",
+   "label": "koristi log_run"
+  },
+  {
+   "source": "agent:prvi",
+   "target": "tool:sql",
+   "relationType": "uses_tool",
+   "label": "koristi sql"
+  },
+  {
+   "source": "agent:prvi",
+   "target": "external:gmail",
+   "relationType": "calls_external",
+   "label": "Gmail: čitanje i nacrti"
+  },
+  {
+   "source": "agent:prvi",
+   "target": "external:web",
+   "relationType": "calls_external",
+   "label": "web pretraga i javne stranice"
+  },
+  {
+   "source": "agent:provera",
+   "target": "tool:read_rules",
+   "relationType": "uses_tool",
+   "label": "koristi read_rules"
+  },
+  {
+   "source": "agent:provera",
+   "target": "tool:agent_setup",
+   "relationType": "uses_tool",
+   "label": "koristi agent_setup"
+  },
+  {
+   "source": "agent:provera",
+   "target": "external:gmail",
+   "relationType": "calls_external",
+   "label": "Gmail: čitanje i nacrti"
+  },
+  {
    "source": "agent:veliki",
    "target": "tool:read_rules",
    "relationType": "uses_tool",
@@ -1622,6 +1730,18 @@
    "target": "agent:mali",
    "relationType": "delegates_to",
    "label": "vraća uputstvo „mali“"
+  },
+  {
+   "source": "tool:agent_setup",
+   "target": "agent:prvi",
+   "relationType": "delegates_to",
+   "label": "vraća uputstvo „prvi“"
+  },
+  {
+   "source": "tool:agent_setup",
+   "target": "agent:provera",
+   "relationType": "delegates_to",
+   "label": "vraća uputstvo „provera“"
   },
   {
    "source": "tool:agent_setup",
@@ -1892,6 +2012,18 @@
    "target": "agent:mali",
    "relationType": "delegates_to",
    "label": "pokreće „mali“"
+  },
+  {
+   "source": "orchestrator:tester-ai",
+   "target": "agent:prvi",
+   "relationType": "delegates_to",
+   "label": "pokreće „prvi“"
+  },
+  {
+   "source": "orchestrator:tester-ai",
+   "target": "agent:provera",
+   "relationType": "delegates_to",
+   "label": "pokreće „provera“"
   },
   {
    "source": "orchestrator:tester-ai",

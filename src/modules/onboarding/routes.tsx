@@ -4,7 +4,8 @@ import { Hono } from 'hono';
 import { prepareTenant } from '../users/routes';
 import { groupKey, LEVEL_NAME, LEVELS, MAX_GROUPS, nextColor, nextGroupId, type GroupLevel, type SearchGroup } from '../../lib/groups';
 import { newGroupText } from '../profile/search';
-import { ConnectAI, aiStatus } from './connect';
+import { aiStatus } from './connect';
+import { syncTesterPlatforms, type TesterWish } from '../../lib/testerPlatforms';
 import type { Env, SessionUser } from '../../types';
 import { getSetting, setSetting } from '../settings/service';
 import { vocative } from '../../lib/vocative';
@@ -41,6 +42,8 @@ interface Draft {
   relocation?: string;
   cvDone?: boolean;
   cvParsed?: boolean;
+  /** Odgovori za koje je spisak platformi već izabran; dok se ne promene, ručni izbor ostaje. */
+  platKey?: string;
 }
 
 // 14.12.: „Poveži AI“ više nije deo onboardinga (radi se kasnije, sa računara, na strani Agent),
@@ -101,9 +104,12 @@ const list = (v: unknown) => (Array.isArray(v) ? v : v == null ? [] : [v]).map(S
 
 // ------------------------------------------------------------------ CV → profil (Workers AI, jednom po korisniku)
 
-const SECTION = /^(key competencies|competencies|core competencies|skills|key skills|technical skills|tools|tech stack|technologies|experience|work experience|professional experience|employment|education|education & certifications|certifications|languages|summary|profile|about( me)?|projects|interests|ve[sš]tine|alati|tehnologije|iskustvo|radno iskustvo|obrazovanje|sertifikati|jezici|o meni|profil|rezime)\b/i;
-const SKILL_SEC = /^(key competencies|competencies|core competencies|skills|key skills|technical skills|tools|tech stack|technologies|ve[sš]tine|alati|tehnologije)/i;
-const LANG_SEC = /^(languages|jezici)/i;
+const SECTION = /^(profesionalno iskustvo|edukacija|klju[cč]ne (ve[sš]tine|kompetencije)|kompetencije|strani jezici|kursevi|projekti|hobiji|interesovanja|biografija|kontakt|contact|languages|key competencies|competencies|core competencies|skills|key skills|technical skills|tools|tech stack|technologies|experience|work experience|professional experience|employment|education|education & certifications|certifications|languages|summary|profile|about( me)?|projects|interests|ve[sš]tine|alati|tehnologije|iskustvo|radno iskustvo|obrazovanje|sertifikati|jezici|o meni|profil|rezime)\b/i;
+const SKILL_SEC = /^(klju[cč]ne (ve[sš]tine|kompetencije)|kompetencije|key competencies|competencies|core competencies|skills|key skills|technical skills|tools|tech stack|technologies|ve[sš]tine|alati|tehnologije)/i;
+const LANG_SEC = /^(languages|jezici|strani jezici)/i;
+const WORK_SEC = /^(experience|work experience|professional experience|employment|iskustvo|radno iskustvo|profesionalno iskustvo)/i;
+/** „osam godina“, „eight years“: broj napisan rečju. */
+const NUM_WORD: Record<string, number> = { dve: 2, tri: 3, četiri: 4, cetiri: 4, pet: 5, šest: 6, sest: 6, sedam: 7, osam: 8, devet: 9, deset: 10, jedanaest: 11, dvanaest: 12, petnaest: 15, dvadeset: 20, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20 };
 
 /** Deterministic CV reader: works without AI and never invents anything, it only copies lines from the CV. */
 export function heuristicCv(raw: string): Partial<Draft> {
@@ -150,11 +156,16 @@ export function heuristicCv(raw: string): Partial<Draft> {
   // years: stated explicitly, else span of the dates in the CV
   let years = '';
   const ym = raw.match(/(\d{1,2})\+?\s*(years|yrs|godina|god\.)/i);
+  const yw = ym ? null : raw.toLowerCase().match(/([a-zčćšđž]+)\s+(?:years|godina|godine)(?=[^a-zčćšđž]|$)/g)?.map((x) => NUM_WORD[x.split(/\s/)[0]]).find(Boolean);
   if (ym) years = ym[1];
+  else if (yw) years = String(yw);
   else {
     const now = new Date().getFullYear();
-    const ys = [...raw.matchAll(/\b(19[89]\d|20[0-3]\d)\b/g)].map((m) => +m[1]).filter((y) => y <= now);
-    if (ys.length >= 2 && /present|danas|sada|current|now/i.test(raw)) ys.push(now);
+    // Godine školovanja nisu radno iskustvo: ako CV ima sekciju sa iskustvom, gleda se samo ona.
+    const work = sections.filter((s) => WORK_SEC.test(s.name)).flatMap((s) => s.body).join('\n');
+    const src = /\b(19[89]\d|20[0-3]\d)\b/.test(work) ? work : raw;
+    const ys = [...src.matchAll(/\b(19[89]\d|20[0-3]\d)\b/g)].map((m) => +m[1]).filter((y) => y <= now);
+    if (ys.length && /present|danas|sada|trenutno|current|now/i.test(src)) ys.push(now);
     if (ys.length >= 2) years = String(Math.max(...ys) - Math.min(...ys));
   }
   // results: bullets / sentences with numbers, strongest first
@@ -167,6 +178,7 @@ export function heuristicCv(raw: string): Partial<Draft> {
     if (/\b(cut|reduc|increas|improv|grew|grow|saved|boost|raised|doubl|tripl|smanji|pove[cć]a|unapred|u[sš]tede)/i.test(x)) sc += 2;
     if (/\d+\+?\s*(people|employees|members|teams?|clients|ljudi|zaposlen|[cč]lanova|timova|klijenata)/i.test(x)) sc += 1;
     if (/\b(points?|poena|x\b|times|puta)\b/i.test(x)) sc += 1;
+    if (/€|\$|\b(eur|usd|rsd|gbp)\b|bud[zž]et|\d+\s*(projek|projec|klijen|clien|upita|tickets?)/i.test(x)) sc += 1;
     if (/^(led|delivered|managed|built|launched|scaled|grew|hired|vodio|isporu[cč]io|upravljao|napravio|izgradio)\b/i.test(x)) sc += 1;
     if (sc > 0 && !cand.has(x)) cand.set(x, sc);
   };
@@ -181,17 +193,32 @@ export function heuristicCv(raw: string): Partial<Draft> {
     const lm = raw.match(/\b(English|Engleski|German|Nema[cč]ki|Spanish|[SŠ]panski|French|Francuski|Russian|Ruski|Italian|Italijanski)\b[^\n,;]{0,25}/gi);
     if (lm) languages = [...new Set(lm.map((x) => x.trim()))].slice(0, 6).join(', ');
   }
-  // roles: titles of the positions in the CV (+ the headline)
+  // location fallback: a short „City, Country“ line at the top or in the contact block (sidebar CVs)
+  if (!location) {
+    const near = [...all.slice(0, 8), ...sections.filter((x) => /^(kontakt|contact)/i.test(x.name)).flatMap((x) => x.body)];
+    location = near.map(clean).find((l) => l.length < 45 && /^\p{Lu}[\p{L} .-]+,\s*\p{Lu}[\p{L} .-]+$/u.test(l)) ?? '';
+  }
+  // roles: titles of the positions in the CV (+ the headline); schools and courses are not roles
   const roleSet = new Set<string>();
   if (headline) roleSet.add(headline.split(/\s[-–—]\s/)[0].trim());
   const hasH3 = all.some((l) => /^###\s/.test(l));
-  for (const l of all) {
-    const plain = !/^[#*]/.test(l) && !isBullet(l) && /,\s*(\w+\.?\s)?(19|20)\d\d\s*[–—-]/.test(l);
-    if (!/^###\s/.test(l) && !plain && !(!hasH3 && /^\*\*/.test(l) && /[–—-]\s*(\w+\s)?(19|20)\d\d/.test(l))) continue;
+  const skipSec = /^(education|obrazovanje|edukacija|certif|sertifikati|kursevi|courses|training|projects|projekti|awards)/i;
+  const jobLines = sections.filter((x) => !skipSec.test(x.name)).flatMap((x) => x.body);
+  const DATED = /(19|20)\d\d\.?\s*[–—-]\s*(\w+\.?\s)?((19|20)\d\d|present|current|now|danas|sada|trenutno)/i;
+  for (const l of jobLines) {
+    if (isBullet(l)) continue;
+    const c = clean(l);
+    // „Naziv, Firma, 2018 – 2021“
+    const triple = DATED.test(l) ? c.match(/^([^,·|]{3,60}),\s*[^,]{2,60},\s*(\w+\.?\s)?(19|20)\d\d/) : null;
+    const plain = !/^[#*]/.test(l) && /,\s*(\w+\.?\s)?(19|20)\d\d\s*[–—-]/.test(l);
+    if (!triple && !/^###\s/.test(l) && !plain && !(!hasH3 && /^\*\*/.test(l) && DATED.test(l))) continue;
     if (/personal project|li[cč]ni projekat/i.test(l)) continue;
-    const t = plain ? clean(l).split(',')[0].trim() : clean(l).split(/\s[—|]\s|\s·\s/)[0].split(/\s[–-]\s/)[0].replace(/\b(19|20)\d\d\b.*$/, '').trim();
-    if (t && t.length < 70 && !/\d{4}/.test(t)) roleSet.add(t);
+    const t = triple ? triple[1].trim() : plain ? c.split(',')[0].trim() : c.split(/\s[—|]\s|\s·\s/)[0].split(/\s[–-]\s/)[0].replace(/\b(19|20)\d\d\b.*$/, '').trim();
+    // Naslov sekcije zalepljen ispred pozicije („Radno iskustvo Koordinator prodaje“) nije deo uloge.
+    const role = t.replace(/^(radno iskustvo|profesionalno iskustvo|iskustvo|work experience|professional experience|experience|employment)[:\s]+(?=\S)/i, '').replace(/[,;]+$/, '').trim();
+    if (role && role.length < 70 && !/\d{4}/.test(role) && !SECTION.test(role)) roleSet.add(role);
   }
+  if (!headline && roleSet.size) headline = [...roleSet][0];
   const roles = [...roleSet].slice(0, 8).join('\n');
   return { headline, location, years, summary, roles, skills, results, languages };
 }
@@ -478,7 +505,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
             <div class="field"><label>Valuta</label><select name="salaryCur">{['EUR', 'USD', 'GBP', 'RSD'].map((x) => <option selected={(d.salaryCur ?? 'EUR') === x}>{x}</option>)}</select></div>
             <div class="field"><label>Period</label><select name="salaryPer">{[['month', 'mesečno'], ['year', 'godišnje'], ['hour', 'po satu']].map(([v, l]) => <option value={v} selected={(d.salaryPer ?? 'month') === v}>{l}</option>)}</select></div>
           </div>
-          <Why>Plata ispod tvog minimuma spušta ocenu oglasa, a broj služi i kao odgovor na pitanje „očekivana plata“. Vidiš ga samo ti i tvoj agent.</Why>
+          <Why>Plata ispod tvog minimuma spušta ocenu oglasa, a broj služi i kao odgovor na pitanje „očekivana plata“.</Why>
           <div class="ob-row" style="margin-top:12px">
             <div class="field"><label>Otkazni rok / kada možeš da počneš</label><input name="notice" value={d.notice ?? ''} placeholder="npr. Odmah, ili 30 dana" /></div>
             <div class="field"><label>Selidba</label><input name="relocation" value={d.relocation ?? ''} placeholder="npr. Ne, samo remote" /></div>
@@ -490,19 +517,24 @@ onboardingRoutes.get('/onboarding', async (c) => {
   }
 
   if (step === 'platforme') {
+    await pickPlatforms(c.env, d);
     const { results } = await db.prepare('SELECT id, name, kind, in_search FROM platforms ORDER BY priority, name').all<{ id: number; name: string; kind: string; in_search: number }>();
-    const KIND: Record<string, string> = { api: 'API i feedovi', board: 'Job boardovi', freelance: 'Freelance', fractional: 'Fractional i interim', expert: 'Ekspertske mreže', ats: 'ATS', community: 'Zajednice' };
-    const groups = [...new Set((results ?? []).map((p) => p.kind))];
+    const all = results ?? [];
+    const on = all.filter((p) => p.in_search), off = all.filter((p) => !p.in_search);
     return c.html(
       <Shell user={user} step="platforme">
         <h1 class="ob-h">Gde da agent traži?</h1>
-        <p class="ob-lede">Uključene su platforme koje se najčešće isplate. Isključi ono što ti ne treba; kasnije sve menjaš u Agent → Platforme.</p>
+        <p class="ob-lede">Izabrao sam {on.length} platformi prema ulogama i načinu rada koje si upisao. Agent ih čita bez tvoje prijave na sajtove. Samo klikni „Dalje“, a kasnije sve menjaš u Agent → Platforme.</p>
         <form method="post" action="/onboarding/platforme" class="ob-form">
-          {groups.map((g) => (
-            <div class="ob-group"><div class="ob-gl">{KIND[g] ?? g}</div>
-              <div class="ob-grid">{(results ?? []).filter((p) => p.kind === g).map((p) => <Chk name="p" value={String(p.id)} label={p.name} on={!!p.in_search} />)}</div>
-            </div>
-          ))}
+          <div class="ob-group"><div class="ob-gl">Izabrano za tebe</div>
+            <div class="ob-grid">{on.map((p) => <Chk name="p" value={String(p.id)} label={p.name} on />)}</div>
+          </div>
+          {off.length > 0 && (
+            <details class="ob-more">
+              <summary class="fold">Još {off.length} platformi koje možeš da uključiš</summary>
+              <div class="ob-grid" style="margin-top:12px">{off.map((p) => <Chk name="p" value={String(p.id)} label={p.name} on={false} />)}</div>
+            </details>
+          )}
           <Nav back="cilj" />
         </form>
       </Shell>,
@@ -514,7 +546,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
   return c.html(
     <Shell user={user} step="kraj">
       <h1 class="ob-h">Spremno, {first}.</h1>
-      <p class="ob-lede">Ovo je tvoj profil. Kad klikneš „Sačuvaj“, pravi se tvoj Jobseeker i odmah možeš da ga koristiš: da dodaješ oglase i pratiš prijave. Automatsku pretragu (tvoj Claude ili ChatGPT) povezuješ kasnije, sa računara, na strani Agent.</p>
+      <p class="ob-lede">Ovo je tvoj profil. Kad klikneš „Sačuvaj“, pravi se tvoj Jobseeker i odmah možeš da ga koristiš: da dodaješ oglase i pratiš prijave. Posle toga ostaje još jedan korak, sa računara: povezuješ svoj AI, da agent traži oglase umesto tebe.</p>
       <dl class="ob-sum">
         <div><dt>Pozicija</dt><dd>{d.headline || '—'}{d.location ? `, ${d.location}` : ''}</dd></div>
         <div><dt>Traži</dt><dd>{allRoles(d).split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4).join(', ') || '—'}</dd></div>
@@ -531,6 +563,14 @@ onboardingRoutes.get('/onboarding', async (c) => {
   );
 });
 
+/** Bira platforme po odgovorima. Poziva se ponovo samo kad se odgovori promene, i nikad posle završenog uvoda. */
+async function pickPlatforms(env: Env, d: Draft): Promise<void> {
+  const w: TesterWish = { roles: allRoles(d), workMode: d.workMode, countries: d.countries, contracts: d.contracts, location: d.location, avoid: d.avoid };
+  const key = JSON.stringify(w);
+  if (d.platKey === key || !env.MAIN || env.MAIN === env.DB || (await onboardingDone(env.DB))) return;
+  if (await syncTesterPlatforms(env.MAIN, env.DB, w)) await saveDraft(env.DB, { platKey: key });
+}
+
 // ------------------------------------------------------------------ čuvanje koraka
 
 onboardingRoutes.post('/onboarding/cv', async (c) => {
@@ -546,7 +586,7 @@ onboardingRoutes.post('/onboarding/cv', async (c) => {
     .bind(text || null, file?.name ?? null, file ? 'application/pdf' : null, blob)
     .run();
   const parsed = await parseCv(c.env.AI_ONBOARD ?? c.env.AI, text);
-  await saveDraft(db, { ...parsed, cvDone: true, cvParsed: true });
+  await saveDraft(db, { ...parsed, cvDone: true, cvParsed: text.length >= 100 });
   return c.redirect('/onboarding?step=iskustvo');
 });
 
@@ -619,7 +659,7 @@ onboardingRoutes.post('/onboarding/finish', async (c) => {
   for (const [k, v] of Object.entries(buildCriteria(d))) await setSetting(db, k, v);
   await saveFacts(db, draftFacts(d));
   await setSetting(db, 'onboarding_done', new Date().toISOString());
-  return c.redirect('/how?welcome=1');
+  return c.redirect('/agent?welcome=1');
 });
 
 onboardingRoutes.get('/onboarding/ai-status', async (c) => c.json(await aiStatus(c.env.DB)));

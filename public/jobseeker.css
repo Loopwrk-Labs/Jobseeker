@@ -1349,6 +1349,19 @@ button.calc-card:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
 .cn-link{display:flex;align-items:center;gap:8px;background:var(--glass);border-radius:18px;padding:7px 7px 7px 16px;margin-bottom:12px}
 .cn-link code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;font-size:.9rem;scrollbar-width:none}
 .cn-ok{margin:10px 0 0!important;font-weight:550}
+.cs ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.cs li{display:grid;grid-template-columns:34px 110px minmax(0,1fr);gap:10px;align-items:center;min-height:44px}
+.cs li b{font-weight:550}
+.cs li>span:last-child{color:var(--ink-dim)}
+.cs-m{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--glass)}
+.cs li.ok .cs-m{background:var(--ink);color:var(--on-ink)}
+.cs-m svg{width:15px;height:15px}
+.cs p{margin:14px 0 0}
+.tn b{font-weight:550;font-size:1.05rem}
+.tn p{margin:6px 0 10px;color:var(--ink-dim)}
+.tn ol{margin:0;padding-left:20px;display:grid;gap:6px}
+.door-card .tn{background:var(--glass);border-radius:24px;padding:16px 18px;margin:0 0 20px}
+@media (max-width:640px){.cs li{grid-template-columns:34px minmax(0,1fr);padding:6px 0}.cs li>span:last-child{grid-column:2}}
 .nf{max-width:560px;margin:7vh auto 0;display:flex;flex-direction:column;align-items:flex-start;gap:20px;width:100%}
 .nf .big{font-size:6.4rem}
 .nf h1{font-size:1.6rem}

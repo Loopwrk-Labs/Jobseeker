@@ -54,10 +54,14 @@ export function runPlanText(rows: PlanPlatform[], now = new Date()): string {
     'Svi agenti:',
     `- Stalne: ${names(p.core)}`,
     `- Na redu: ${names(p.next)}`,
-    '',
-    'Samo agent sa browserom u kome je korisnik prijavljen (MacBook). Agent bez njega ih ne otvara i ne zove platform_checked za njih:',
-    `- Stalne: ${names(p.coreSignedIn)}`,
-    `- Na redu: ${names(p.nextSignedIn)}`,
+    ...(p.coreSignedIn.length || p.nextSignedIn.length
+      ? [
+          '',
+          'Samo agent sa browserom u kome je korisnik prijavljen (MacBook). Agent bez njega ih ne otvara i ne zove platform_checked za njih:',
+          `- Stalne: ${names(p.coreSignedIn)}`,
+          `- Na redu: ${names(p.nextSignedIn)}`,
+        ]
+      : []),
     ...(p.needsLogin.length ? ['', `Čekaju prijavu korisnika (preskoči, navedi u rezimeu): ${names(p.needsLogin)}`] : []),
     '',
     'Za svaku proverenu platformu pozovi platform_checked (i kad je blokirana), da sledeći plan ide na sledeće.',

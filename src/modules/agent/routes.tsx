@@ -1,10 +1,11 @@
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser, RunRow } from '../../types';
-import { ConnectAI, aiStatus } from '../onboarding/connect';
+import { ConnectAI, ConnectState, aiStatus } from '../onboarding/connect';
+import { TesterNote } from '../users/routes';
 import { belgradeDayOf, todayISO, addDaysISO } from '../../lib/format';
 import { Layout, Topbar } from '../../views/layout';
-import { fmtDateTime } from '../../views/helpers';
+import { Flash, fmtDateTime } from '../../views/helpers';
 import { renderMarkdown } from '../../lib/markdown';
 import { TASKS } from '../../lib/claude';
 import { getFire, saveFire, fire, validUrl, type Which } from './fire';
@@ -110,29 +111,24 @@ agentRoutes.get('/agent', async (c) => {
       <Layout title="Agent" active="agent" user={user}>
         <Topbar crumb={<b>Agent</b>} />
         <div class="content narrow">
-          <div class="page-head"><div><h1>Automatska pretraga</h1><div class="sub">Jobseeker svako jutro sam traži oglase po tvojim grupama pretrage i prati mejlove o prijavama. Za to koristi tvoj Claude ili ChatGPT: tvoj nalog, tvoji podaci, niko drugi ih ne vidi.</div></div></div>
-          {!st.agents.length && (
-            <div class="panel ag-intro">
-              <div class="ag-steps">
-                <div><b>1</b><span>Izaberi AI koji već koristiš</span></div>
-                <div><b>2</b><span>Dodaj Jobseeker i klikni „Dozvoli“</span></div>
-                <div><b>3</b><span>Jedna poruka i radi</span></div>
-              </div>
-              <p class="lead">Jednom, oko 10 minuta. <b>Radi se sa računara</b>, ne sa telefona. Do tada Jobseeker radi normalno: oglase dodaješ ručno.</p>
-              <p class="ag-phone">Na telefonu si? Otvori ovu stranu kasnije na računaru: jobseeker.aleks-lukovic.workers.dev/agent</p>
+          {c.req.query('welcome') && <Flash>Profil je sačuvan i tvoj Jobseeker je spreman. Ostao je još jedan korak: poveži svoj AI.</Flash>}
+          <div class="page-head"><div><h1>Automatska pretraga</h1><div class="sub">Agent sam traži oglase po tvojim grupama pretrage i prati mejlove o prijavama. Radi u tvom Claude ili ChatGPT nalogu, sa tvojim podacima; drugi testeri ih ne vide.</div></div></div>
+          {st.connected && <ConnectState ai={st.app === 'ChatGPT' ? 'chatgpt' : ai} st={st} />}
+          {!(st.agents.length && st.runs) && (
+            <div class="panel">
+              <div class="panel-head"><h3>Poveži svoj AI</h3>{!st.connected && <span class="tag"><span class="reddot"></span>oko 10 minuta, jednom</span>}</div>
+              <p class="ag-phone">Ovo se radi sa računara. Kad sedneš za računar, otvori jobseeker.aleks-lukovic.workers.dev/agent</p>
+              {!st.connected && (
+                <div class="ag-pick">
+                  <a href="/agent?ai=claude" class={ai !== 'chatgpt' ? 'on' : ''}><b>Claude</b><span>Preporučeno. Sa plaćenim planom (Pro ili Max) sam radi svako jutro. Na besplatnom ga pokrećeš porukom.</span></a>
+                  <a href="/agent?ai=chatgpt" class={ai === 'chatgpt' ? 'on' : ''}><b>ChatGPT</b><span>Treba Plus ili Pro. Pokrećeš ga porukom i nije dovoljno proveren.</span></a>
+                </div>
+              )}
+              <ConnectAI origin={new URL(c.req.url).origin} ai={st.app === 'ChatGPT' ? 'chatgpt' : ai} st={st} />
             </div>
           )}
-          <div class="panel">
-            <div class="panel-head"><h3>Poveži svoj AI</h3>{st.agents.length ? <span class="tag"><Icon n="ok" />radi</span> : <span class="tag"><span class="reddot"></span>{st.connected ? 'još jedan korak' : 'nije povezano'}</span>}</div>
-            {!st.connected && (
-              <div class="ag-pick">
-                <a href="/agent?ai=claude" class={ai !== 'chatgpt' ? 'on' : ''}><b>Claude</b><span>Preporučeno: radi i sa telefona, sam se pokreće svako jutro.</span></a>
-                <a href="/agent?ai=chatgpt" class={ai === 'chatgpt' ? 'on' : ''}><b>ChatGPT</b><span>Treba Plus ili Pro i računar. Ne radi sam po rasporedu: pokrećeš ga porukom.</span></a>
-              </div>
-            )}
-            <ConnectAI origin={new URL(c.req.url).origin} ai={ai} st={st} />
-            <div class="inline-actions" style="margin-top:12px"><a href="/search" class="btn btn-line btn-sm">Grupe pretrage</a><a href="/platforms" class="btn btn-line btn-sm">Platforme</a><a href="/agent/log" class="btn btn-line btn-sm">Dnevnik agenta</a></div>
-          </div>
+          {!st.runs && <div class="panel"><TesterNote /></div>}
+          <div class="inline-actions" style="margin:4px 0 16px"><a href="/search" class="btn btn-line btn-sm">Grupe pretrage</a><a href="/platforms" class="btn btn-line btn-sm">Platforme</a><a href="/agent/log" class="btn btn-line btn-sm">Dnevnik agenta</a></div>
           <details class="panel ag-adv"><summary class="panel-sum">Napredno: lični link za AI</summary><McpPanel link={mcpLink} tester /></details>
         </div>
       </Layout>,

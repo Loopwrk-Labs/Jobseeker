@@ -16,8 +16,14 @@ async function read(f) {
     const pdfjs = await import(PDFJS + 'pdf.min.mjs');
     pdfjs.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.mjs';
     out.value = await pdfToMarkdown(pdfjs, new Uint8Array(await f.arrayBuffer()));
-    status.textContent = '✓ ' + f.name + ' · ' + (out.value.match(/^## /gm) || []).length + ' sekcija. Klikni „Pročitaj CV“.';
-    drop && drop.classList.add('ok');
+    if (out.value.trim().length < 100) {
+      // Skeniran CV: PDF je slika, u njemu nema teksta.
+      status.textContent = f.name + ' je slika, bez teksta. Nalepi tekst CV-a ispod ili nastavi, pa popuni ručno.';
+      const d = form.querySelector('details'); if (d) d.open = true;
+    } else {
+      status.textContent = f.name + ' je pročitan. Klikni „Pročitaj CV“.';
+      drop && drop.classList.add('ok');
+    }
   } catch (e) {
     status.textContent = 'Nisam uspeo da pročitam PDF. Nalepi tekst CV-a ispod.';
     const d = form.querySelector('details'); if (d) d.open = true;

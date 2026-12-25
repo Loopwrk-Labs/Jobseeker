@@ -111,7 +111,7 @@ export async function pdfToMarkdown(pdfjs, data) {
   }
   const all = streams.flat();
   const body = mode(all.map((l) => [Math.round(l.h), l.segs.reduce((n, s) => n + s.text.length, 0)])) || 11;
-  const SECTION = /^(work |professional |relevant )?(experience|employment|career|summary|profile|about( me)?|objective|education|skills|key skills|competencies|core competencies|key competencies|expertise|contact|languages|certifications?|certificates|courses|training|projects|interests|hobbies|awards|achievements|references|tools|technologies|iskustvo|radno iskustvo|obrazovanje|veštine|vestine|kompetencije|kontakt|jezici|sertifikati|projekti|interesovanja|profil|o meni)$/i;
+  const SECTION = /^(work |professional |relevant )?(experience|employment|career|summary|profile|about( me)?|objective|education|skills|key skills|competencies|core competencies|key competencies|expertise|contact|languages|certifications?|certificates|courses|training|projects|interests|hobbies|awards|achievements|references|tools|technologies|iskustvo|radno iskustvo|profesionalno iskustvo|obrazovanje|edukacija|(ključne |kljucne )?(veštine|vestine|kompetencije)( i alati| i znanja)?|alati|tehnologije|kontakt|(strani )?jezici|sertifikati|kursevi( i sertifikati)?|projekti|interesovanja|hobiji|profil|rezime|biografija|o meni):?$/i;
 
   const blocks = []; // {t:'h1'|'h2'|'h3'|'b'|'p'|'li', text}
   let hadH1 = false;
@@ -131,7 +131,9 @@ export async function pdfToMarkdown(pdfjs, data) {
       const r = l.h / body;
       let m;
 
-      if (r >= 1.8) { blocks.push({ t: 'h1', text: titleCase(text) === text ? text : text }); hadH1 = true; }
+      // Naslov sekcije može da bude tek malo veći ili samo podebljan: uvek je naslov i ne lepi se za red ispod.
+      if (r >= 0.95 && l.segs.length === 1 && (l.bold || r >= 1.12) && SECTION.test(text.trim())) blocks.push({ t: 'h2', text: titleCase(text.trim().replace(/:$/, '')) });
+      else if (r >= 1.8) { blocks.push({ t: 'h1', text: titleCase(text) === text ? text : text }); hadH1 = true; }
       else if (r >= 1.3) {
         if (hadH1 && !SECTION.test(text.trim()) && !blocks.some((b) => b.t === 'h2' || b.t === 'h3' || b.t === 'li') && blocks.length <= 3) blocks.push({ t: 'b', text });
         else blocks.push({ t: 'h2', text: titleCase(text) });

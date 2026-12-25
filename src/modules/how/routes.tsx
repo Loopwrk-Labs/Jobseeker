@@ -131,7 +131,6 @@ howRoutes.get('/how', (c) => {
     <Layout title="Kako radi" active="how" user={user}>
       <Topbar crumb={<b>Kako radi Jobseeker</b>} />
       <div class="content">
-        {c.req.query('welcome') && <Flash>Dobrodošao! Tvoj Jobseeker je spreman. Prođi kroz korake ispod, pa <a href="/">kreni od Danas</a></Flash>}
         <div class="page-head"><div><h1>Od prijave do ponude, u 9 koraka</h1><p class="sub">Agent radi ono što se ponavlja: traži, proverava, piše i prati mejl. Ti odlučuješ i šalješ. Klikni na korak da vidiš ko šta radi i gde je to u aplikaciji.</p></div></div>
         <ol class="hw-flow" role="tablist">
           {steps.map((s, i) => (
