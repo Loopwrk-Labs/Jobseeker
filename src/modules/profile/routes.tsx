@@ -2,7 +2,8 @@ import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
-import { Flash, fmtDateTime } from '../../views/helpers';
+import { Icon } from '../../views/icon';
+import { Flash, fmtDateTime, InkNote } from '../../views/helpers';
 import { renderMarkdown } from '../../lib/markdown';
 import { getSetting, setSetting } from '../settings/service';
 import { invalidateGaps, getFacts, saveFacts } from '../../lib/gapsStore';
@@ -44,20 +45,20 @@ function settingPage(key: 'profile' | 'procedure') {
               <div class="sub">{pg.sub}</div>
             </div>
           </div>
-          {key === 'procedure' && <a href="/search" class="panel pl-link"><b>Grupe pretrage →</b><span class="faint">Tvoje grupe (1–5) i zajednička pravila. Šta agent traži i šta ulazi u tracker.</span></a>}
+          {key === 'procedure' && <a href="/search" class="row pl-link"><span class="ric"><Icon n="traz" /></span><span class="rt"><b>Grupe pretrage</b><span>Šta agent traži i šta ulazi među tvoje oglase piše tamo.</span></span><span class="ric"><Icon n="desno" /></span></a>}
           {key === 'profile' && raw(`<script>if(location.hash==='#procedure')location.replace('/procedure')</script>`)}
           <div class="panel" id={key}>
             <div class="panel-head">
               <h3>{sec.title}</h3>
               <span class="inline-actions">
-                {data && <span class="faint mono" style="font-size:.68rem">izmenjeno {fmtDateTime(data.updated_at)}</span>}
+                {data && <span class="faint">izmenjeno {fmtDateTime(data.updated_at)}</span>}
                 {!editing && <a href={`${pg.path}?edit=${editKey}#${key}`} class="btn btn-line btn-sm">Izmeni</a>}
               </span>
             </div>
-            <div class="faint" style="font-size:.84rem;margin-bottom:12px">{sec.hint}</div>
+            <p class="lead">{sec.hint}</p>
             {editing ? (
               <form method="post" action={`/profile/${key}`}>
-                <textarea name="value" class="md-edit field" style="padding:12px;background:var(--surface-2);border:1px solid var(--hairline-strong);border-radius:4px;color:var(--ink)">{data?.value ?? ''}</textarea>
+                <textarea name="value" class="md-edit field">{data?.value ?? ''}</textarea>
                 <div class="form-actions">
                   <a href={`${pg.path}#${key}`} class="btn btn-line btn-sm">Otkaži</a>
                   <button type="submit" class="btn btn-solid btn-sm">Sačuvaj</button>
@@ -94,7 +95,7 @@ const strip = (t: string) => t.replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]*
 function bigOf(t: string): string | null {
   const m = t.match(/(\d+\s*%|more than \d+ points|\d+\+?\s*(people|employees|members|apps|teams|years)|0 to \d+\+?)/i);
   if (!m) return null;
-  return m[1].replace(/more than (\d+) points/i, '+$1 poena').replace(/0 to (\d+\+?)/i, '0 → $1');
+  return m[1].replace(/more than (\d+) points/i, '+$1 poena').replace(/0 to (\d+\+?)/i, '0 do $1');
 }
 
 profileRoutes.get('/profile', async (c) => {
@@ -140,41 +141,17 @@ profileRoutes.get('/profile', async (c) => {
   const stale = cv && data && Date.parse(cv.updated_at.replace(' ', 'T') + 'Z') > Date.parse(data.updated_at.replace(' ', 'T') + 'Z');
   return c.html(
     <Layout title="Profil" active="profile" user={user}>
-      <Topbar crumb={<><a href="/profile">Ja</a> / <b>Profil</b></>} />
+      <Topbar right={<a href="/profile?edit=profile" class="btn btn-go btn-sm">Izmeni profil</a>} />
       {raw(`<script>if(location.hash==='#procedure')location.replace('/procedure')</script>`)}
-      <div class="content dz mt pf">
+      <div class="content pf">
         {ok && <Flash>Sačuvano. Agent koristi novu verziju od sledećeg pokretanja.</Flash>}
-        <header class="dz-hero">
-          <div class="dz-hero-t">
-            <div class="dz-date">Ja · Profil{intro ? ` · ${strip(intro.split('\n')[0])}` : ''}</div>
-            <h1 data-pii>{name || user.name}</h1>
-            <p class="dz-lede">{headline || 'Dodaj naslov (## Headline) u profil.'}</p>
-          </div>
-          <span class="pf-head-a">
-            {data && <span class="faint mono" style="font-size:.7rem">izmenjeno {fmtDateTime(data.updated_at)}</span>}
-            <a href="/profile?edit=profile" class="btn btn-go btn-sm">Izmeni profil</a>
-          </span>
+        <header class="pf-top">
+          <h1 data-pii>{name || user.name}</h1>
+          <p>{headline || 'Dodaj naziv pozicije u profil.'}</p>
+          <span class="faint" data-pii>{[intro ? strip(intro.split('\n')[0]) : '', data ? `izmenjeno ${fmtDateTime(data.updated_at)}` : ''].filter(Boolean).join(', ')}</span>
         </header>
-        {stale && (
-          <section class="dz-next k-follow">
-            <div class="dz-next-l">
-              <span class="dz-next-k">Prvo ovo · Profil</span>
-              <div class="dz-next-t">CV „{cv!.name}“ je noviji od profila</div>
-              <div class="dz-next-s">Agent piše prijave iz profila, a ne iz CV-a. Proveri da li je u profilu sve što je novo u CV-u.</div>
-            </div>
-            <div class="dz-next-a"><a href="/profile?edit=profile" class="btn btn-go">Ažuriraj profil →</a></div>
-          </section>
-        )}
-        {factGaps.length > 0 && (
-          <section class="dz-next k-follow">
-            <div class="dz-next-l">
-              <span class="dz-next-k">Prvo ovo · Uslovi</span>
-              <div class="dz-next-t">Upiši uslove: {factGaps.map((x) => x.label.toLowerCase()).join(', ')}</div>
-              <div class="dz-next-s">Na ovome kandidati najčešće automatski ispadaju. Agent ih proverava za svaki oglas („knockout“) i koristi kao odgovore u formama.</div>
-            </div>
-            <div class="dz-next-a"><a href="/profile?edit=profile#uslovi" class="btn btn-go">Upiši uslove →</a></div>
-          </section>
-        )}
+        {stale && <InkNote title={<>CV „{cv!.name}“ je noviji od profila</>} sub="Agent piše prijave iz profila, a ne iz CV-a. Proveri da li je u profilu sve što je novo u CV-u."><a href="/profile?edit=profile" class="btn">Ažuriraj profil</a></InkNote>}
+        {factGaps.length > 0 && <InkNote title="Upiši uslove" sub={`Fali: ${factGaps.map((x) => x.label.toLowerCase()).join(', ')}. Na ovome kandidati najčešće automatski ispadaju, pa ih agent proverava za svaki oglas.`}><a href="/profile?edit=profile#uslovi" class="btn">Upiši uslove</a></InkNote>}
         {results.length > 0 && (
           <section class="pf-results">
             {results.slice(0, 6).map((r) => {
@@ -183,35 +160,35 @@ profileRoutes.get('/profile', async (c) => {
             })}
           </section>
         )}
-        {summary && <div class="panel pf-sum"><div class="dz-h">Ukratko</div><p>{summary}</p></div>}
+        {summary && <div class="panel pf-sum"><h2>Ukratko</h2><p>{summary}</p></div>}
         <div class="pf-grid">
           {rest.map((x) => (
             <div class="panel pf-card">
-              <div class="dz-h">{x.title}</div>
+              <h2>{x.title}</h2>
               <div class="prose" style="padding:0">{raw(renderMarkdown(x.body))}</div>
             </div>
           ))}
           {comps.length > 0 && (
             <div class="panel pf-card">
-              <div class="dz-h">Ključne kompetencije</div>
+              <h2>Ključne kompetencije</h2>
               <div class="pf-chips">{comps.map((t) => <span>{t}</span>)}</div>
             </div>
           )}
           {FACT_FIELDS.some((x) => facts[x.key] != null && facts[x.key] !== '') && (
             <div class="panel pf-card" id="uslovi">
-              <div class="dz-h">Uslovi (knockout odgovori)</div>
+              <h2>Uslovi</h2>
               <dl class="pf-facts"><dt>Način rada</dt><dd>{modesLabel(facts.work_modes)}</dd>{FACT_FIELDS.filter((x) => facts[x.key] != null && facts[x.key] !== '').map((x) => <><dt>{x.label}</dt><dd>{String(facts[x.key])}</dd></>)}</dl>
             </div>
           )}
           {tools.length > 0 && (
             <div class="panel pf-card">
-              <div class="dz-h">Alati</div>
+              <h2>Alati</h2>
               <div class="pf-chips sm">{tools.map((t) => <span>{t}</span>)}</div>
             </div>
           )}
         </div>
         {!md && <div class="panel faint">Profil je prazan. Klikni „Izmeni profil“ ili ga popuni iz CV-a na stranici CV i materijali.</div>}
-        <p class="faint" style="font-size:.82rem;margin:0">Agent pre svakog rada čita ovaj profil i iz njega piše cover lettere, odgovore i prilagođene CV-eve. Ništa što ovde ne piše ne sme da izmisli.</p>
+        <p class="faint" style="font-size:.9rem;margin:0">Agent pre svakog rada čita ovaj profil i iz njega piše cover lettere, odgovore i prilagođene CV-eve. Ništa što ovde ne piše ne sme da izmisli.</p>
       </div>
     </Layout>,
   );

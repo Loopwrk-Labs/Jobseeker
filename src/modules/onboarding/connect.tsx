@@ -1,3 +1,4 @@
+import { Icon } from '../../views/icon';
 /**
  * „Poveži AI“ (13.12.): the tester connects Claude or ChatGPT in three clicks, without knowing
  * anything about agents. One link for everyone (…/mcp, OAuth „Dozvoli“), then a prefilled chat
@@ -20,7 +21,7 @@ export function ConnectAI({ origin, ai, st }: { origin: string; ai: string; st: 
   const link = `${origin}/mcp`;
   const chatUrl = gpt ? `https://chatgpt.com/?q=${encodeURIComponent(SETUP_MSG)}` : `https://claude.ai/new?q=${encodeURIComponent(SETUP_MSG)}`;
   const done = st.agents.length > 0;
-  const Mark = ({ ok, n }: { ok: boolean; n: number }) => <span class={`cn-n${ok ? ' ok' : ''}`} data-cn-mark>{ok ? '✓' : n}</span>;
+  const Mark = ({ ok, n }: { ok: boolean; n: number }) => <span class={`cn-n${ok ? ' ok' : ''}`} data-cn-mark>{ok ? <Icon n="ok" /> : n}</span>;
   return (
     <div class="cn" data-cn data-connected={st.connected ? '1' : ''} data-agents={done ? '1' : ''}>
       <div class="cn-step">
@@ -43,7 +44,7 @@ export function ConnectAI({ origin, ai, st }: { origin: string; ai: string; st: 
             </ol>
           )}
           <div class="cn-link"><code>{link}</code><button type="button" class="btn btn-line btn-sm" data-copy-text={link}>Kopiraj link</button></div>
-          <a class="btn btn-go btn-sm" href={gpt ? 'https://chatgpt.com/#settings' : 'https://claude.ai/settings/connectors'} target="_blank" rel="noopener">Otvori {gpt ? 'ChatGPT' : 'Claude'} →</a>
+          <a class="btn btn-go btn-sm" href={gpt ? 'https://chatgpt.com/#settings' : 'https://claude.ai/settings/connectors'} target="_blank" rel="noopener">Otvori {gpt ? 'ChatGPT' : 'Claude'}</a>
           <p class="cn-ok" hidden={!st.connected}>Povezano{st.app ? ` (${st.app})` : ''}.</p>
         </div>
       </div>
@@ -54,7 +55,7 @@ export function ConnectAI({ origin, ai, st }: { origin: string; ai: string; st: 
           <p class="faint">Otvara novi razgovor sa već upisanom porukom. Samo pritisni Enter{gpt ? '' : ', pa odobri dva zakazana zadatka kad te Claude pita'}.</p>
           {!gpt && <p class="faint">Poveži i <b>Gmail</b> u istim podešavanjima (Connectors → Gmail), da Jobseeker vidi odgovore firmi na tvoje prijave.</p>}
           {gpt && <p class="faint">ChatGPT ne pokreće agente sam po rasporedu: kad hoćeš nove oglase ili proveru mejla, napiši mu „Pokreni veliki agent“ ili „Pokreni mali agent“.</p>}
-          <a class={`btn btn-sm ${st.connected ? 'btn-go' : 'btn-line'}`} href={chatUrl} target="_blank" rel="noopener">Pokreni u {gpt ? 'ChatGPT-u' : 'Claude-u'} →</a>
+          <a class={`btn btn-sm ${st.connected ? 'btn-go' : 'btn-line'}`} href={chatUrl} target="_blank" rel="noopener">Pokreni u {gpt ? 'ChatGPT-u' : 'Claude-u'}</a>
           <p class="cn-ok" hidden={!done}>Radi: {st.scheduled ? 'svako jutro sam traži oglase i proverava mejlove' : 'pokrećeš porukom „Pokreni veliki agent“ (oglasi) ili „Pokreni mali agent“ (mejlovi)'}.</p>
         </div>
       </div>

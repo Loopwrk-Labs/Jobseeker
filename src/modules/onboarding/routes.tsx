@@ -1,3 +1,5 @@
+import { Door } from '../../views/layout';
+import { Icon } from '../../views/icon';
 import { Hono } from 'hono';
 import { prepareTenant } from '../users/routes';
 import { groupKey, LEVEL_NAME, LEVELS, MAX_GROUPS, nextColor, nextGroupId, type GroupLevel, type SearchGroup } from '../../lib/groups';
@@ -79,7 +81,7 @@ const MISS_LABEL: Record<string, string> = {
   headline: 'naziv pozicije', location: 'lokacija', years: 'godine iskustva', summary: 'ukratko o tebi (bar 2 rečenice)', results: 'bar 2 rezultata', skills: 'veštine i alati',
   timezone: 'vremenska zona', workAuth: 'državljanstvo i radne dozvole', languages: 'jezici', contracts: 'tip ugovora', salaryMin: 'minimalna plata',
 };
-const Why = ({ children }: { children: any }) => <div class="pe-why">💡 {children}</div>;
+const Why = ({ children }: { children: any }) => <p class="pe-why">{children}</p>;
 const Err = ({ miss }: { miss: string[] }) => (miss.length ? <div class="flash err" style="margin-bottom:14px"><span>Fali: <b>{miss.map((k) => MISS_LABEL[k] ?? k).join(', ')}</b>. Bez ovoga agent ne može dobro da bira oglase i piše prijave.</span></div> : null);
 const Req = () => <span class="pe-req" title="Obavezno">*</span>;
 
@@ -316,42 +318,24 @@ export function draftFacts(d: Draft): ProfileFacts {
 function Shell({ user, step, children }: { user: SessionUser; step: Step; children: any }) {
   const idx = STEPS.findIndex(([k]) => k === step);
   return (
-    <html lang="sr" data-theme={user.theme === 'light' || user.theme === 'dark' ? user.theme : undefined}>
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Jobseeker · Podešavanje profila</title>
-        <link rel="icon" href="/favicon.ico" sizes="32x32" />
-        <link rel="stylesheet" href="/style.css" />
-        <link rel="stylesheet" href="/jobseeker.css" />
-      </head>
-      <body class="ob-body">
-        <main class="ob-shell">
-          <div class="ob-top">
-            <div class="ob-brand"><img src="/icon-192.png" alt="" width="32" height="32" /><span>Jobseeker</span></div>
-            <form method="post" action="/logout"><button class="linklike" type="submit">Odjava</button></form>
-          </div>
-          <ol class="ob-steps" aria-label="Koraci">
-            {STEPS.map(([k, label], i) => (
-              <li class={i < idx ? 'done' : i === idx ? 'on' : ''}>
-                {i < idx ? <a href={`/onboarding?step=${k}`}><i>✓</i><span>{label}</span></a> : <><i>{i + 1}</i><span>{label}</span></>}
-              </li>
-            ))}
-          </ol>
-          <div class="ob-bar"><span style={`width:${Math.round((idx / (STEPS.length - 1)) * 100)}%`}></span></div>
-          <div class="ob-card">{children}</div>
-        </main>
-        <script src="/copy.js" defer></script>
-        <script src="/profile-edit.js" defer></script>
-      </body>
-    </html>
+    <Door title="Podešavanje profila" theme={user.theme} wide right={<form method="post" action="/logout"><button class="btn btn-sm" type="submit">{user.imp ? 'Izađi iz tuđeg naloga' : 'Odjava'}</button></form>}>
+      <ol class="ob-steps" aria-label="Koraci">
+        {STEPS.map(([k, label], i) => (
+          <li class={i < idx ? 'done' : i === idx ? 'on' : ''} aria-current={i === idx ? 'step' : undefined}>
+            {i < idx ? <a href={`/onboarding?step=${k}`}><i></i><span>{label}</span></a> : <><i></i><span>{label}</span></>}
+          </li>
+        ))}
+      </ol>
+      <section class="door-card">{children}</section>
+      <script src="/profile-edit.js" defer></script>
+    </Door>
   );
 }
 
-function Nav({ back, next = 'Dalje →' }: { back?: Step; next?: string }) {
+function Nav({ back, next = 'Dalje' }: { back?: Step; next?: string }) {
   return (
     <div class="ob-nav">
-      {back ? <a href={`/onboarding?step=${back}`} class="btn btn-line">← Nazad</a> : <span></span>}
+      {back ? <a href={`/onboarding?step=${back}`} class="btn btn-line">Nazad</a> : <span></span>}
       <button type="submit" class="btn btn-go ob-next">{next}</button>
     </div>
   );
@@ -378,7 +362,6 @@ onboardingRoutes.get('/onboarding', async (c) => {
   if (step === 'cv') {
     return c.html(
       <Shell user={user} step="cv">
-        <div class="ob-kicker">{kicker('cv')}</div>
         <h1 class="ob-h">Dobro došao, {first}.</h1>
         <p class="ob-lede">Kreni od CV-a. Pročitam ga i popunim tvoj profil, a ti samo proveriš. Na osnovu njega agent kasnije piše prijave, pa iz CV-a uzima samo ono što zaista piše u njemu.</p>
         <form method="post" action="/onboarding/cv" enctype="multipart/form-data" class="ob-form" id="obCv">
@@ -388,10 +371,10 @@ onboardingRoutes.get('/onboarding', async (c) => {
             <span class="faint" id="cvStatus">ili ga prevuci ovde. Čita se u tvom browseru.</span>
           </label>
           <details class="ob-more">
-            <summary>Nemaš PDF? Nalepi tekst CV-a</summary>
+            <summary class="fold">Nemaš PDF? Nalepi tekst CV-a</summary>
             <textarea name="cv_text" id="cvText" rows={10} placeholder="Tekst CV-a…"></textarea>
           </details>
-          <Nav next="Pročitaj CV →" />
+          <Nav next="Pročitaj CV" />
           <a href="/onboarding/skip-cv" class="ob-skip">Preskoči, popuniću ručno</a>
         </form>
         <script type="module" src="/onboarding.js"></script>
@@ -402,7 +385,6 @@ onboardingRoutes.get('/onboarding', async (c) => {
   if (step === 'cilj') {
     return c.html(
       <Shell user={user} step="cilj">
-        <div class="ob-kicker">{kicker('cilj')}</div>
         <h1 class="ob-h">Šta tražiš?</h1>
         <p class="ob-lede">Ovo agent koristi kao filter: za svaku grupu pravi posebne pretrage. Sve kasnije možeš da promeniš u Agent → Grupe pretrage.</p>
         <form method="post" action="/onboarding/cilj" class="ob-form">
@@ -422,7 +404,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
               </div>
             ));
           })()}
-          {draftGroups(d).length < MAX_GROUPS && <button type="submit" name="add" value="1" class="btn btn-line btn-sm" style="margin-bottom:16px">+ Još jedna grupa</button>}
+          {draftGroups(d).length < MAX_GROUPS && <button type="submit" name="add" value="1" class="btn btn-line btn-sm" style="margin-bottom:16px">Dodaj još jednu grupu</button>}
           <div class="ob-group"><div class="ob-gl">Način rada</div>
             {MODES.map(([k, t]) => <Rad name="workMode" value={k} label={t} on={(d.workMode ?? 'remote') === k} />)}
           </div>
@@ -446,7 +428,6 @@ onboardingRoutes.get('/onboarding', async (c) => {
     const res = (d.results ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
     return c.html(
       <Shell user={user} step="iskustvo">
-        <div class="ob-kicker">{kicker('iskustvo')}</div>
         <h1 class="ob-h">Tvoje iskustvo, tvojim rečima.</h1>
         <p class="ob-lede">{fromCv ? 'Popunio sam ovo iz tvog CV-a. Proveri i dopuni.' : 'Popuni ukratko.'} Ovo je najvažniji korak: agent u prijavama koristi <b>samo</b> ono što ovde piše i ništa ne izmišlja. Što je bolje popunjeno, to su bolji oglasi i prijave.</p>
         <Err miss={miss} />
@@ -461,8 +442,8 @@ onboardingRoutes.get('/onboarding', async (c) => {
           <div class={`field${bad('results')}`}>
             <label>Ključni rezultati sa brojevima (bar 2)<Req /></label>
             <div class="pe-list" data-list="results" data-ph="npr. Smanjio vreme implementacije za 50% uvođenjem standardnog procesa.">
-              {(res.length ? res : ['', '']).map((r) => <div class="pe-li"><textarea name="results" rows={2}>{r}</textarea><button type="button" class="pe-x" aria-label="Ukloni">×</button></div>)}
-              <button type="button" class="btn btn-line btn-sm" data-add>+ Dodaj rezultat</button>
+              {(res.length ? res : ['', '']).map((r) => <div class="pe-li"><textarea name="results" rows={2}>{r}</textarea><button type="button" class="pe-x" aria-label="Ukloni"><Icon n="x" /></button></div>)}
+              <button type="button" class="btn btn-line btn-sm" data-add>Dodaj rezultat</button>
             </div>
           </div>
           <Why>Rezultati se prepisuju <b>doslovno</b> u CV, cover letter i odgovore. Sa brojevima: %, broj ljudi, vreme, novac. Ovo najviše razlikuje dobru prijavu od generičke.</Why>
@@ -479,7 +460,6 @@ onboardingRoutes.get('/onboarding', async (c) => {
     const bad = (k: string) => (miss.includes(k) ? ' pe-err' : '');
     return c.html(
       <Shell user={user} step="uslovi">
-        <div class="ob-kicker">{kicker('uslovi')}</div>
         <h1 class="ob-h">Tvoji uslovi</h1>
         <p class="ob-lede">Na ovim pitanjima kandidati najčešće <b>automatski ispadaju</b> u formama za prijavu: lokacija, dozvola za rad, jezik, plata. Agent ih proverava za svaki oglas i upozori te pre nego što potrošiš vreme na prijavu.</p>
         <Err miss={miss} />
@@ -489,7 +469,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
             <div class={`field${bad('languages')}`}><label>Jezici i nivo<Req /></label><input name="languages" value={d.languages ?? ''} placeholder="English C1, Serbian native" /></div>
           </div>
           <div class={`field${bad('workAuth')}`}><label>Državljanstvo i radne dozvole<Req /></label><input name="workAuth" value={d.workAuth ?? ''} placeholder="npr. Državljanin Srbije, bez EU radne dozvole" /></div>
-          <Why>Mnogi oglasi traže „right to work in the EU/UK/US“. Ako to nemaš, takvi oglasi dobijaju ⚠️ umesto preporuke.</Why>
+          <Why>Mnogi oglasi traže „right to work in the EU/UK/US“. Ako to nemaš, takvi oglasi dobijaju upozorenje umesto preporuke.</Why>
           <div class={`ob-group${bad('contracts')}`} style="margin-top:12px"><div class="ob-gl">Tip ugovora koji prihvataš<Req /></div>
             {CONTRACTS.map(([k, t]) => <Chk name="contracts" value={k} label={t} on={(d.contracts ?? ['full', 'contract']).includes(k)} />)}
           </div>
@@ -515,7 +495,6 @@ onboardingRoutes.get('/onboarding', async (c) => {
     const groups = [...new Set((results ?? []).map((p) => p.kind))];
     return c.html(
       <Shell user={user} step="platforme">
-        <div class="ob-kicker">{kicker('platforme')}</div>
         <h1 class="ob-h">Gde da agent traži?</h1>
         <p class="ob-lede">Uključene su platforme koje se najčešće isplate. Isključi ono što ti ne treba; kasnije sve menjaš u Agent → Platforme.</p>
         <form method="post" action="/onboarding/platforme" class="ob-form">
@@ -534,20 +513,19 @@ onboardingRoutes.get('/onboarding', async (c) => {
   const lv = draftGroups(d).map((g) => `${g.name} (${LEVEL_NAME[g.level]})`).join(', ');
   return c.html(
     <Shell user={user} step="kraj">
-      <div class="ob-kicker">{kicker('kraj')}</div>
       <h1 class="ob-h">Spremno, {first}.</h1>
       <p class="ob-lede">Ovo je tvoj profil. Kad klikneš „Sačuvaj“, pravi se tvoj Jobseeker i odmah možeš da ga koristiš: da dodaješ oglase i pratiš prijave. Automatsku pretragu (tvoj Claude ili ChatGPT) povezuješ kasnije, sa računara, na strani Agent.</p>
       <dl class="ob-sum">
-        <div><dt>Pozicija</dt><dd>{d.headline || '—'}{d.location ? ` · ${d.location}` : ''}</dd></div>
+        <div><dt>Pozicija</dt><dd>{d.headline || '—'}{d.location ? `, ${d.location}` : ''}</dd></div>
         <div><dt>Traži</dt><dd>{allRoles(d).split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 4).join(', ') || '—'}</dd></div>
         <div><dt>Grupe pretrage</dt><dd>{lv || '—'}</dd></div>
-        <div><dt>Način rada</dt><dd>{MODES.find(([k]) => k === d.workMode)?.[1] ?? 'Samo potpuno remote'}{d.countries ? ` · ${d.countries}` : ''}</dd></div>
+        <div><dt>Način rada</dt><dd>{MODES.find(([k]) => k === d.workMode)?.[1] ?? 'Samo potpuno remote'}{d.countries ? `, ${d.countries}` : ''}</dd></div>
         <div><dt>Minimalna plata</dt><dd>{d.salaryMin ? `${d.salaryMin} ${d.salaryCur ?? 'EUR'}` : 'nije postavljena'}</dd></div>
-        <div><dt>Uslovi</dt><dd>{[d.timezone, d.languages, d.workAuth].filter(Boolean).join(' · ') || '—'}</dd></div>
+        <div><dt>Uslovi</dt><dd>{[d.timezone, d.languages, d.workAuth].filter(Boolean).join(', ') || '—'}</dd></div>
         <div><dt>Rezultati</dt><dd>{(d.results ?? '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean).length} upisanih</dd></div>
       </dl>
       <form method="post" action="/onboarding/finish" class="ob-form">
-        <Nav back="platforme" next="Sačuvaj i kreni →" />
+        <Nav back="platforme" next="Sačuvaj i kreni" />
       </form>
     </Shell>,
   );

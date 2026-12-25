@@ -1,5 +1,11 @@
 import type { JobStatus, JobLevel } from '../types';
-import { STATUS_LABEL, STATUS_DESC, STATUS_COLOR, LEVEL_LABEL } from '../types';
+import { STATUS_LABEL, STATUS_DESC, LEVEL_LABEL } from '../types';
+import { FitRing, StageMark } from './icon';
+
+/** Tamna kartica „prvo ovo“: jedna rečenica šta je na redu i dugme. */
+export const InkNote = ({ title, sub, children }: { title: any; sub?: any; children?: any }) => (
+  <section class="tus ink-note"><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>{children && <div class="hero-actions">{children}</div>}</section>
+);
 
 export function initials(name: string): string {
   return name
@@ -12,8 +18,8 @@ export function initials(name: string): string {
 
 export function StatusPill({ status }: { status: JobStatus }) {
   return (
-    <span class="pill" style={`--pc:${STATUS_COLOR[status]}`} data-tooltip={STATUS_DESC[status]}>
-      <span class="d"></span>
+    <span class="pill" data-tip={STATUS_DESC[status]}>
+      <StageMark s={status} />
       {STATUS_LABEL[status]}
     </span>
   );
@@ -24,9 +30,7 @@ export function LevelTag({ level }: { level: JobLevel }) {
 }
 
 export function FitBadge({ fit }: { fit: number | null }) {
-  if (fit == null) return <span class="faint">—</span>;
-  const tone = fit >= 7 ? 'hi' : fit >= 5 ? 'mid' : 'lo';
-  return <span class={`fit fit-${tone}`}>{fit}/10</span>;
+  return fit == null ? <span class="faint">—</span> : <FitRing fit={fit} />;
 }
 
 export function Flash({ kind = 'ok', children }: { kind?: 'ok' | 'err' | 'warn'; children?: any }) {

@@ -1,30 +1,17 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser, RunRow, JobRow } from '../types';
-import { STATUS_LABEL, STATUS_COLOR } from '../types';
-import { Layout, Topbar } from '../views/layout';
-import { fmtDate, fmtDateTime, Flash } from '../views/helpers';
+import { Layout } from '../views/layout';
+import { fmtDate, Flash } from '../views/helpers';
+import { Icon } from '../views/icon';
+import { First, Row, Loop, Flow, Agenda, type Action, type Ahead } from './dashboardView';
 import { statusCounts, followUpsDue, listJobs, setStatus, addEvent } from './jobs/service';
 import { upcomingInterviews } from './calendar/service';
-import { fmtWhen } from '../lib/tz';
-import { addDaysISO, todayISO } from '../lib/format';
+import { saidWhen } from '../lib/tz';
+import { addDaysISO, belgradeDayOf, belgradeDayStartUtc, todayISO } from '../lib/format';
 import { vocative } from '../lib/vocative';
 
 type Vars = { user: SessionUser | null };
 export const dashboardRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
-
-type Kind = 'apply' | 'iv' | 'follow' | 'todo' | 'rej' | 'review';
-const KIND_LABEL: Record<Kind, string> = { apply: 'Prijava', iv: 'Intervju', follow: 'Follow-up', todo: 'Zadatak', rej: 'Odbijenica', review: 'Novi oglasi' };
-
-interface Action {
-  key?: string; // set when the card can be marked done from Danas
-  kind: Kind;
-  title: string;
-  sub?: string;
-  href: string;
-  cta: string;
-  primary?: boolean;
-  urgent?: boolean;
-}
 
 const BG = 'Europe/Belgrade';
 const daysSince = (iso: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).getTime()) / 86400e3)) : 0);
@@ -34,28 +21,14 @@ const plural = (n: number, one: string, few: string, many: string) => {
   if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
   return many;
 };
-/** Job links open in the side panel, so Esc brings you straight back to Danas. */
-const peek = (href: string, title: string) => (/^\/jobs\/\d+/.test(href) ? { 'data-panel': '.content', 'data-panel-wide': '', 'data-panel-title': title } : {});
-const names = (jobs: JobRow[], max = 3) => jobs.slice(0, max).map((j) => j.company).join(', ') + (jobs.length > max ? ` i još ${jobs.length - max}` : '');
-
-function ActionCard({ a }: { a: Action }) {
-  return (
-    <div class={`dn-card k-${a.kind}${a.urgent ? ' urgent' : ''}`}>
-      <span class={`dn-kind k-${a.kind}`}>{KIND_LABEL[a.kind]}</span>
-      <div class="dn-body">
-        <div class="dn-title">{a.title}</div>
-        {a.sub && <div class="dn-sub">{a.sub}</div>}
-      </div>
-      <a href={a.href} class={`btn btn-sm ${a.primary ? 'btn-go' : 'btn-line'}`} {...peek(a.href, a.title)}>{a.cta}</a>
-      {a.key && (
-        <form method="post" action="/danas/done" class="dn-done">
-          <input type="hidden" name="key" value={a.key} />
-          <button type="submit" data-tip="Označi kao završeno" aria-label="Označi kao završeno">✓</button>
-        </form>
-      )}
-    </div>
-  );
+/** „jutros u 7:20“, „juče u 7:43“, „23. 12.“ */
+function agoDay(utc: string): string {
+  const d = new Date(utc.replace(' ', 'T') + (/[zZ]$/.test(utc) ? '' : 'Z')), day = belgradeDayOf(utc), t = new Intl.DateTimeFormat('sr-Latn-RS', { timeZone: BG, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).format(d);
+  if (day === todayISO()) return `${Number(t.split(':')[0]) < 12 ? 'jutros' : 'danas'} u ${t}`;
+  if (day === addDaysISO(todayISO(), -1)) return `juče u ${t}`;
+  return `${Number(day.slice(8))}. ${Number(day.slice(5, 7))}.`;
 }
+const names = (jobs: JobRow[], max = 3) => jobs.slice(0, max).map((j) => j.company).join(', ') + (jobs.length > max ? ` i još ${jobs.length - max}` : '');
 
 const DONE_KEY = 'danas_done';
 async function getDismissed(db: D1Database): Promise<Record<string, string>> {
@@ -122,9 +95,11 @@ dashboardRoutes.get('/', async (c) => {
   // Monday of the current Belgrade week (correct in summer time too).
   const todayB = todayISO();
   const monday = addDaysISO(todayB, -((new Date(todayB + 'T12:00:00Z').getUTCDay() + 6) % 7));
-  const [goalRow, appliedWeek] = await Promise.all([
+  const [goalRow, appliedWeek, agentDays, ahead] = await Promise.all([
     db.prepare("SELECT value FROM app_settings WHERE key = 'weekly_goal'").first<{ value: string }>(),
     db.prepare('SELECT COUNT(*) AS n FROM jobs WHERE applied_at >= ?').bind(monday).first<{ n: number }>(),
+    db.prepare("SELECT DISTINCT date(started_at, '+1 hour') AS d FROM agent_runs WHERE started_at >= ?").bind(belgradeDayStartUtc(monday)).all<{ d: string }>(),
+    db.prepare("SELECT id, company, follow_up_on FROM jobs WHERE status = 'applied' AND follow_up_on > ? AND follow_up_on <= ? ORDER BY follow_up_on LIMIT 30").bind(todayB, addDaysISO(todayB, 7)).all<{ id: number; company: string; follow_up_on: string }>(),
   ]);
   const goal = Math.max(0, Number(goalRow?.value ?? 5) || 0);
   const doneWeek = appliedWeek?.n ?? 0;
@@ -175,7 +150,7 @@ dashboardRoutes.get('/', async (c) => {
   const f = c.req.query('fired');
   const firedMsg = f === 'ok' ? (c.req.query('w') === 'gmail' ? 'Brza Gmail provera je pokrenuta. Rezime stiže kao notifikacija.' : 'Agent je pokrenut na tvom MacBooku.') : null;
   const welcome = c.req.query('welcome') ? 'Tvoj Jobseeker je spreman. Dodaj prvi oglas u Oglasi → Dodaj oglas. Povezivanje tvog AI agenta stiže uskoro.' : null;
-  const doneMsg = c.req.query('done') === 'follow' ? 'Podsetnik pomeren za 10 dana.' : c.req.query('done') ? 'Označeno kao završeno.' : null;
+  const doneMsg = c.req.query('done') === 'follow' ? 'Podsetnik pomeren za 7 dana.' : c.req.query('done') ? 'Označeno kao završeno.' : null;
   const firedErr = f === 'err' ? c.req.query('msg') ?? 'Pokretanje nije uspelo.' : null;
 
   const today = new Date().toISOString().slice(0, 10);
@@ -187,20 +162,23 @@ dashboardRoutes.get('/', async (c) => {
   for (const r of soon) {
     actions.push({
       kind: 'iv',
-      title: `${fmtWhen(r.starts_at)} · ${r.company ?? r.title ?? 'Intervju'}${r.with_whom ? `, razgovor sa ${r.with_whom}` : ''}`,
-      sub: r.brief_status === 'ready' ? 'Brief je spreman' : r.brief_status === 'requested' ? 'Brief je zatražen, agent ga pravi' : 'Brief još nije napravljen',
+      at: r.starts_at,
+      title: r.company ? `${saidWhen(r.starts_at)} pričaš sa ${r.company}` : `${saidWhen(r.starts_at)}: ${r.title ?? 'intervju'}`,
+      sub: `${[r.job_title, r.with_whom ? `razgovor sa ${r.with_whom}` : null].filter(Boolean).join(', ') || 'Razgovor'}. ${r.brief_status === 'ready' ? 'Priprema je spremna.' : r.brief_status === 'requested' ? 'Priprema je zatražena, agent je pravi.' : 'Priprema još nije napravljena.'}`,
       key: `iv:${r.id}`,
       href: r.job_id ? `/jobs/${r.job_id}?tab=intervjui` : '/calendar',
-      cta: r.brief_status === 'ready' ? 'Otvori brief' : 'Otvori',
+      cta: r.brief_status === 'ready' ? 'Otvori pripremu' : 'Otvori',
       primary: true,
-      urgent: new Date(r.starts_at).getTime() < Date.now() + 86400e3,
+      waits: r.brief_status !== 'ready' && new Date(r.starts_at).getTime() < Date.now() + 86400e3,
     });
   }
   if (ready.length) {
     actions.push({
       kind: 'apply',
-      title: `${ready.length} ${plural(ready.length, 'oglas je spreman', 'oglasa su spremna', 'oglasa je spremno')} za prijavu`,
+      title: `${ready.length} ${plural(ready.length, 'oglas je spreman', 'oglasa su spremna', 'oglasa je spremno')} za slanje`,
       sub: names(ready),
+      waits: true,
+      big: [String(ready.length), plural(ready.length, 'spreman oglas', 'spremna oglasa', 'spremnih oglasa')],
       key: ready.length === 1 ? `apply:${ready[0].id}` : `applyday:${today}`,
       href: ready.length === 1 ? `/jobs/${ready[0].id}` : '/jobs?status=ready',
       cta: 'Pregledaj',
@@ -209,18 +187,19 @@ dashboardRoutes.get('/', async (c) => {
   }
   for (const t of todos.results ?? []) {
     const late = t.todo_due && t.todo_due < new Date().toISOString().slice(0, 10);
-    actions.push({ kind: 'todo', title: t.todo, sub: `${t.company}${t.todo_due ? ` · ${late ? 'kasni, rok je bio' : 'rok'} ${fmtDate(t.todo_due)}` : ''}`, href: `/jobs/${t.id}`, cta: 'Otvori', urgent: !!late, key: `todo:${t.id}` });
+    actions.push({ kind: 'todo', title: t.todo, sub: `${t.company}${t.todo_due ? `, ${late ? 'kasni, rok je bio' : 'rok je'} ${fmtDate(t.todo_due)}` : ''}`, href: `/jobs/${t.id}`, cta: 'Otvori', waits: !!late, key: `todo:${t.id}` });
   }
   for (const j of due.slice(0, 3)) {
     const d = daysSince(j.applied_at);
-    actions.push({ kind: 'follow', title: `${j.company} · ${d} ${plural(d, 'dan', 'dana', 'dana')} bez odgovora`, sub: j.title, href: `/jobs/${j.id}`, cta: 'Otvori', key: `follow:${j.id}` });
+    const over = j.follow_up_on ? Math.round((Date.parse(todayB) - Date.parse(j.follow_up_on)) / 86400e3) : 0;
+    actions.push({ kind: 'follow', waits: true, big: [String(d), plural(d, 'dan bez odgovora', 'dana bez odgovora', 'dana bez odgovora')], title: `${j.company}, ${d} ${plural(d, 'dan', 'dana', 'dana')} bez odgovora`, sub: `${j.title}. ${over > 0 ? `Podsetnik kasni ${over} ${plural(over, 'dan', 'dana', 'dana')}.` : 'Podsetnik je za danas.'}`, href: `/jobs/${j.id}`, cta: 'Otvori', key: `follow:${j.id}` });
   }
-  if (due.length > 3) actions.push({ kind: 'follow', title: `Još ${due.length - 3} follow-up-a na redu`, href: '/jobs?status=applied', cta: 'Svi' });
+  if (due.length > 3) actions.push({ kind: 'follow', title: `Još ${due.length - 3} ${plural(due.length - 3, 'podsetnik', 'podsetnika', 'podsetnika')} na redu`, href: '/jobs?status=applied', cta: 'Svi' });
   for (const r of rejs.results ?? []) {
-    actions.push({ kind: 'rej', title: `${r.company} · ${r.generic ? 'generička poruka' : 'odbijenica'}`, sub: 'Odgovor je napisan i čeka tebe', href: `/jobs/${r.job_id}`, cta: 'Pogledaj', key: `rej:${r.job_id}` });
+    actions.push({ kind: 'rej', waits: true, title: `${r.company}, ${r.generic ? 'generička odbijenica' : 'odbijenica'}`, sub: 'Odgovor je napisan i čeka tebe', href: `/jobs/${r.job_id}`, cta: 'Pogledaj', key: `rej:${r.job_id}` });
   }
   const reviewN = counts.review ?? 0;
-  if (reviewN) actions.push({ kind: 'review', title: `${reviewN} ${plural(reviewN, 'oglas čeka', 'oglasa čekaju', 'oglasa čeka')} tvoj pregled`, sub: 'Agent ih je našao i proverio', href: '/jobs?status=review', cta: 'Pregledaj', key: `reviewday:${today}` });
+  if (reviewN) actions.push({ kind: 'review', title: `${reviewN} ${plural(reviewN, 'oglas čeka', 'oglasa čekaju', 'oglasa čeka')} tvoj pregled`, sub: 'Agent ih je našao i proverio', big: [String(reviewN), plural(reviewN, 'nov oglas', 'nova oglasa', 'novih oglasa')], href: '/jobs?status=review', cta: 'Pregledaj', key: `reviewday:${today}` });
 
   const visible = all.filter((a) => !a.key || !dismissed[a.key]);
   actions.length = 0;
@@ -228,134 +207,102 @@ dashboardRoutes.get('/', async (c) => {
   const now = new Date();
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: BG }).format(now));
   const greet = hour < 12 ? 'Dobro jutro' : hour < 18 ? 'Dobar dan' : 'Dobro veče';
-  let day = new Intl.DateTimeFormat('sr-Latn-RS', { weekday: 'long', day: 'numeric', month: 'long', timeZone: BG }).format(now);
-  day = day.charAt(0).toUpperCase() + day.slice(1);
-  const n = actions.length;
   const runAge = lastRun ? daysSince(lastRun.started_at) : null;
 
   const [next, ...rest] = actions;
   const lede = (() => {
     const parts: string[] = [];
     const ivToday = soon.filter((r) => new Date(r.starts_at).getTime() < Date.now() + 86400e3).length;
-    if (ivToday) parts.push(`${ivToday} ${plural(ivToday, 'intervju', 'intervjua', 'intervjua')} u naredna 24 sata`);
+    if (ivToday) parts.push(ivToday === 1 ? 'razgovor je u naredna 24 sata' : `${ivToday} ${plural(ivToday, 'razgovor', 'razgovora', 'razgovora')} u naredna 24 sata`);
     if (ready.length) parts.push(`${ready.length} ${plural(ready.length, 'prijava je spremna', 'prijave su spremne', 'prijava je spremno')} za slanje`);
-    if (due.length) parts.push(`${due.length} ${plural(due.length, 'follow-up čeka', 'follow-upa čekaju', 'follow-upa čeka')}`);
+    if (due.length) parts.push(`${due.length} ${plural(due.length, 'podsetnik čeka', 'podsetnika čekaju', 'podsetnika čeka')}`);
     const t = (todos.results ?? []).length;
     if (t) parts.push(`${t} ${plural(t, 'zadatak', 'zadatka', 'zadataka')}`);
     if (!parts.length) return 'Ništa ne čeka tebe. Agent javlja čim se pojavi nešto novo.';
-    return parts.length === 1 ? `Danas: ${parts[0]}.` : `Danas: ${parts.slice(0, -1).join(', ')} i ${parts[parts.length - 1]}.`;
+    const s = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} i ${parts[parts.length - 1]}`;
+    return `${s.charAt(0).toUpperCase()}${s.slice(1)}.`;
   })();
-  const pipe = (['review', 'ready', 'applied', 'interview', 'offer'] as const).map((s) => ({ s, n: counts[s] ?? 0 }));
-  const pipeTotal = pipe.reduce((x, p) => x + p.n, 0);
+  // Raspored za narednih 7 dana: razgovori, rokovi i podsetnici, po danima.
+  const agenda = new Map<string, Ahead['items']>();
+  const put = (d: string, i: Ahead['items'][number]) => { if (d > todayB && d <= addDaysISO(todayB, 7)) agenda.set(d, [...(agenda.get(d) ?? []), i]); };
+  for (const r of ivs) put(belgradeDayOf(r.starts_at), { text: `${new Intl.DateTimeFormat('sr-Latn-RS', { timeZone: BG, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).format(new Date(r.starts_at))} ${r.company ?? r.title ?? 'Intervju'}`, href: r.job_id ? `/jobs/${r.job_id}?tab=intervjui` : '/calendar', strong: true });
+  for (const x of todos.results ?? []) if (x.todo_due) put(x.todo_due, { text: `${x.company}, rok`, href: `/jobs/${x.id}` });
+  const reminders = new Map<string, { id: number; company: string }[]>();
+  for (const f of ahead.results ?? []) reminders.set(f.follow_up_on, [...(reminders.get(f.follow_up_on) ?? []), f]);
+  for (const [d, l] of reminders) {
+    if (l.length <= 2) l.forEach((f) => put(d, { text: `${f.company}, podsetnik`, href: `/jobs/${f.id}` }));
+    else put(d, { text: `${l.length} ${plural(l.length, 'podsetnik', 'podsetnika', 'podsetnika')}`, href: `/calendar?d=${d}` });
+  }
+  const aheadDays: Ahead[] = [...agenda.entries()].sort(([x], [y]) => (x < y ? -1 : 1)).slice(0, 5).map(([d, items]) => ({ day: d, items }));
   const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
-  const delta = (cur: number, was: number) => (cur === was ? <span class="dz-d">isto kao prošle</span> : <span class={`dz-d ${cur > was ? 'up' : 'down'}`}>{cur > was ? '▲' : '▼'} {Math.abs(cur - was)} od prošle</span>);
+  const delta = (cur: number, was: number) => (cur === was ? 'isto kao prošle nedelje' : `${Math.abs(cur - was)} ${cur > was ? 'više' : 'manje'} nego prošle`);
   const stats: [string, number, number, string][] = [
-    ['Prijave', week?.applied ?? 0, prev?.applied ?? 0, '/jobs?status=applied'],
-    ['Intervjui', week?.ivs ?? 0, prev?.ivs ?? 0, '/calendar'],
-    ['Novi oglasi', week?.found ?? 0, prev?.found ?? 0, '/jobs?status=review'],
-    ['Odbijenice', week?.rej ?? 0, prev?.rej ?? 0, '/jobs?status=rejected'],
+    [plural(week?.applied ?? 0, 'prijava', 'prijave', 'prijava'), week?.applied ?? 0, prev?.applied ?? 0, '/jobs?status=applied'],
+    [plural(week?.ivs ?? 0, 'intervju', 'intervjua', 'intervjua'), week?.ivs ?? 0, prev?.ivs ?? 0, '/calendar'],
+    [plural(week?.found ?? 0, 'nov oglas', 'nova oglasa', 'novih oglasa'), week?.found ?? 0, prev?.found ?? 0, '/jobs?status=review'],
+    [plural(week?.rej ?? 0, 'odbijenica', 'odbijenice', 'odbijenica'), week?.rej ?? 0, prev?.rej ?? 0, '/jobs?status=rejected'],
   ];
+  const sent = funnel?.sent ?? 0, toIv = funnel?.iv ?? 0, offers = funnel?.offer ?? 0;
 
   return c.html(
     <Layout title="Danas" active="dashboard" user={user}>
-      <Topbar />
-      <div class="content dz">
+      <div class="content danas">
         {firedMsg && <Flash>{firedMsg}</Flash>}
         {doneMsg && <Flash>{doneMsg}</Flash>}
         {welcome && <Flash>{welcome}</Flash>}
         {firedErr && <Flash kind="err">{firedErr}</Flash>}
 
-        <header class="dz-hero">
-          <div class="dz-hero-t">
-            <div class="dz-date">{day}</div>
+        <header class="hello">
+          <div>
             <h1>{greet}, <span data-pii>{vocative(user.name.split(' ')[0])}</span></h1>
-            <p class="dz-lede">{lede}</p>
+            <p>{lede}</p>
           </div>
-          <a href="/agent/log" class={`dz-agent${runAge != null && runAge > 1 ? ' stale' : ''}`} data-tip={lastRun ? `Poslednje pokretanje: ${lastRun.added} novih oglasa, ${lastRun.updated} promena, ${lastRun.drafts} draftova. Klik otvara dnevnik.` : 'Agent još nije radio.'}>
-            <span class="dz-dot" aria-hidden="true"></span>
-            <span>{lastRun ? <>Agent · <b>{fmtDateTime(lastRun.started_at)}</b> · {lastRun.added} {plural(lastRun.added, 'nov', 'nova', 'novih')}</> : 'Agent još nije radio'}</span>
+          <a href="/agent/log" class="btn btn-sm" data-tip={lastRun ? `${lastRun.added} novih oglasa, ${lastRun.updated} promena. Otvori dnevnik.` : 'Otvori dnevnik'}>
+            {runAge != null && runAge > 1 && <span class="reddot"></span>}
+            <Icon n="agent" />
+            {lastRun ? `Agent je radio ${agoDay(lastRun.started_at)}, ${lastRun.added} ${plural(lastRun.added, 'nov', 'nova', 'novih')}` : 'Agent još nije radio'}
           </a>
         </header>
 
-        {goal > 0 && (
-          <div class="dz-goal" data-tip="Prijave poslate od ponedeljka">
-            <span>Ova nedelja: <b>{doneWeek} / {goal}</b> {plural(goal, 'prijava', 'prijave', 'prijava')}{doneWeek >= goal ? ' ✓' : ''}</span>
-            <span class="dz-goal-bar"><span style={`width:${Math.min(100, Math.round((doneWeek / goal) * 100))}%`}></span></span>
-            <form method="post" action="/danas/goal" data-full><label class="faint" style="font-size:.8rem">cilj</label><input name="goal" type="number" min="0" max="50" value={String(goal)} /><button class="btn btn-line btn-sm" type="submit">OK</button></form>
-          </div>
-        )}
-
-        {next && (
-          <section class={`dz-next k-${next.kind}${next.urgent ? ' urgent' : ''}`}>
-            <div class="dz-next-l">
-              <span class="dz-next-k">Prvo ovo · {KIND_LABEL[next.kind]}</span>
-              <div class="dz-next-t">{next.title}</div>
-              {next.sub && <div class="dz-next-s">{next.sub}</div>}
-            </div>
-            <div class="dz-next-a">
-              <a href={next.href} class="btn btn-go" {...peek(next.href, next.title)}>{next.cta} →</a>
-              {next.key && (
-                <form method="post" action="/danas/done" class="dn-done">
-                  <input type="hidden" name="key" value={next.key} />
-                  <button type="submit" data-tip="Označi kao završeno" aria-label="Označi kao završeno">✓</button>
+        <div class="g12">
+          {next ? <First a={next} /> : (
+            <section class="tus first s8"><div class="first-t"><h2>Sve je pod kontrolom</h2><p>Agent javlja čim se pojavi nešto novo.</p><div class="first-a"><a href="/jobs" class="btn">Pogledaj oglase</a></div></div></section>
+          )}
+          <section class="panel loop s4">
+            <div class="ch">
+              <h2>Ova nedelja</h2>
+              <details class="pop">
+                <summary class="more">{goal > 0 ? `Cilj je ${goal}` : 'Postavi cilj'}</summary>
+                <form method="post" action="/danas/goal" class="pop-card goal" data-full>
+                  <label for="goal">Prijava nedeljno</label>
+                  <div><input id="goal" name="goal" type="number" min="0" max="50" value={String(goal)} /><button class="btn btn-go btn-sm" type="submit">Sačuvaj</button></div>
                 </form>
-              )}
+              </details>
             </div>
-          </section>
-        )}
-
-        <div class="dz-grid">
-          <section>
-            <div class="dz-h">{next ? 'Posle toga' : 'Za danas'}{rest.length > 0 && <span class="dz-n">{rest.length}</span>}</div>
-            {!next ? (
-              <div class="dn-empty">Sve je pod kontrolom. Agent javlja kad se pojavi nešto novo.</div>
-            ) : rest.length === 0 ? (
-              <div class="dz-quiet">Samo to za danas.</div>
-            ) : (
-              <div class="dn-list">{rest.map((a) => <ActionCard a={a} />)}</div>
-            )}
-            {ivs.length > soon.length && (
-              <div class="dz-later">
-                <div class="dz-h">Kasnije</div>
-                {ivs.slice(soon.length, soon.length + 4).map((r) => (
-                  <a href={r.job_id ? `/jobs/${r.job_id}?tab=intervjui` : '/calendar'} class="dz-later-r" {...peek(r.job_id ? `/jobs/${r.job_id}` : '', r.company ?? r.title ?? 'Intervju')}><span>{r.company ?? r.title}</span><span class="faint">{fmtWhen(r.starts_at)}</span></a>
-                ))}
-              </div>
-            )}
+            <Loop sent={doneWeek} goal={goal} days={agentDays.results?.length ?? 0} workdays={5} />
+            <div class="lp"><div><b>Ti</b><span>poslate prijave</span></div><div><b>Agent</b><span>dana je radio</span></div></div>
           </section>
 
-          <aside class="dz-side">
-            <div class="dz-panel">
-              <div class="dz-panel-h"><span>Tok prijava</span><a href="/jobs" class="dz-more">Tabla →</a></div>
-              {pipeTotal > 0 && (
-                <div class="dz-bar" role="img" aria-label="Aktivni oglasi po fazama">
-                  {pipe.filter((p) => p.n > 0).map((p) => <a href={`/jobs?status=${p.s}`} style={`flex:${p.n};--pc:${STATUS_COLOR[p.s]}`} data-tip={`${STATUS_LABEL[p.s]}: ${p.n}`}></a>)}
-                </div>
-              )}
-              <div class="dz-legend">
-                {pipe.map((p) => (
-                  <a href={`/jobs?status=${p.s}`} style={`--pc:${STATUS_COLOR[p.s]}`}><i></i><span>{STATUS_LABEL[p.s]}</span><b>{p.n}</b></a>
-                ))}
-              </div>
-              <div class="dz-funnel">
-                <div><b>{funnel?.sent ?? 0}</b><span>poslatih</span></div>
-                <i>→</i>
-                <div data-tip="Koliko poslatih prijava je stiglo do bar jednog razgovora."><b>{funnel?.iv ?? 0}</b><span>do intervjua · {pct(funnel?.iv ?? 0, funnel?.sent ?? 0)}%</span></div>
-                <i>→</i>
-                <div><b>{funnel?.offer ?? 0}</b><span>{plural(funnel?.offer ?? 0, 'ponuda', 'ponude', 'ponuda')}</span></div>
-              </div>
-              <a href="/jobs?status=rejected" class="dz-rej" data-tip="Samo odbijenice posle tvoje prijave. Oglasi koje si sam odbacio se ne računaju.">Odbijeno posle prijave: {funnel?.rejected ?? 0}</a>
+          <section class="panel tok s12">
+            <div class="ch">
+              <h2>Tok prijava</h2>
+              <span class="tok-sum" data-tip="Koliko poslatih prijava je stiglo do bar jednog razgovora. Oglasi koje si sam odbacio se ne računaju.">Od početka: {sent} {plural(sent, 'poslata', 'poslate', 'poslatih')}, {toIv} do razgovora{sent > 0 && ` (${pct(toIv, sent)}%)`}, {offers} {plural(offers, 'ponuda', 'ponude', 'ponuda')}, {funnel?.rejected ?? 0} odbijeno</span>
+              <a href="/jobs" class="more">Tabla<Icon n="desno" /></a>
             </div>
+            <Flow counts={counts} />
+            <div class="wk">
+              {stats.map(([l, v, w, href]) => <a href={href}><b>{v}</b><span>{l} za 7 dana</span><em>{delta(v, w)}</em></a>)}
+            </div>
+          </section>
 
-            <div class="dz-panel">
-              <div class="dz-panel-h"><span>Poslednjih 7 dana</span><a href="/stats" class="dz-more">Statistika →</a></div>
-              <div class="dz-stats">
-                {stats.map(([l, v, w, href]) => (
-                  <a href={href} class="dz-stat"><span class="dz-stat-l">{l}</span><b>{v}</b>{delta(v, w)}</a>
-                ))}
-              </div>
-            </div>
-          </aside>
+          <section class="panel s8">
+            <div class="ch"><h2>{next ? 'Posle toga' : 'Za danas'}</h2>{rest.length > 0 && <span class="tag">{rest.length}</span>}</div>
+            {rest.length ? <div class="rows">{rest.map((a) => <Row a={a} />)}</div> : <p class="quiet">{next ? 'Samo to za danas.' : 'Ništa ne čeka tebe.'}</p>}
+          </section>
+          <section class="panel s4">
+            <div class="ch"><h2>Narednih dana</h2><a href="/calendar" class="more">Kalendar<Icon n="desno" /></a></div>
+            {aheadDays.length ? <Agenda days={aheadDays} /> : <p class="quiet">Nema ništa zakazano za 7 dana.</p>}
+          </section>
         </div>
       </div>
     </Layout>,

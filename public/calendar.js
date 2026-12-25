@@ -46,6 +46,17 @@
   apply();
 })();
 
+// Linija: na uskom ekranu današnji dan ide u vidno polje; „Prikaži još“ otvara sve redove.
+(function () {
+  var box = document.querySelector('[data-line]');
+  if (box && box.scrollWidth > box.clientWidth) {
+    var who = box.querySelector('.who').offsetWidth;
+    box.scrollLeft = Math.max(0, (box.firstElementChild.offsetWidth - who) * parseFloat(box.dataset.line) - (box.clientWidth - who) * 0.35);
+  }
+  var more = document.querySelector('[data-line-more]');
+  if (more) more.addEventListener('click', function () { document.querySelector('.gan').classList.remove('cut'); more.remove(); });
+})();
+
 // Zakazivanje intervjua u malom prozoru: dugme „+ Zakaži intervju“ i „+“ na danu u kalendaru.
 (function () {
   var dlg = document.getElementById('ivDlg');
@@ -59,7 +70,7 @@
       if (inp && d) inp.value = d + 'T10:00';
       var p = d ? d.split('-') : null;
       var t = document.getElementById('ivDlgT');
-      if (t && p) t.textContent = 'Zakaži intervju · ' + Number(p[2]) + '.' + Number(p[1]) + '.';
+      if (t && p) t.textContent = 'Zakaži intervju, ' + Number(p[2]) + '. ' + Number(p[1]) + '.';
       if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
       var first = dlg.querySelector('select, input:not([type=hidden])');
       if (first) first.focus();

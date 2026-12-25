@@ -29,6 +29,9 @@ export interface SessionUser {
   imp?: { by: number; byName: string; edit: boolean; session: string };
   /** The user's search groups (for the sidebar); filled on page requests. */
   groups?: { id: string; name: string }[];
+  /** Current page (path, plus ?grp= on the job list) and search text: the header marks the page and keeps the query. */
+  at?: string;
+  q?: string;
 }
 
 export type JobStatus = 'review' | 'ready' | 'applied' | 'interview' | 'offer' | 'rejected';

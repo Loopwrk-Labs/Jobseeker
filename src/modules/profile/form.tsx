@@ -4,12 +4,13 @@ import { renderMarkdown } from '../../lib/markdown';
 import { FIXED, buildProfileMd, profileMissing, resultItems, richSafe, tagItems, type ProfileDoc, type ProfileCheck } from '../../lib/profileDoc';
 import { FACT_FIELDS, cleanFacts, missingFacts, type ProfileFacts } from '../../lib/gaps';
 import { WORK_MODES, allowedModes } from '../../lib/workmode';
+import { Icon } from '../../views/icon';
 
-export const Why = ({ children }: { children: any }) => <div class="pe-why">💡 {children}</div>;
+export const Why = ({ children }: { children: any }) => <p class="pe-why">{children}</p>;
 
 /** Dugme „Pričaj“: govor → tekst u browseru → korisnikov AI menja ovaj deo profila (public/talk.js). */
 export const TalkButton = ({ section, label }: { section: string; label: string }) => (
-  <button type="button" class="pe-talk" data-talk={section} data-talk-label={label} data-tip="Ispričaj glasom, a tvoj AI (Claude ili ChatGPT) upisuje u profil">🎙️ Pričaj</button>
+  <button type="button" class="pe-talk" data-talk={section} data-talk-label={label} data-tip="Ispričaj glasom, a tvoj AI (Claude ili ChatGPT) upisuje u profil"><Icon n="mikrofon" />Pričaj</button>
 );
 
 export function Rich({ name, md, rows = 5, ph = '' }: { name: string; md: string; rows?: number; ph?: string }) {
@@ -19,7 +20,7 @@ export function Rich({ name, md, rows = 5, ph = '' }: { name: string; md: string
       <div class="pe-tb">
         <button type="button" data-cmd="bold" title="Podebljano"><b>B</b></button>
         <button type="button" data-cmd="italic" title="Kurziv"><i>I</i></button>
-        <button type="button" data-cmd="insertUnorderedList" title="Lista">• Lista</button>
+        <button type="button" data-cmd="insertUnorderedList" title="Lista">Lista</button>
         <button type="button" class="pe-tb-r" data-rawtoggle title="Prikaži kao običan tekst">Običan tekst</button>
       </div>
       <div class="pe-ed" contenteditable={true} data-ph={ph} style={`min-height:${rows * 1.6}em`}>{raw(md ? renderMarkdown(md, { breaks: true }) : '')}</div>
@@ -91,9 +92,9 @@ export function ProfileForm({ doc, facts, missing, factMissing, ai = 'claude', a
         <input type="hidden" name="t_results" value={doc.fixed.results.title} />
         <div class="pe-list" data-list="results" data-ph="npr. Cut standard implementation time by 50% by introducing a deployment playbook.">
           {(results.length ? results : ['', '']).map((r) => (
-            <div class="pe-li"><textarea name="results" rows={2}>{r}</textarea><button type="button" class="pe-x" aria-label="Ukloni">×</button></div>
+            <div class="pe-li"><textarea name="results" rows={2}>{r}</textarea><button type="button" class="pe-x" aria-label="Ukloni"><Icon n="x" /></button></div>
           ))}
-          <button type="button" class="btn btn-line btn-sm" data-add>+ Dodaj rezultat</button>
+          <button type="button" class="btn btn-line btn-sm" data-add>Dodaj rezultat</button>
         </div>
         <Why>Najvažniji deo profila. Agent ih prepisuje <b>doslovno</b> u CV, cover letter i odgovore, pa ih napiši tačno kako želiš da stoje, sa brojevima (%, ljudi, vreme, novac). Bar 2.</Why>
       </section>
@@ -117,7 +118,7 @@ export function ProfileForm({ doc, facts, missing, factMissing, ai = 'claude', a
       </section>
 
       <section class="panel pe-sec-f" id="uslovi">
-        <div class="pe-h"><h3>Uslovi (knockout pitanja)</h3><TalkButton section="uslovi" label="Uslovi" /></div>
+        <div class="pe-h"><h3>Uslovi</h3><TalkButton section="uslovi" label="Uslovi" /></div>
         <FactsFields f={facts} errors={new Set(factMissing ?? [])} />
         <Why>Na ovome kandidati najčešće automatski ispadaju: lokacija, radna dozvola, jezik, plata. Agent ih proverava za svaki oglas i koristi kao odgovore u formama prijave.</Why>
       </section>
@@ -128,15 +129,15 @@ export function ProfileForm({ doc, facts, missing, factMissing, ai = 'claude', a
           <section class="panel pe-sec">
             <div class="pe-h">
               <input name="sec_title" value={s.title} class="pe-title" aria-label="Naslov sekcije" />
-              <span class="pe-h-a"><TalkButton section={`sec:${s.title}`} label={s.title} /><button type="button" class="pe-x" data-del-section aria-label="Ukloni sekciju">×</button></span>
+              <span class="pe-h-a"><TalkButton section={`sec:${s.title}`} label={s.title} /><button type="button" class="pe-x" data-del-section aria-label="Ukloni sekciju"><Icon n="x" /></button></span>
             </div>
             <Rich name="sec_body" md={s.body} rows={4} />
           </section>
         ))}
-        <button type="button" class="btn btn-line btn-sm" data-add-section>+ Nova sekcija</button>
+        <button type="button" class="btn btn-line btn-sm" data-add-section>Nova sekcija</button>
         <template data-section-tpl>
           <section class="panel pe-sec">
-            <div class="pe-h"><input name="sec_title" placeholder="Naslov, npr. Education" class="pe-title" /><button type="button" class="pe-x" data-del-section aria-label="Ukloni sekciju">×</button></div>
+            <div class="pe-h"><input name="sec_title" placeholder="Naslov, npr. Education" class="pe-title" /><button type="button" class="pe-x" data-del-section aria-label="Ukloni sekciju"><Icon n="x" /></button></div>
             <Rich name="sec_body" md="" rows={4} />
           </section>
         </template>

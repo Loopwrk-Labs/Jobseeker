@@ -90,7 +90,7 @@ export function StagePanel({ job }: { job: JobRow }) {
   const curCls = job.status === 'rejected' ? 'rej' : st !== 'none' ? 'wait' : 'cur';
   return (
     <div class="panel stage-panel" id="proces">
-      <div class="panel-head"><h3>Gde sam u procesu</h3>{steps.length >= 2 ? <span class="faint" style="font-size:.78rem">proces firme</span> : <span class="faint" style="font-size:.78rem">standardni koraci, dok proces firme nije poznat</span>}</div>
+      <div class="panel-head"><h3>Gde sam u procesu</h3>{steps.length >= 2 ? <span class="faint" style="font-size:.9rem">proces firme</span> : <span class="faint" style="font-size:.9rem">standardni koraci, dok proces firme nije poznat</span>}</div>
       {steps.length >= 2 ? (
         <form method="post" action={`/jobs/${job.id}/process-step`} class="stage-pick">
           {steps.map((l, i) => (

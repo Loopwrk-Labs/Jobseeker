@@ -1,4 +1,5 @@
 /** "Kako radi Jobseeker": an interactive step-by-step map of what happens when, for new users. */
+import { Icon as IcN } from '../../views/icon';
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser } from '../../types';
@@ -66,42 +67,42 @@ export const Icon = ({ k }: { k: string }) => raw(`<svg class="hw-ic" viewBox="0
 
 /** [icon, text] */
 type Item = [string, string];
-interface Step { k: string; t: string; when: string; agent: Item[]; you: Item[]; where: [string, string][]; c: string }
+interface Step { k: string; t: string; when: string; agent: Item[]; you: Item[]; where: [string, string][] }
 
 const STEPS: Step[] = [
-  { k: 'start', t: 'Prijava i podešavanje', when: 'Jednom, na početku', c: '#64748b',
+  { k: 'start', t: 'Prijava i podešavanje', when: 'Jednom, na početku',
     agent: [['invite', 'Pozivnica otvara tvoj nalog sa tvojom, odvojenom bazom: niko drugi ne vidi tvoje oglase.'], ['file', 'Iz CV-a koji dodaš izvuče iskustvo, rezultate i veštine i predloži ih u sledećem koraku.'], ['list', 'Iz tvojih odgovora složi profil, pretragu po grupama pretrage i platforme.'], ['bot', 'Kad povežeš AI, sam napravi dva agenta: mali (mejlovi i prijave, dva puta dnevno) i veliki (novi oglasi, radnim danima ujutru).']],
     you: [['user', 'Otvoriš link iz pozivnice, upišeš ime, email i lozinku. Posle se prijavljuješ emailom i lozinkom.'], ['file', 'Uvod u 6 koraka: dodaš CV (PDF ili tekst), proveriš iskustvo i kažeš šta tražiš: 1–5 grupa pretrage (svaka sa svojim imenom, nivoom i ulogama), remote i plata.'], ['globe', 'Izabereš platforme na kojima agent traži.'], ['bot', 'Izabereš svoj AI (Claude ili ChatGPT). Agenti rade u tvom nalogu i troše tvoje tokene.'], ['check', 'Sačuvaš profil.'], ['plug', 'Povežeš AI u tri klika: dodaš link, klikneš „Dozvoli“ i pokreneš agente jednom porukom (Claude ih pravi sam: mali prati mejlove, veliki traži oglase). Status vidiš na stranici Agent.']],
     where: [['Profil', '/profile'], ['Grupe pretrage', '/search'], ['Platforme', '/platforms']] },
-  { k: 'find', t: 'Agent nađe oglas', when: 'Svako jutro radnim danima', c: '#22b8cf',
+  { k: 'find', t: 'Agent nađe oglas', when: 'Svako jutro radnim danima',
     agent: [['search', 'Pretražuje platforme po tvojim grupama pretrage (1–5, ti ih imenuješ; npr. jedna za Head uloge, druga za Mid). Svaku grupu menjaš na Agent → Grupe pretrage.'], ['shield', 'Otvara original oglasa i proverava da je živ i legitiman. Sumnjive označi kao „Oprez“ ili „Prevara“, sa razlogom.'], ['filter', 'Izbacuje sve što ne prolazi tvrde filtere (nije remote, ne prima Srbiju, zatvoren…) i sve sa liste Izbačeni.'], ['star', 'Daje ocenu 1–10 i upisuje zašto i koje su rizike.'], ['money', 'Upisuje platu iz oglasa ili procenu tržišta, ako je oglas ne navodi.']],
     you: [['link', 'Ništa. Ili oglas koji si sam našao pošalješ iz bilo koje aplikacije preko „Podeli → Jobseeker“ (ili nalepiš link), a aplikacija ga pročita i agent popuni ostalo.']],
     where: [['Grupe pretrage', '/search'], ['Platforme', '/platforms'], ['Dodaj oglas', '/jobs/new']] },
-  { k: 'review', t: 'Ti pregledaš', when: 'Kad stigneš, najbolje ujutru', c: '#4f8cff',
+  { k: 'review', t: 'Ti pregledaš', when: 'Kad stigneš, najbolje ujutru',
     agent: [['sun', 'Na Danas stranici ti pokaže šta je novo i šta je prvo na redu.'], ['brain', 'Model ukusa označi koliko oglas liči na ono što ti biraš.']],
-    you: [['board', 'Na tabli (Kanban) prevučeš oglas u „Spremno za slanje“ ako ti se sviđa.'], ['x', 'Izbaciš ga ako ne, po mogućstvu sa razlogom: to uči model. Razloge možeš da dopuniš brzo, tasterima 1–9.'], ['note', 'Dodaš belešku ili zadatak sa rokom na oglas.'], ['target', 'Na kartici vidiš ATS poklapanje sa CV-om i oznaku ako je oglas star ili ponovo objavljen.']],
+    you: [['board', 'Na tabli prevučeš oglas u „Spremno za slanje“ ako ti se sviđa.'], ['x', 'Izbaciš ga ako ne, po mogućstvu sa razlogom: to uči model. Razloge možeš da dopuniš brzo, tasterima 1–9.'], ['note', 'Dodaš belešku ili zadatak sa rokom na oglas.'], ['target', 'Na kartici vidiš ATS poklapanje sa CV-om i oznaku ako je oglas star ili ponovo objavljen.']],
     where: [['Danas', '/'], ['Svi oglasi', '/jobs'], ['Izbačeni', '/excluded']] },
-  { k: 'pack', t: 'Paket i prilagođen CV', when: 'Sledeće pokretanje agenta', c: '#a77bff',
+  { k: 'pack', t: 'Paket i prilagođen CV', when: 'Sledeće pokretanje agenta',
     agent: [['file', 'Za oglase sa ocenom 7+ (ili kad klikneš „Napravi prilagođen CV“) pravi CV u tvom dizajnu, prilagođen oglasu.'], ['pen', 'Piše cover letter i odgovore na pitanja iz forme, samo iz tvog profila, bez izmišljanja.'], ['check', 'ATS: proveri koje ključne reči iz oglasa imaš.'], ['book', 'Čuva dobre odgovore u biblioteku, pa ih ponovo koristi.']],
-    you: [['eye', 'Dugme „Pregledaj CV“ daje ti pregled CV-a kao od recruitera.'], ['dot', 'Na kartici trepće zeleno svetlo dok agent čeka da napravi CV.'], ['pen', 'Pročitaš i po potrebi ispraviš.'], ['target', '„Šta tržište traži“ ti pokaže koje tražene veštine imaš, a slabo se vide u CV-u.'], ['mic', 'STAR priče za intervju diktiraš glasom, agent ih sredi.']],
+    you: [['eye', 'Dugme „Pregledaj CV“ daje ti pregled CV-a kao od recruitera.'], ['dot', 'Dok agent ne napravi CV, na oglasu piše da je u izradi.'], ['pen', 'Pročitaš i po potrebi ispraviš.'], ['target', '„Šta tržište traži“ ti pokaže koje tražene veštine imaš, a slabo se vide u CV-u.'], ['mic', 'STAR priče za intervju diktiraš glasom, agent ih sredi.']],
     where: [['CV i materijali', '/materials'], ['Profil', '/profile']] },
-  { k: 'send', t: 'Ti pošalješ', when: 'Kad si spreman', c: '#22a06b',
+  { k: 'send', t: 'Ti pošalješ', when: 'Kad si spreman',
     agent: [['ban', 'Ništa. Agent nikad ne šalje prijave, ne klikće Apply i ne popunjava forme.']],
     you: [['download', 'Preuzmeš PDF ili pošalješ link ka CV-u, pa se prijaviš na sajtu firme.'], ['eye', 'Link ka CV-u beleži svako otvaranje, pa vidiš da li je neko pogledao.'], ['send', 'Prebaciš oglas u „Poslato“.'], ['chart', 'Danas pokazuje nedeljni cilj prijava (npr. 3/5).'], ['users', '„Ko te može preporučiti“: ljudi iz te firme iz tvojih kontakata i prepiske, plus nacrt outreach poruke.']],
     where: [['Svi oglasi', '/jobs']] },
-  { k: 'mail', t: 'Gmail prati odgovor', when: 'Svako pokretanje', c: '#f5a524',
+  { k: 'mail', t: 'Gmail prati odgovor', when: 'Svako pokretanje',
     agent: [['mail', 'Čita potvrde, pozive, testove i odbijenice i sam menja status i fazu.'], ['thread', 'Na oglasu čuva celu prepisku sa firmom.'], ['users', 'Dodaje kontakte (recruitere i ljude iz firme).'], ['cal', 'Upisuje intervjue u kalendar, a testove sa rokom u Testove.']],
     you: [['bell', 'Samo čitaš mejl kao i inače. Ako uključiš notifikacije, telefon ti javi šta je novo.']],
     where: [['Kalendar', '/calendar'], ['Testovi', '/tests'], ['Kontakti', '/contacts'], ['Veze', '/veze']] },
-  { k: 'iv', t: 'Test ili intervju', when: 'Kad te pozovu', c: '#e8590c',
-    agent: [['brief', 'Pravi brief o firmi i ljudima sa kojima pričaš.'], ['clock', 'Podseća te na rokove za testove.'], ['video', 'Ako koristiš Fathom, snimak razgovora se sam veže za intervju.']],
+  { k: 'iv', t: 'Test ili intervju', when: 'Kad te pozovu',
+    agent: [['brief', 'Pravi pripremu o firmi i ljudima sa kojima pričaš.'], ['clock', 'Podseća te na rokove za testove.'], ['video', 'Ako koristiš Fathom, snimak razgovora se sam veže za intervju.']],
     you: [['mic', 'Vežbaš intervju: dugme „Vežbaj intervju“ otvara Claude koji glumi recruitera te firme, pitanje po pitanje, pa te oceni.'], ['flask', 'Uradiš test ili intervju.'], ['chat', 'Posle intervjua zapišeš kako je bilo: to ide u statistiku.'], ['cal', 'Kalendar možeš da pretplatiš u svom telefonu (.ics link).']],
     where: [['Kalendar', '/calendar'], ['STAR priče', '/materials?tab=stories']] },
-  { k: 'follow', t: 'Follow-up', when: '~10 dana bez odgovora', c: '#c2255c',
-    agent: [['pen', 'Napiše follow-up poruku na oglasu, sa kanalom i naslovom.'], ['reply', 'Za odbijenice pripremi Gmail draft odgovora, direktan i pristojan.']],
+  { k: 'follow', t: 'Podsetnik', when: '~10 dana bez odgovora',
+    agent: [['pen', 'Napiše podsetnik na oglasu, sa kanalom i naslovom.'], ['reply', 'Za odbijenice pripremi nacrt odgovora u Gmailu, direktan i pristojan.']],
     you: [['send', 'Kopiraš poruku i pošalješ je, pa klikneš „Poslao sam“. Sledeći podsetnik je za 7 dana.']],
     where: [['Danas', '/']] },
-  { k: 'end', t: 'Ishod', when: 'Kraj procesa', c: '#2b8a3e',
+  { k: 'end', t: 'Ishod', when: 'Kraj procesa',
     agent: [['brain', 'Upisuje ishod i uči: posle svake odbijenice, poziva ili ponude zapiše lekciju, i čita lekcije na početku svakog pokretanja.']],
     you: [['calc', 'Ponuda: kalkulator ti pokaže koliko je to neto.'], ['chart', 'Statistika ti pokaže ceo tok: poslato, odgovori, intervjui, ponude.']],
     where: [['Statistika', '/stats'], ['Kalkulator plate', '/calculator'], ['Model ukusa', '/ml']] },
@@ -117,7 +118,7 @@ const TOOLS: [string, string, string, string, boolean?][] = [
   ['bot', 'Agent', 'Pokreni ga ručno i vidi šta je radio, dan po dan.', '/agent'],
   ['plug', 'Veze', 'Google Calendar, Fathom i veza za AI.', '/veze'],
   ['bell', 'Notifikacije', 'Zvonce gore desno: intervju, odbijenica, ponuda, novi oglasi i jutarnji pregled u 8h.', '#'],
-  ['gear', 'Tema i jezik', 'Gore desno: svetla, tamna ili automatska tema i SR/EN.', '#'],
+  ['gear', 'Tema i jezik', 'Tema je dugme gore desno. Jezik i automatska tema su u meniju naloga.', '#'],
   ['route', 'Sve strane', 'Mapa svih delova aplikacije.', '/settings'],
   ['invite', 'Pozovi testera', 'Svaki tester dobija svoju, odvojenu bazu.', '/users', true],
 ];
@@ -129,20 +130,13 @@ howRoutes.get('/how', (c) => {
   return c.html(
     <Layout title="Kako radi" active="how" user={user}>
       <Topbar crumb={<b>Kako radi Jobseeker</b>} />
-      <div class="content dz mt">
-        {c.req.query('welcome') && <Flash>Dobrodošao! Tvoj Jobseeker je spreman. Prođi kroz korake ispod, pa <a href="/">kreni od Danas →</a></Flash>}
-        <header class="dz-hero">
-          <div class="dz-hero-t">
-            <div class="dz-date">Kako radi</div>
-            <h1>Od prijave do ponude, u 9 koraka</h1>
-            <p class="dz-lede">Agent radi ono što se ponavlja: traži, proverava, piše i prati mejl. Ti odlučuješ i šalješ. Klikni na korak da vidiš ko šta radi i gde je to u aplikaciji.</p>
-          </div>
-        </header>
-        <div class="hw-legend"><span><i class="a"></i>radi agent</span><span><i class="y"></i>radiš ti</span></div>
+      <div class="content">
+        {c.req.query('welcome') && <Flash>Dobrodošao! Tvoj Jobseeker je spreman. Prođi kroz korake ispod, pa <a href="/">kreni od Danas</a></Flash>}
+        <div class="page-head"><div><h1>Od prijave do ponude, u 9 koraka</h1><p class="sub">Agent radi ono što se ponavlja: traži, proverava, piše i prati mejl. Ti odlučuješ i šalješ. Klikni na korak da vidiš ko šta radi i gde je to u aplikaciji.</p></div></div>
         <ol class="hw-flow" role="tablist">
           {steps.map((s, i) => (
             <li>
-              <button type="button" class={`hw-node${i === 0 ? ' on' : ''}`} data-k={s.k} style={`--c:${s.c}`} role="tab" aria-selected={i === 0 ? 'true' : 'false'}>
+              <button type="button" class={`hw-node${i === 0 ? ' on' : ''}`} data-k={s.k} role="tab" aria-selected={i === 0 ? 'true' : 'false'}>
                 <span class="hw-n">{i + 1}</span>
                 <span class="hw-t">{s.t}</span>
                 <span class="hw-w">{s.when}</span>
@@ -151,24 +145,24 @@ howRoutes.get('/how', (c) => {
           ))}
         </ol>
         {steps.map((s, i) => (
-          <section class="hw-card" data-k={s.k} hidden={i !== 0} style={`--c:${s.c}`} role="tabpanel">
+          <section class="hw-card" data-k={s.k} hidden={i !== 0} role="tabpanel">
             <div class="hw-head"><span class="hw-n">{i + 1}</span><h2>{s.t}</h2><span class="faint">{s.when}</span></div>
             <div class="hw-cols">
-              <div class="hw-col a"><div class="dz-h">Agent</div><ul class="hw-ul">{s.agent.map(([i, x]) => <li><Icon k={i} /><span>{x}</span></li>)}</ul></div>
-              <div class="hw-col y"><div class="dz-h">Ti</div><ul class="hw-ul">{s.you.map(([i, x]) => <li><Icon k={i} /><span>{x}</span></li>)}</ul></div>
+              <div class="hw-col a"><h3>Agent</h3><ul class="hw-ul">{s.agent.map(([i, x]) => <li><Icon k={i} /><span>{x}</span></li>)}</ul></div>
+              <div class="hw-col y"><h3>Ti</h3><ul class="hw-ul">{s.you.map(([i, x]) => <li><Icon k={i} /><span>{x}</span></li>)}</ul></div>
             </div>
-            <div class="hw-where"><span class="faint">Gde je to:</span>{s.where.map(([l, h]) => <a href={h} class="btn btn-line btn-sm">{l} →</a>)}</div>
+            <div class="hw-where"><span class="faint">Gde je to:</span>{s.where.map(([l, h]) => <a href={h} class="btn btn-line btn-sm">{l}</a>)}</div>
             <div class="hw-nav">
-              {i > 0 && <button type="button" class="btn btn-line btn-sm" data-go={steps[i - 1].k}>← {steps[i - 1].t}</button>}
-              {i < steps.length - 1 && <button type="button" class="btn btn-go btn-sm" data-go={steps[i + 1].k} style="margin-left:auto">{steps[i + 1].t} →</button>}
+              {i > 0 && <button type="button" class="btn btn-line btn-sm" data-go={steps[i - 1].k}><IcN n="levo" />{steps[i - 1].t}</button>}
+              {i < steps.length - 1 && <button type="button" class="btn btn-go btn-sm" data-go={steps[i + 1].k} style="margin-left:auto">{steps[i + 1].t}<IcN n="des" /></button>}
             </div>
           </section>
         ))}
-        <div class="mt-sec-h"><h2>Oko toga</h2><span class="faint">podešavanja i alati koje koristiš povremeno</span></div>
+        <div class="ch mt-sec"><h2>Oko toga</h2><span class="faint">podešavanja i alati koje koristiš povremeno</span></div>
         <div class="hw-tools">
           {tools.map(([i, t, d, h]) => h === '#' ? <div class="hw-tool"><Icon k={i} /><b>{t}</b><span class="faint">{d}</span></div> : <a href={h} class="hw-tool"><Icon k={i} /><b>{t}</b><span class="faint">{d}</span></a>)}
         </div>
-        <p class="faint" style="font-size:.84rem;margin:0">Pravilo koje važi svuda: agent ništa ne šalje u tvoje ime. Sve što ode od tebe, šalješ ti.</p>
+        <p class="faint" style="margin:0">Pravilo koje važi svuda: agent ništa ne šalje u tvoje ime. Sve što ode od tebe, šalješ ti.</p>
       </div>
       {raw(`<script>(function(){function show(k){document.querySelectorAll('.hw-node').forEach(function(b){var on=b.dataset.k===k;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');});document.querySelectorAll('.hw-card').forEach(function(c){c.hidden=c.dataset.k!==k;});try{history.replaceState(null,'','#'+k)}catch(e){}}document.addEventListener('click',function(e){var b=e.target.closest('.hw-node,[data-go]');if(!b)return;show(b.dataset.k||b.dataset.go);});document.addEventListener('keydown',function(e){if(!/Arrow(Left|Right)/.test(e.key)||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;var n=[].slice.call(document.querySelectorAll('.hw-node'));var i=n.findIndex(function(b){return b.classList.contains('on')});i=Math.max(0,Math.min(n.length-1,i+(e.key==='ArrowRight'?1:-1)));show(n[i].dataset.k);});if(location.hash)show(location.hash.slice(1));})();</script>`)}
     </Layout>,

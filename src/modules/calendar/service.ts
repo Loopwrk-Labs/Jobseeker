@@ -145,7 +145,7 @@ export const RATINGS: [keyof FeedbackRow, string][] = [
   ['r_time', 'Tačnost i poštovanje vremena'],
   ['r_comms', 'Komunikacija posle'],
 ];
-export const FEELINGS = ['', '😣 Loše', '😕 Nelagodno', '😐 Neutralno', '🙂 Dobro', '😄 Odlično'];
+export const FEELINGS = ['', 'Loše', 'Nelagodno', 'Neutralno', 'Dobro', 'Odlično'];
 
 export function avgRating(f: FeedbackRow | null | undefined): number | null {
   if (!f) return null;

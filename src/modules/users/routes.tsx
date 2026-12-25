@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser } from '../../types';
-import { Layout, Topbar } from '../../views/layout';
+import { Door, Layout } from '../../views/layout';
 import { Flash, fmtDateTime } from '../../views/helpers';
 import { TENANT_DBS, dbFor, isTenantKey } from '../../lib/tenant';
 import { migrate } from '../../lib/migrate';
@@ -58,8 +58,7 @@ userRoutes.get('/users', async (c) => {
   const ok = c.req.query('ok');
   return c.html(
     <Layout title="Korisnici" active="profile" user={user}>
-      <Topbar crumb={<><a href="/profile">Ja</a> / <b>Korisnici</b></>} />
-      <div class="content" style="max-width:980px">
+      <div class="content narrow">
         {ok === 'inv' && <Flash>Pozivnica je napravljena. Kopiraj link i pošalji ga prijatelju.</Flash>}
         {ok === 'rev' && <Flash>Pozivnica je povučena.</Flash>}
         {ok === 'del' && <Flash>Nalog je obrisan, sa svim podacima. Mesto je ponovo slobodno.</Flash>}
@@ -70,8 +69,8 @@ userRoutes.get('/users', async (c) => {
             <div class="sub">Svaki tester ima svoju zasebnu bazu i vidi samo svoje podatke. Slobodnih mesta: {free.length} od {TENANT_DBS.length}.</div>
           </div>
           <form method="post" action="/users/invite" class="us-inv" data-full>
-            <input name="name" placeholder="Ime prijatelja (opciono)" />
-            <button type="submit" class="btn btn-go btn-sm" disabled={free.length === 0}>+ Napravi pozivnicu</button>
+            <input name="name" placeholder="Ime prijatelja (opciono)" aria-label="Ime prijatelja" />
+            <button type="submit" class="btn btn-go btn-sm" disabled={free.length === 0}>Napravi pozivnicu</button>
           </form>
         </div>
 
@@ -82,18 +81,19 @@ userRoutes.get('/users', async (c) => {
               const link = `${origin}/invite/${i.token}`;
               return (
                 <div class="us-row">
-                  <div class="us-who"><b>{i.name ?? 'Bez imena'}</b><span class="faint">napravljena {fmtDateTime(i.created_at)} · mesto {i.db.replace('DB_U', '')}</span></div>
+                  <div class="us-who"><b>{i.name ?? 'Bez imena'}</b><span class="faint">napravljena {fmtDateTime(i.created_at)}, mesto {i.db.replace('DB_U', '')}</span></div>
                   <input readonly value={link} onclick="this.select()" class="us-link" />
                   <button type="button" class="btn btn-solid btn-sm" data-copy-text={link}>Kopiraj</button>
-                  <form method="post" action={`/users/invite/${i.token}/revoke`} data-full><button type="submit" class="btn btn-sm ex-purge" data-confirm="Sigurno?">Povuci</button></form>
+                  <form method="post" action={`/users/invite/${i.token}/revoke`} data-full><button type="submit" class="btn btn-sm " data-confirm="Sigurno?">Povuci</button></form>
                 </div>
               );
             })}
           </div>
         )}
 
-        <div class="xg-bar"><span class="faint xg-hint">Klikni na ime ili email i izmeni, čuva se samo (Enter ili klik van ćelije). Email je adresa za prijavu.</span></div>
-        <div class="panel flush table-wrap">
+        <div class="panel">
+        <p class="lead">Ime i email menjaš klikom na ćeliju, čuva se samo. Email je adresa za prijavu.</p>
+        <div class="table-wrap">
           <table class="compact xg" id="ug">
             <thead><tr><th>Ime</th><th>Email</th><th>Uloga</th><th>Baza</th><th>Poslednja poseta</th><th></th></tr></thead>
             <tbody>
@@ -102,17 +102,17 @@ userRoutes.get('/users', async (c) => {
                   <td data-pii><input class="xg-c strong" data-field="name" value={u.name} required maxlength={80} aria-label="Ime" /></td>
                   <td data-pii><input class="xg-c" data-field="email" type="email" value={u.email} required aria-label="Email" /></td>
                   <td>{u.db === 'DB' ? 'vlasnik' : 'tester'}</td>
-                  <td class="mono" style="font-size:.74rem">{u.db === 'DB' ? 'glavna' : `mesto ${u.db.replace('DB_U', '')}`}</td>
-                  <td class="mono" style="font-size:.74rem">{u.last_seen_at ? fmtDateTime(u.last_seen_at) : '—'}</td>
+                  <td>{u.db === 'DB' ? 'glavna' : `mesto ${u.db.replace('DB_U', '')}`}</td>
+                  <td>{u.last_seen_at ? fmtDateTime(u.last_seen_at) : '—'}</td>
                   <td style="text-align:right;white-space:nowrap">
                     {u.db !== 'DB' && (
                       <form method="post" action={`/users/${u.id}/impersonate`} data-full style="display:inline">
-                        <button type="submit" class="btn btn-line btn-sm" title="Otvara njegov nalog u režimu samo gledanja (1 sat). Izmene se uključuju posebno.">👁️ Uđi kao</button>
+                        <button type="submit" class="btn btn-line btn-sm" title="Otvara njegov nalog u režimu samo gledanja (1 sat). Izmene se uključuju posebno.">Uđi kao</button>
                       </form>
                     )}{' '}
                     {u.db !== 'DB' && (
                       <form method="post" action={`/users/${u.id}/delete`} data-full style="display:inline">
-                        <button type="submit" class="btn btn-sm ex-purge" data-confirm="Obriši nalog i sve podatke?" title="Briše nalog, sesije i celu bazu ovog testera. Ne može da se vrati.">Obriši</button>
+                        <button type="submit" class="btn btn-sm " data-confirm="Obriši nalog i sve podatke?" title="Briše nalog, sesije i celu bazu ovog testera. Ne može da se vrati.">Obriši</button>
                       </form>
                     )}
                   </td>
@@ -121,13 +121,14 @@ userRoutes.get('/users', async (c) => {
             </tbody>
           </table>
         </div>
+        </div>
         {(access ?? []).length > 0 && (
-          <div class="panel" style="margin-top:16px">
-            <div class="panel-head"><h3>Tvoji pristupi tuđim nalozima</h3><span class="faint" style="font-size:.78rem">vidiš samo ti</span></div>
-            <table class="compact">
+          <div class="panel">
+            <div class="panel-head"><h3>Tvoji pristupi tuđim nalozima</h3><span class="faint" style="font-size:.9rem">vidiš samo ti</span></div>
+            <div class="table-wrap"><table class="tb txt">
               <thead><tr><th>Korisnik</th><th>Početak</th><th>Kraj</th><th>Izmene</th></tr></thead>
-              <tbody>{(access ?? []).map((a) => <tr><td data-pii>{a.name}</td><td class="mono" style="font-size:.74rem">{fmtDateTime(a.started_at)}</td><td class="mono" style="font-size:.74rem">{a.ended_at ? fmtDateTime(a.ended_at) : 'isteklo ili otvoreno'}</td><td>{a.edits ? 'uključene' : 'samo gledanje'}</td></tr>)}</tbody>
-            </table>
+              <tbody>{(access ?? []).map((a) => <tr><td data-pii>{a.name}</td><td>{fmtDateTime(a.started_at)}</td><td>{a.ended_at ? fmtDateTime(a.ended_at) : 'isteklo ili otvoreno'}</td><td>{a.edits ? 'uključene' : 'samo gledanje'}</td></tr>)}</tbody>
+            </table></div>
           </div>
         )}
         <script src="/usersgrid.js" defer></script>
@@ -211,34 +212,20 @@ userRoutes.post('/users/invite/:token/revoke', async (c) => {
 
 function InvitePage({ inv, err }: { inv: InviteRow; err?: string }) {
   return (
-    <html lang="sr">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Jobseeker · Pozivnica</title>
-        <link rel="icon" href="/favicon.ico" sizes="32x32" />
-        <link rel="stylesheet" href="/style.css" />
-        <link rel="stylesheet" href="/jobseeker.css" />
-      </head>
-      <body class="ob-body">
-        <main class="ob-shell">
-          <div class="ob-brand"><img src="/icon-192.png" alt="" width="36" height="36" /><span>Jobseeker</span></div>
-          <div class="ob-card">
-            <div class="ob-kicker">Pozivnica</div>
-            <h1 class="ob-h">Zdravo{inv.name ? `, ${inv.name}` : ''}.</h1>
-            <p class="ob-lede">Alex te poziva da testiraš Jobseeker: lični tracker za traženje posla sa agentom koji traži oglase umesto tebe. Napravi nalog, pa za par minuta podesimo tvoj profil.</p>
-            {err && <div class="flash err">{err}</div>}
-            <form method="post" class="ob-form">
-              <div class="field"><label>Ime i prezime</label><input name="name" required value={inv.name ?? ''} autocomplete="name" /></div>
-              <div class="field"><label>Email</label><input name="email" type="email" required autocomplete="email" /></div>
-              <div class="field"><label>Lozinka (najmanje 10 karaktera)</label><input name="password" type="password" required minlength={10} autocomplete="new-password" /></div>
-              <button type="submit" class="btn btn-go ob-next">Napravi nalog →</button>
-            </form>
-            <div class="ob-foot">Tvoji podaci su u tvojoj zasebnoj bazi. Alex ih ne vidi u aplikaciji.</div>
-          </div>
-        </main>
-      </body>
-    </html>
+    <Door title="Pozivnica">
+      <section class="door-card">
+        <h1>Zdravo{inv.name ? `, ${inv.name}` : ''}.</h1>
+        <p class="lead">Alex te poziva da probaš Jobseeker: lični tracker za traženje posla sa agentom koji traži oglase umesto tebe. Napravi nalog, pa za par minuta podešavaš svoj profil.</p>
+        {err && <div class="error-box">{err}</div>}
+        <form method="post">
+          <div class="field"><label for="in">Ime i prezime</label><input id="in" name="name" required value={inv.name ?? ''} autocomplete="name" /></div>
+          <div class="field"><label for="ie">Email</label><input id="ie" name="email" type="email" required autocomplete="email" /></div>
+          <div class="field"><label for="ip">Lozinka (najmanje 10 karaktera)</label><input id="ip" name="password" type="password" required minlength={10} autocomplete="new-password" /></div>
+          <button type="submit" class="btn btn-go">Napravi nalog</button>
+        </form>
+      </section>
+      <p class="door-note">Tvoji podaci su u tvojoj zasebnoj bazi. Alex ih ne vidi u aplikaciji.</p>
+    </Door>
   );
 }
 

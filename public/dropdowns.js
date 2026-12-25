@@ -46,53 +46,43 @@
   document.addEventListener('js:swapped', init);
 })();
 
-// Any open popover (filter dropdowns, the notification bell) closes on a click outside it or on Esc.
+// Any open popover (filter dropdowns, notifications, the account menu) closes on a click outside it or on Esc.
 (function () {
   function closeAll(except) {
-    document.querySelectorAll('details.dd[open], details.notif-pop[open]').forEach(function (d) { if (d !== except) d.open = false; });
+    document.querySelectorAll('details.dd[open], details.pop[open]').forEach(function (d) { if (d !== except) d.open = false; });
   }
-  document.addEventListener('click', function (e) { closeAll(e.target.closest && e.target.closest('details.dd, details.notif-pop')); });
+  document.addEventListener('click', function (e) { closeAll(e.target.closest && e.target.closest('details.dd, details.pop')); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
 })();
 
-// Theme switch in the top bar: applies instantly, saves in the background, no page reload.
+// Theme: the round button in the header and Auto / Svetla / Tamna in the account menu. Applies at once,
+// saves in the background; the new theme opens as a circle from the button (where the browser can do it).
 (function () {
+  var root = document.documentElement;
   function mark() {
-    var t = document.documentElement.getAttribute('data-theme') || 'auto';
+    var t = root.getAttribute('data-theme') || 'auto';
     document.querySelectorAll('.theme-tg button').forEach(function (b) { b.classList.toggle('on', b.value === t); b.setAttribute('aria-pressed', b.value === t ? 'true' : 'false'); });
   }
+  function apply(v) {
+    if (v === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', v);
+    mark();
+  }
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.theme-tg button');
+    var b = e.target.closest && e.target.closest('.theme-tg button, .theme-one button');
     if (!b) return;
     e.preventDefault();
-    if (b.value === 'auto') document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', b.value);
-    mark();
+    var r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      root.style.setProperty('--vx', x + 'px');
+      root.style.setProperty('--vy', y + 'px');
+      root.style.setProperty('--vr', Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 'px');
+      document.startViewTransition(function () { apply(b.value); });
+    } else apply(b.value);
     var fd = new FormData(); fd.append('theme', b.value);
     fetch('/me/theme', { method: 'POST', body: fd, credentials: 'same-origin', redirect: 'manual' }).catch(function () {});
   });
   mark();
   document.addEventListener('js:swapped', mark);
-})();
-
-// Sidebar: highlight the current page inside the active section (longest matching path wins).
-(function () {
-  function markSub() {
-    var path = location.pathname, grp = new URLSearchParams(location.search).get('grp') || new URLSearchParams(location.search).get('level') || '';
-    var best = null, len = -1;
-    document.querySelectorAll('.subnav a[data-sub]').forEach(function (a) {
-      a.classList.remove('on');
-      var h = a.getAttribute('data-sub'), i = h.indexOf('?');
-      var hp = i < 0 ? h : h.slice(0, i), hg = i < 0 ? '' : new URLSearchParams(h.slice(i)).get('grp') || '';
-      if (!(path === hp || path.indexOf(hp + '/') === 0)) return;
-      if (path === '/jobs' && hg !== grp) return; // nivo mora da se poklopi
-      var score = hp.length + (hg ? 100 : 0);
-      if (score > len) { best = a; len = score; }
-    });
-    if (best) best.classList.add('on');
-  }
-  markSub();
-  document.addEventListener('js:swapped', markSub);
 })();
 
 // Glass tooltips: one floating element for every [data-tip], positioned in the viewport
@@ -146,28 +136,6 @@ document.addEventListener('click', function (e) {
   setTimeout(function () { b.classList.remove('armed'); b.textContent = orig; }, 4000);
 }, true);
 
-/* Page header icon: same tile icon as on "Sve stranice", so every page reads like its tile. */
-(function () {
-  function run() {
-    var map = window.PAGE_ICONS; if (!map) return;
-    var head = document.querySelector('.content > .page-head'); if (!head || head.querySelector('.ph-ic')) return;
-    var path = location.pathname, best = null;
-    Object.keys(map).forEach(function (k) {
-      if ((path === k || (k !== '/' && path.indexOf(k + '/') === 0 && k !== '/jobs/new')) && (!best || k.length > best.length)) best = k;
-    });
-    if (path === '/settings') { head.classList.add('ph-has'); var s = document.createElement('span'); s.className = 'set-ic ph-ic'; s.style.setProperty('--ic', '#64748b'); s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>'; head.prepend(s); return; }
-    if (!best) { head.classList.add('ph-none'); return; }
-    var span = document.createElement('span');
-    span.className = 'set-ic ph-ic';
-    span.style.setProperty('--ic', map[best][0]);
-    span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + map[best][1] + '</svg>';
-    head.classList.add('ph-has');
-    head.prepend(span);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
-  document.addEventListener('js:swapped', run);
-})();
-
 /* "Nazad" on a job page goes back to where you came from (Danas, Kalendar, the same Kanban column…). */
 (function () {
   var LABELS = { '/': 'Danas', '/calendar': 'Kalendar', '/jobs': 'Svi oglasi', '/excluded': 'Izbačeni', '/tests': 'Testovi', '/stats': 'Statistika', '/agent/log': 'Dnevnik', '/agent': 'Agent', '/ml': 'Model ukusa', '/contacts': 'Kontakti', '/materials': 'Materijali', '/platforms': 'Platforme' };
@@ -179,7 +147,7 @@ document.addEventListener('click', function (e) {
       var g = u.searchParams.get('grp'), col = u.searchParams.get('col');
       if (g) { var s = document.querySelector('[data-sub="/jobs?grp=' + g + '"]'); var gn = s ? s.textContent.trim() : GRP[g]; if (gn) l += ' · ' + gn; }
       if (col) { var h = document.querySelector('.board-focus .col-head .t'); l = (h ? h.textContent.trim() : 'Oglasi') + (g ? l.replace(/^Svi oglasi/, '') : ''); }
-      else if (!g) l = 'Kanban';
+      else if (!g) l = 'Tabla';
     }
     return l;
   }
@@ -197,7 +165,7 @@ document.addEventListener('click', function (e) {
     a.className = 'crumb-back';
     a.href = b && b.href ? b.href : '/jobs';
     var lab = b && b.label ? b.label : 'Svi oglasi';
-    a.textContent = '← ';
+    a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
     a.setAttribute('aria-label', 'Nazad: ' + lab);
     var sp = document.createElement('span'); sp.className = 'cb-l'; sp.textContent = lab; a.appendChild(sp);
     crumb.prepend(a);

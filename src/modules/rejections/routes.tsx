@@ -50,12 +50,12 @@ export function RejectionPanel({ job, r, rounds }: { job: JobRow; r: RejectionRo
     <div class="panel rej" id="odbijenica">
       <div class="panel-head">
         <h3>Odbijenica</h3>
-        {r && <span class={`rej-st rej-${r.reply_status}`}>{REPLY_STATUS_LABEL[r.reply_status]}</span>}
+        {r && <span class="tag">{REPLY_STATUS_LABEL[r.reply_status]}</span>}
       </div>
 
       {r ? (
         <div class="rej-meta">
-          <span class={`rej-badge ${generic ? 'gen' : 'spec'}`}>{generic ? 'Generička' : 'Konkretan razlog'}</span>
+          <span class="tag">{generic ? 'Šablonska' : 'Konkretan razlog'}</span>
           <span>{STAGE_LABEL[r.stage]}</span>
           {r.received_on && <span class="mono">{fmtDate(r.received_on)}</span>}
           {(r.from_name || r.from_email) && <span data-pii>{r.from_name ?? ''}{r.from_email ? ` · ${r.from_email}` : ''}</span>}
@@ -68,7 +68,7 @@ export function RejectionPanel({ job, r, rounds }: { job: JobRow; r: RejectionRo
       {r?.reason && <div class="rej-reason"><div class="k">Razlog koji su naveli</div><div>{r.reason}</div></div>}
       {r?.message && (
         <details class="rej-msg">
-          <summary>Njihova poruka</summary>
+          <summary class="fold">Njihova poruka</summary>
           <div class="prewrap">{r.message}</div>
         </details>
       )}
@@ -83,7 +83,7 @@ export function RejectionPanel({ job, r, rounds }: { job: JobRow; r: RejectionRo
         </div>
 
         <details class="rej-edit" open={!r}>
-          <summary>Detalji odbijenice</summary>
+          <summary class="fold">Detalji odbijenice</summary>
           <div class="form-grid three" style="margin-top:10px">
             <label><span class="k">Primljeno</span><input name="received_on" type="date" value={r?.received_on ?? ''} /></label>
             <label><span class="k">Ko je poslao</span><input name="from_name" value={r?.from_name ?? ''} placeholder="Ime" /></label>
@@ -102,7 +102,7 @@ export function RejectionPanel({ job, r, rounds }: { job: JobRow; r: RejectionRo
           <label style="display:block;margin-top:8px"><span class="k">Njihova poruka</span><textarea name="message" rows={4}>{r?.message ?? ''}</textarea></label>
         </details>
       </form>
-      <div class="faint" style="font-size:.78rem;margin-top:8px">Ništa se ne šalje samo. Agent pravi samo Gmail draft u istoj niti, a šalješ ti.</div>
+      <div class="faint" style="font-size:.9rem;margin-top:8px">Ništa se ne šalje samo. Agent pravi samo Gmail draft u istoj niti, a šalješ ti.</div>
     </div>
   );
 }

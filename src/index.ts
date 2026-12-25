@@ -64,6 +64,9 @@ app.use('*', async (c, next) => {
   }
   if (u && c.req.method === 'GET' && !/\.[a-z0-9]+$/i.test(c.req.path)) {
     u.groups = (await getGroups(c.env.DB).catch(() => [])).map((g) => ({ id: g.id, name: g.name }));
+    const grp = c.req.path === '/jobs' ? c.req.query('grp') : undefined;
+    u.at = c.req.path + (grp ? `?grp=${grp}` : '');
+    u.q = c.req.path === '/jobs' ? c.req.query('q') : undefined;
   }
   return next();
 });
@@ -91,7 +94,7 @@ app.use('*', async (c, next) => {
   const u = c.get('user');
   if (!u || (u.db ?? 'DB') === 'DB') return next();
   const p = c.req.path;
-  if (p.startsWith('/onboarding') || p.startsWith('/oauth/') || p === '/logout' || p.startsWith('/lang/') || p.startsWith('/push/') || /\.[a-z0-9]+$/i.test(p)) return next();
+  if (p.startsWith('/onboarding') || p.startsWith('/oauth/') || p.startsWith('/impersonate/') || p === '/logout' || p.startsWith('/lang/') || p.startsWith('/push/') || /\.[a-z0-9]+$/i.test(p)) return next();
   if (!(await onboardingDone(c.env.DB))) return c.redirect('/onboarding');
   return next();
 });

@@ -32,6 +32,7 @@ import { StageDots, TodoChip, NextIvChip, StagePanel, STAGE_KEYS } from './stage
 import { ReadyHero, ReviewHero, DetailCards, CvRequest, NextSteps } from './overview';
 import { GapChip, GapPanel } from './gapsView';
 import { KCard } from './card';
+import { FitRing, Icon, StageMark } from '../../views/icon';
 import { jobEmails } from '../emails/routes';
 import { lastStep } from '../../lib/mailfmt';
 import { invalidateGaps, reportFor, cardGaps, type CardGap } from '../../lib/gapsStore';
@@ -191,7 +192,7 @@ function MarketView({ m, job }: { m: MarketRow; job: JobRow }) {
           <div class="prewrap quote">{m.counter_text}</div>
         </div>
       )}
-      {m.market_sources && <details class="calc-sec"><summary>Izvori</summary><div class="prose sources" style="padding:0;font-size:.84rem">{raw(renderMarkdown(m.market_sources))}</div></details>}
+      {m.market_sources && <details class="calc-sec"><summary>Izvori</summary><div class="prose sources" style="padding:0;font-size:.9rem">{raw(renderMarkdown(m.market_sources))}</div></details>}
     </>
   );
 }
@@ -217,13 +218,17 @@ export function calcLink(j: JobRow): string {
   return `/calculator?${q}`;
 }
 
+/** Kartica po koloni pre „Prikaži još“ (isto i u CSS-u: .col .kc:nth-child). */
+const SHOWN = 8;
+const SHORT_STATUS: Record<JobStatus, string> = { review: 'Pregled', ready: 'Spremno', applied: 'Poslato', interview: 'Intervju', offer: 'Ponuda', rejected: 'Odbijeno' };
+const plural = (n: number, one: string, few: string, many: string) => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many; };
 const SORT_LABEL = { fit: 'Po oceni', found: 'Najnoviji', updated: 'Izmenjeni', company: 'Firma A–Z' } as const;
 
 function dueTag(j: JobRow) {
   if (j.status !== 'applied' || !j.follow_up_on) return null;
   const t = todayISO();
-  if (j.follow_up_on > t) return <span class="due">follow-up {fmtDate(j.follow_up_on)}</span>;
-  return <span class="due over">follow-up {j.follow_up_on === t ? 'danas' : 'kasni'}</span>;
+  if (j.follow_up_on > t) return <span class="due">podsetnik {fmtDate(j.follow_up_on)}</span>;
+  return <span class="due over"><span class="reddot"></span>podsetnik {j.follow_up_on === t ? 'danas' : 'kasni'}</span>;
 }
 
 // Small at-a-glance icons on Kanban cards.
@@ -251,17 +256,17 @@ function CardIcons({ job, x, full = false }: { job: JobRow; x: CardExtra; full?:
   if (cvQueued) items.push(['cvq', 'CV', `Agent je primio zahtev (${fmtDate(job.cv_requested_at!.slice(0, 10))}) i napraviće prilagođen CV pri sledećem pokretanju.`]);
   else if (job.cv_tailored) items.push(['cv', 'CV', 'Prilagođen CV je spreman']);
   if (x.pkg) items.push(['pkg', 'Paket', 'Cover letter i odgovori su spremni']);
-  if (x.gap?.total) items.push([x.gap.have / x.gap.total >= 0.8 ? 'atshi' : x.gap.have / x.gap.total >= 0.5 ? 'ats' : 'atslo', `🎯 ${x.gap.have}/${x.gap.total}`, `Obavezni zahtevi iz oglasa koje pokriva tvoj CV: ${x.gap.have} od ${x.gap.total}.${x.gap.ko === 'risk' ? ' Neki knockout uslov možda ne prolazi.' : ''}`]);
+  if (x.gap?.total) items.push([x.gap.have / x.gap.total >= 0.8 ? 'atshi' : x.gap.have / x.gap.total >= 0.5 ? 'ats' : 'atslo', `Obavezno ${x.gap.have} od ${x.gap.total}`, `Obavezni zahtevi iz oglasa koje pokriva tvoj CV: ${x.gap.have} od ${x.gap.total}.${x.gap.ko === 'risk' ? ' Neki knockout uslov možda ne prolazi.' : ''}`]);
   else if (job.ats_score != null && job.ats_score >= 0) items.push([job.ats_score >= 70 ? 'atshi' : job.ats_score >= 45 ? 'ats' : 'atslo', `ATS ${job.ats_score}%`, `Poklapanje CV-a sa ključnim rečima iz oglasa: ${job.ats_score}%.${job.ats_score < 45 ? ' Prilagođen CV bi pomogao.' : ''}`]);
   else if (job.ats_keywords) items.push(['ats', 'ATS', 'Ima ključne reči iz oglasa za ATS']);
   const ageDays = job.found_at ? Math.floor((Date.now() - Date.parse(job.found_at.slice(0, 10) + 'T12:00:00Z')) / 86400e3) : 0;
   if ((job.status === 'review' || job.status === 'ready') && ageDays >= 21) items.push(['old', `${ageDays} d`, `Oglas je nađen pre ${ageDays} dana. Možda je zatvoren ili „večiti“ oglas: proveri pre prijave.`]);
-  if (x.mail) items.push([x.mail.waiting ? 'mailin' : 'mail', `✉ ${x.mail.n}`, x.mail.waiting ? 'Poslednji mejl je od njih: možda čeka tvoj odgovor' : `${x.mail.n} mejlova u prepisci`]);
+  if (x.mail) items.push([x.mail.waiting ? 'mailin' : 'mail', `${x.mail.n} mejl${x.mail.n === 1 ? '' : 'ova'}`, x.mail.waiting ? 'Poslednji mejl je od njih: možda čeka tvoj odgovor' : `${x.mail.n} mejlova u prepisci`]);
   if (x.est?.target != null && job.salary_min == null && job.salary_max == null) {
     const cur = x.est.cur;
     items.push(['est', `≈ ${fmtMoney(x.est.target, cur)}`, `Procena tržišta: ${x.est.min != null ? `${fmtMoney(x.est.min, cur)}–${fmtMoney(x.est.max ?? x.est.min, cur)}` : ''}. Tvoja meta ${fmtMoney(x.est.target, cur)}${x.est.conf ? ` · pouzdanost: ${x.est.conf === 'high' ? 'visoka' : x.est.conf === 'low' ? 'niska' : 'srednja'}` : ''}.`]);
   }
-  if (job.ml_score != null && !job.applied_at) items.push([job.ml_score >= 65 ? 'mlhi' : 'ml', `♥ ${job.ml_score}%`, `Model ukusa: ${job.ml_score}% liči na oglase na koje se prijavljuješ.\n${job.ml_explain ?? ''}`]);
+  if (job.ml_score != null && !job.applied_at) items.push([job.ml_score >= 65 ? 'mlhi' : 'ml', `Ukus ${job.ml_score}%`, `Model ukusa: ${job.ml_score}% liči na oglase na koje se prijavljuješ.\n${job.ml_explain ?? ''}`]);
   const prijava = riskLine(job, 'Prijava');
   if (prijava) items.push(['ap', `Prijava: ${prijava.split(/[\s,;(]/)[0]}`, `Prijava: ${prijava}`]);
   if (remote) items.push(['rem', 'Remote', job.location ?? 'Remote']);
@@ -356,89 +361,82 @@ jobRoutes.get('/jobs', async (c) => {
 
   return c.html(
     <Layout title="Oglasi" active="jobs" user={user}>
-      <Topbar q={q} right={<a href="/jobs/new" class="btn btn-solid btn-sm tb-add" aria-label="Dodaj posao">+<span> Dodaj posao</span></a>} />
-      <div class={view === 'board' ? 'content content-full' : 'content content-wide'}>
-        {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
-        <div class="page-head">
-          <div>
-            <h1>{grpObj ? grpObj.name : 'Svi oglasi'}</h1>
-            <div class="sub">
-              {jobs.length} {statusSel.length ? 'u izabranim statusima' : view === 'board' ? 'ukupno' : 'aktivnih (bez odbijenih)'}
-              {q ? ` · pretraga „${q}"` : ''}
+      <Topbar right={<>
+        {platformName && <a href={link({ platform: undefined })} class="btn btn-sm" data-tip="Ukloni filter">{platformName}<Icon n="x" /></a>}
+        <details class="dd">
+          <summary class="btn btn-sm">{statusSel.length ? `Status (${statusSel.length})` : 'Status'}<Icon n="dole" /></summary>
+          <div class="dd-menu right">
+            {STATUSES.map((st) => <a href={toggleStatus(st)} class="dd-opt"><StageMark s={st} />{STATUS_LABEL[st]}{statusSel.includes(st) && <span class="dd-ok"><Icon n="ok" /></span>}</a>)}
+            {statusSel.length > 0 && <a href={link({ status: [] })} class="dd-opt">Prikaži sve</a>}
+          </div>
+        </details>
+        {view === 'grid' && (
+          <details class="dd">
+            <summary class="btn btn-sm">{SORT_LABEL[sort]}<Icon n="dole" /></summary>
+            <div class="dd-menu right">
+              {(['fit', 'found', 'updated', 'company'] as const).map((k) => <a href={link({ sort: k === 'fit' ? undefined : k })} class="dd-opt">{SORT_LABEL[k]}{sort === k && <span class="dd-ok"><Icon n="ok" /></span>}</a>)}
             </div>
-          </div>
-          <div class="jl-tools">
-            {platformName && <a href={link({ platform: undefined })} class="jl-tag" data-tip="Ukloni filter">{platformName} ×</a>}
-            <details class="dd jl-dd">
-              <summary>{statusSel.length ? `Status · ${statusSel.length}` : 'Status'}<span class="jl-car">▾</span></summary>
-              <div class="dd-menu">
-                {STATUSES.map((st) => (
-                  <a href={toggleStatus(st)} class="dd-opt"><span class="d" style={`--pc:${STATUS_COLOR[st]}`}></span>{STATUS_LABEL[st]}{statusSel.includes(st) && <span class="jl-chk">✓</span>}</a>
-                ))}
-                {statusSel.length > 0 && <a href={link({ status: [] })} class="dd-opt faint">Prikaži sve</a>}
-              </div>
-            </details>
-            {view === 'grid' && (
-              <details class="dd jl-dd">
-                <summary>{SORT_LABEL[sort]}<span class="jl-car">▾</span></summary>
-                <div class="dd-menu">
-                  {(['fit', 'found', 'updated', 'company'] as const).map((k) => (
-                    <a href={link({ sort: k === 'fit' ? undefined : k })} class="dd-opt">{SORT_LABEL[k]}{sort === k && <span class="jl-chk">✓</span>}</a>
-                  ))}
-                </div>
-              </details>
-            )}
-          </div>
-          <div class="view-toggle">
-            <a href={link({ view: undefined })} class={view === 'board' ? 'active' : ''}>Tabla</a>
-            <a href={link({ view: 'grid' })} class={view === 'grid' ? 'active' : ''}>Tabela</a>
-          </div>
+          </details>
+        )}
+        <div class="view-toggle">
+          <a href={link({ view: undefined })} class={view === 'board' ? 'active' : ''} aria-current={view === 'board' ? 'true' : undefined}>Tabla</a>
+          <a href={link({ view: 'grid' })} class={view === 'grid' ? 'active' : ''} aria-current={view === 'grid' ? 'true' : undefined}>Tabela</a>
         </div>
+        <a href="/jobs/new" class="btn btn-go btn-sm add" aria-label="Dodaj oglas"><Icon n="plus" /><span>Dodaj oglas</span></a>
+      </>} />
+      <div class="content">
+        {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
+        <h1 class="vh">{grpObj ? grpObj.name : 'Svi oglasi'}</h1>
+        {(q || statusSel.length > 0) && <p class="found">{jobs.length} {plural(jobs.length, 'oglas', 'oglasa', 'oglasa')}{statusSel.length ? ' u izabranim statusima' : ''}{q ? ` za „${q}“` : ''}. <a href="/jobs">Prikaži sve</a></p>}
 
         {jobs.length === 0 ? (
           <div class="panel">
             <div class="empty-state">
-              <div class="es-title">Nema poslova ovde</div>
-              <div class="es-text">Agent puni ovu listu svakog radnog dana ujutru. Možeš i ručno da dodaš posao.</div>
+              <div class="es-title">Ovde još nema oglasa</div>
+              <div class="es-text">Agent puni ovu listu svakog radnog dana ujutru. Možeš i sam da ga dodaš.</div>
               <div class="es-actions">
-                <a href="/jobs/new" class="btn btn-solid btn-sm">Dodaj posao</a>
+                <a href="/jobs/new" class="btn btn-solid btn-sm">Dodaj oglas</a>
               </div>
             </div>
           </div>
         ) : view === 'board' ? (
-          <div class={`board${focus ? ' board-focus' : ''}`} style={`--cols:${focus ? 1 : active.length}`}>
+          <div class={`board${focus ? ' board-focus' : ''}`}>
             {(focus ? [focus] : active).map((s) => {
               const col = jobs.filter((j) => j.status === s);
+              // Odbijeno je uska kolona: prima karticu prevlačenjem, a lista se otvara klikom.
+              if (s === 'rejected' && !focus && active.length > 1) {
+                return (
+                  <div class="col colx" data-status={s}>
+                    <a href={link({ col: s })} class="col-head" data-tip="Otvori odbijene"><StageMark s={s} /><span class="t">{STATUS_LABEL[s]}</span><span class="n">{col.length}</span></a>
+                    <div class="col-body" hidden></div>
+                  </div>
+                );
+              }
               return (
-                <div class="col" data-status={s} style={`--cc:${STATUS_COLOR[s]}`}>
-                  <a href={link({ col: focus ? undefined : s })} class="col-head" data-tip={focus ? 'Vrati sve kolone' : `Prikaži samo „${STATUS_LABEL[s]}“, sa svim detaljima na karticama`}>
-                    <span class="dot"></span>
+                <div class="col" data-status={s}>
+                  <a href={link({ col: focus ? undefined : s })} class="col-head" data-tip={focus ? 'Vrati sve kolone' : `Prikaži samo „${STATUS_LABEL[s]}“, sa svim detaljima`}>
+                    <StageMark s={s} />
                     <span class="t">{STATUS_LABEL[s]}</span>
                     <span class="n">{col.length}</span>
-                    <span class="col-x" aria-hidden="true">{focus ? '× sve kolone' : '⤢'}</span>
+                    {focus && <span class="col-x">Sve kolone<Icon n="x" /></span>}
                   </a>
                   <div class="col-body">
                     {col.length === 0 && <div class="col-empty">Prazno</div>}
                     {col.map((j) => !focus ? (
                       <KCard j={j} x={{ mail: mailInfo.get(j.id), pkg: hasPkg.has(j.id), ivAt: nextIv.get(j.id), gap: gaps.get(j.id) }} />
                     ) : (
-                      <a href={`/jobs/${j.id}`} class="card-mini" data-id={j.id} draggable="false">
-                        <div class="name">{j.title}</div>
-                        <div class="co">{j.company}</div>
+                      <a href={`/jobs/${j.id}`} class="card-mini kc" data-id={j.id} draggable="false">
+                        <span class="kt"><span><b class="name">{j.title}</b><span class="co" data-pii>{j.company}</span></span><FitRing fit={j.fit} /></span>
                         <SalaryTag job={j} />
                         {['applied', 'interview', 'offer'].includes(j.status) && <StageDots job={j} />}
                         <TodoChip job={j} />
                         <NextIvChip at={nextIv.get(j.id)} />
-                        <div class="foot">
-                          <LevelTag level={j.level} />
-                          <FitBadge fit={j.fit} />
-                          <TrustBadge trust={j.trust} compact />
-                        </div>
-                        {dueTag(j) && <div style="margin-top:6px">{dueTag(j)}</div>}
+                        <span class="kb"><LevelTag level={j.level} /><TrustBadge trust={j.trust} compact />{dueTag(j)}</span>
                         <CardIcons job={j} full={!!focus} x={{ mail: mailInfo.get(j.id), pkg: hasPkg.has(j.id), est: estInfo.get(j.id), ivN: ivCount.get(j.id), platform: j.platform_id ? platName.get(j.platform_id) : undefined, gap: gaps.get(j.id) }} />
                       </a>
                     ))}
                   </div>
+                  {!focus && col.length > SHOWN && <button type="button" class="col-more" data-col-more>Prikaži još {col.length - SHOWN}</button>}
                 </div>
               );
             })}
@@ -452,7 +450,7 @@ jobRoutes.get('/jobs', async (c) => {
                   <th data-k="1">Pozicija</th>
                   <th data-k="2">Grupa</th>
                   <th data-k="3">Status</th>
-                  <th data-k="4" data-num>Fit</th>
+                  <th data-k="4" data-num>Ocena</th>
                   <th data-k="5">Lokacija · ugovor</th>
                   <th>Sledeći korak</th>
                   <th data-k="7">Datum</th>
@@ -472,16 +470,14 @@ jobRoutes.get('/jobs', async (c) => {
                       </td>
                       <td data-v={j.level}><LevelTag level={j.level} /></td>
                       <td data-v={String(STATUSES.indexOf(j.status))}>
-                        <StatusPill status={j.status} />
-                        {dueTag(j) && <span style="margin-left:6px">{dueTag(j)}</span>}
+                        <span class="jt-st"><StatusPill status={j.status} />{dueTag(j)}</span>
                       </td>
-                      <td data-v={String(j.fit ?? -1)} style="white-space:nowrap">
-                        <FitBadge fit={j.fit} />
-                        {risky && <span class={`jt-risk ${risky}`} data-tip={riskTitle}></span>}
+                      <td data-v={String(j.fit ?? -1)}>
+                        <span class="jt-st"><FitBadge fit={j.fit} />{risky && <span class={`kc-warn${risky === 'bad' ? ' bad' : ''}`} data-tip={riskTitle}><Icon n="upozorenje" /></span>}</span>
                       </td>
                       <td data-v={j.location ?? ''} class="jt-loc">{[j.location, j.contract_type].filter(Boolean).join(' · ') || '—'}</td>
-                      <td class="jt-step" title={lastStep(j.next_step) ?? ''}>{lastStep(j.next_step) ?? '—'}</td>
-                      <td data-v={date ?? ''} class="mono" style="font-size:.74rem;white-space:nowrap">{fmtDate(date)}</td>
+                      <td class="jt-step" title={lastStep(j.next_step) ?? ''}><span data-pii>{lastStep(j.next_step) ?? '—'}</span></td>
+                      <td data-v={date ?? ''} class="num">{fmtDate(date)}</td>
                     </tr>
                   );
                 })}
@@ -517,7 +513,7 @@ function JobForm({ job, action, error, isNew = false }: { job?: Partial<JobRow>;
             {(['head', 'mid'] as const).map((l) => <option value={l} selected={job?.level === l}>{LEVEL_LABEL[l]}</option>)}
           </select>
         </div>
-        <div class="field"><label>Fit (1–10)</label><input name="fit" type="number" min={1} max={10} value={job?.fit ?? ''} /></div>
+        <div class="field"><label>Ocena (1–10)</label><input name="fit" type="number" min={1} max={10} value={job?.fit ?? ''} /></div>
         <div class="field"><label>Ugovor</label><input name="contract_type" placeholder="employee / contractor / B2B" value={job?.contract_type ?? ''} /></div>
         <div class="field"><label>Domen</label><input name="domain" placeholder="fintech, payments…" value={job?.domain ?? ''} /></div>
       </div>
@@ -561,22 +557,22 @@ function JobForm({ job, action, error, isNew = false }: { job?: Partial<JobRow>;
 
 function NewJobPage({ user, job, raw = '', applied = true, info, err }: { user: SessionUser; job?: Partial<JobRow>; raw?: string; applied?: boolean; info?: string | null; err?: string | null }) {
   return (
-    <Layout title="Novi posao" active="jobs" user={user}>
+    <Layout title="Dodaj oglas" active="jobs" user={user}>
       <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b>Novi</b></>} />
-      <div class="content" style="max-width:900px">
-        <div class="page-head"><div><h1>Dodaj posao</h1><div class="sub">Nalepi link oglasa i klikni „Uvezi“: oglas se odmah sačuva, a agent pri sledećem pokretanju dopuni fit, nivo, domen i rizike.</div></div></div>
-        <form method="post" action="/jobs/import" class="mat-search import-row">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>
-          <input type="url" name="url" value={raw} placeholder="https://djinni.co/jobs/… ili bilo koji link oglasa" required autofocus />
-          <label class="check" style="margin:0;white-space:nowrap"><input type="checkbox" name="applied" value="1" checked={applied} /> već sam aplicirao</label>
-          <button class="btn btn-solid btn-sm" type="submit" data-busy="Uvozim…">Uvezi</button>
-        </form>
+      <div class="content narrow">
+        <section class="tus import-row">
+          <h1>Dodaj oglas</h1>
+          <p>Nalepi link. Oglas se odmah sačuva, a agent pri sledećem pokretanju dopuni ocenu, nivo i rizike.</p>
+          <form method="post" action="/jobs/import">
+            <input type="url" name="url" value={raw} placeholder="https://… link oglasa" aria-label="Link oglasa" required autofocus />
+            <button class="btn" type="submit" data-busy="Uvozim…">Uvezi</button>
+            <label class="check"><input type="checkbox" name="applied" value="1" checked={applied} /> Već sam poslao prijavu</label>
+          </form>
+        </section>
         {info && <Flash>{info}</Flash>}
         {err && <Flash kind="err">{err}</Flash>}
-        <div class="panel">
-          <div class="panel-head"><h3>{job ? 'Proveri i dopuni pa sačuvaj' : 'Ili unesi ručno'}</h3></div>
-          <JobForm action="/jobs/new" job={job} isNew />
-        </div>
+        <h2 class="ov-h">{job ? 'Proveri i dopuni pa sačuvaj' : 'Ili unesi ručno'}</h2>
+        <JobForm action="/jobs/new" job={job} isNew />
       </div>
     </Layout>
   );
@@ -606,9 +602,9 @@ jobRoutes.get('/share/setup', (c) => {
   const origin = new URL(c.req.url).origin;
   return c.html(
     <Layout title="Podeli → Jobseeker" active="jobs" user={user}>
-      <Topbar crumb={<><a href="/how">Kako radi</a> / <b>Podeli → Jobseeker</b></>} />
-      <div class="content dz mt">
-        <div class="dz-hero"><div class="dz-date">Jednom podesiš</div><h1>Podeli → Jobseeker</h1><p class="dz-lede">Vidiš oglas bilo gde (Safari, LinkedIn, mejl), klikneš „Podeli“ i izabereš Jobseeker. Aplikacija sama pročita oglas i otvori ga, a agent dopuni ostalo.</p></div>
+      <Topbar crumb={<><a href="/how">Kako radi</a> / <b>Podeli u Jobseeker</b></>} />
+      <div class="content narrow">
+        <div class="page-head"><div><h1>Podeli u Jobseeker</h1><p class="sub">Podesiš jednom. Vidiš oglas bilo gde (Safari, LinkedIn, mejl), klikneš „Podeli“ i izabereš Jobseeker. Aplikacija sama pročita oglas i otvori ga, a agent dopuni ostalo.</p></div></div>
         <div class="panel share-steps">
           <h3>iPhone (Prečice / Shortcuts)</h3>
           <ol>
@@ -679,7 +675,7 @@ jobRoutes.post('/jobs/new', async (c) => {
   const input = readInput(body);
   if (typeof input === 'string') {
     return c.html(
-      <Layout title="Novi posao" active="jobs" user={user}>
+      <Layout title="Dodaj oglas" active="jobs" user={user}>
         <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b>Novi</b></>} />
         <div class="content" style="max-width:900px"><JobForm action="/jobs/new" error={input} isNew /></div>
       </Layout>,
@@ -818,7 +814,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
       <div class="content job-page">
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
         {repost && (job.status === 'review' || job.status === 'ready') && (
-          <div class="ghost-warn">⚠ <b>Ponovo objavljen oglas.</b> Isti oglas si već izbacio {fmtDate(repost.created_at.slice(0, 10))}{repost.reason ? ` (razlog: ${repost.reason})` : ''}. Oglasi koji se stalno vraćaju često su „večiti“ ili se ne popunjavaju.</div>
+          <div class="ghost-warn"><Icon n="upozorenje" /><span><b>Ponovo objavljen oglas.</b> Isti oglas si već izbacio {fmtDate(repost.created_at.slice(0, 10))}{repost.reason ? ` (razlog: ${repost.reason})` : ''}. Oglasi koji se stalno vraćaju često su „večiti“ ili se ne popunjavaju.</span></div>
         )}
 
         <div class="job-head">
@@ -827,13 +823,13 @@ jobRoutes.get('/jobs/:id', async (c) => {
             <h1>{job.title}</h1>
             <div class="job-meta">
               <LevelTag level={job.level} />
-              <FitBadge fit={job.fit} />
-              {job.ml_score != null && !job.applied_at && <a href="/ml" class={`ml-score ${job.ml_score >= 65 ? 'hi' : job.ml_score >= 40 ? 'mid' : 'lo'}`} data-tip={`Model ukusa: koliko liči na oglase na koje se prijavljuješ.\n${job.ml_explain ?? ''}`}>♥ {job.ml_score}%</a>}
-              {gap ? <GapChip r={gap.report} href={`/jobs/${id}?tab=prijava#ats`} /> : ats && <a href={`/jobs/${id}?tab=prijava#ats`} class={`chip-s ats-chip ats-${atsTone(ats.score)}`} data-tip="Stara procena: poklapanje ključnih reči. Agent će uskoro analizirati oglas (obavezno / poželjno / knockout).">ATS {ats.score}% · stara procena</a>}
-              {refCount > 0 && <a href={`/jobs/${id}?tab=intervjui#preporuke`} class="ref-chip" data-tip="Ljudi iz ove firme koje već imaš u kontaktima ili prepisci">👥 {refCount} {refCount === 1 ? 'poznanik' : 'poznanika'} u firmi</a>}
+              {job.fit != null && job.status !== 'review' && job.status !== 'ready' && <span class="pill">Ocena {job.fit} od 10</span>}
+              {job.ml_score != null && !job.applied_at && <a href="/ml" class={`ml-score ${job.ml_score >= 65 ? 'hi' : job.ml_score >= 40 ? 'mid' : 'lo'}`} data-tip={`Model ukusa: koliko liči na oglase na koje se prijavljuješ.\n${job.ml_explain ?? ''}`}><Icon n="srce" />{job.ml_score}%</a>}
+              {gap ? <GapChip r={gap.report} href={`/jobs/${id}?tab=prijava#ats`} /> : ats && <a href={`/jobs/${id}?tab=prijava#ats`} class={`chip-s ats-chip ats-${atsTone(ats.score)}`} data-tip="Stara procena: poklapanje ključnih reči. Agent će uskoro analizirati oglas (obavezno / poželjno / knockout).">ATS {ats.score}%, stara procena</a>}
+              {refCount > 0 && <a href={`/jobs/${id}?tab=intervjui#preporuke`} class="ref-chip" data-tip="Ljudi iz ove firme koje već imaš u kontaktima ili prepisci"><Icon n="ljudi" />{refCount} {refCount === 1 ? 'poznanik' : 'poznanika'} u firmi</a>}
               {salary && <SalaryTag job={job} />}
               <a href="#legitimnost" class="trust-link"><TrustBadge trust={job.trust} /></a>
-              {plat && <a href={`/platforms/${plat.id}`} class="chip-s" title="Platforma na kojoj je agent našao oglas">via {plat.name}</a>}
+              {plat && <a href={`/platforms/${plat.id}`} class="chip-s" data-tip="Platforma na kojoj je agent našao oglas">{plat.name}</a>}
             </div>
           </div>
           <div class="inline-actions">
@@ -842,12 +838,8 @@ jobRoutes.get('/jobs/:id', async (c) => {
           </div>
         </div>
 
-        <form method="post" action={`/jobs/${id}/status`} class="status-track">
-          {STATUSES.map((s, i) => (
-            <button type="submit" name="status" value={s} class={job.status === s ? 'on' : STATUSES.indexOf(job.status) > i && s !== 'rejected' ? 'past' : ''} style={`--pc:${STATUS_COLOR[s]}`}>
-              <span class="d"></span>{STATUS_LABEL[s]}
-            </button>
-          ))}
+        <form method="post" action={`/jobs/${id}/status`} class="stg" aria-label="Status">
+          {STATUSES.map((s) => <button type="submit" name="status" value={s} aria-pressed={job.status === s ? 'true' : 'false'}><StageMark s={s} />{SHORT_STATUS[s]}</button>)}
         </form>
 
         {edit ? (
@@ -862,13 +854,13 @@ jobRoutes.get('/jobs/:id', async (c) => {
             )}
             {(job.next_step || due) && (
               <div class={`next-step ${due ? 'due' : ''}`}>
-                <div class="k">{due ? 'Follow-up je na redu' : 'Sledeći korak'}</div>
+                <div class="k">{due ? 'Podsetnik je na redu' : 'Sledeći korak'}</div>
                 <NextSteps raw={job.next_step} due={!!due} />
               </div>
             )}
             {job.follow_up_text && ['applied', 'interview'].includes(job.status) && (
               <div class="panel fu-panel" id="followup">
-                <div class="panel-head"><h3>Follow-up poruka</h3><span class="faint mono" style="font-size:.7rem">šalješ ti · kopiraj i nalepi</span></div>
+                <div class="panel-head"><h3>Podsetnik za firmu</h3><span class="faint mono" style="font-size:.9rem">šalješ ti · kopiraj i nalepi</span></div>
                 {job.follow_up_to && <div class="fu-row"><span class="k">Kome</span><span>{job.follow_up_to}</span></div>}
                 {job.follow_up_subject && <div class="fu-row"><span class="k">Naslov</span><span>{job.follow_up_subject}</span><button type="button" class="btn btn-line btn-sm" data-copy-text={job.follow_up_subject}>Kopiraj</button></div>}
                 <form method="post" action={`/jobs/${id}/follow-up`}>
@@ -904,7 +896,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                 <div class="ov-foot">
                   {!trustTop && <TrustPanel job={job} signals={signals} />}
                   <details class="panel danger-zone" id="ukloni">
-                    <summary>Ukloni posao</summary>
+                    <summary>Ukloni oglas</summary>
                     <form method="post" action={`/jobs/${id}/exclude`} style="margin-top:12px">
                       <div class="field"><input name="reason" placeholder="Razlog (npr. ne primaju Srbiju)" /></div>
                       <button type="submit" class="btn btn-line btn-sm" style="width:100%;justify-content:center">Izbaci, agent ga više ne vraća</button>
@@ -924,8 +916,8 @@ jobRoutes.get('/jobs/:id', async (c) => {
                 {tab === 'prijava' && (
                   <div class="panel" id={gap ? 'oglas-tekst' : 'ats'}>
                     <div class="panel-head">
-                      <h3>{gap ? 'Tekst oglasa' : 'ATS poklapanje · stara procena'}</h3>
-                      {ats && <span class="faint mono" style="font-size:.68rem">{ats.mode === 'agent' ? 'ključni zahtevi iz oglasa (agent)' : 'rečnik pojmova iz oglasa'}</span>}
+                      <h3>{gap ? 'Tekst oglasa' : 'ATS poklapanje, stara procena'}</h3>
+                      {ats && <span class="faint mono" style="font-size:.9rem">{ats.mode === 'agent' ? 'ključni zahtevi iz oglasa (agent)' : 'rečnik pojmova iz oglasa'}</span>}
                     </div>
                     {ats ? (
                       <>
@@ -936,7 +928,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                             {ats.matched.length > 0 && <div><div class="k">Ima u CV-u</div><div class="ats-chips">{ats.matched.map((m) => <span class="ats-hit">{m}</span>)}</div></div>}
                           </div>
                         </div>
-                        <div class="faint" style="font-size:.8rem;margin-top:8px">Dodaj u CV samo ono što stvarno radiš. Proverava se {cvSrc?.origin === 'tailored' ? 'prilagođen CV' : `CV „${cvSrc?.versionName}“`}{pkg?.cv_bullets ? ' i CV bulleti iz paketa' : ''}.</div>
+                        <div class="faint" style="font-size:.9rem;margin-top:8px">Dodaj u CV samo ono što stvarno radiš. Proverava se {cvSrc?.origin === 'tailored' ? 'prilagođen CV' : `CV „${cvSrc?.versionName}“`}{pkg?.cv_bullets ? ' i CV bulleti iz paketa' : ''}.</div>
                       </>
                     ) : gap ? null : (
                       <div class="faint" style="font-size:.88rem">{cvSrc ? 'Nema teksta oglasa. Agent ga upisuje za nove oglase; za ovaj ga nalepi ispod.' : 'Nema CV teksta. Dodaj CV verziju u Materijalima.'}</div>
@@ -948,7 +940,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                       </details>
                     )}
                     <details style="margin-top:10px">
-                      <summary class="panel-sum">{job.description ? 'Izmeni tekst oglasa i ključne zahteve' : '+ Nalepi tekst oglasa'}</summary>
+                      <summary class="panel-sum">{job.description ? 'Izmeni tekst oglasa i ključne zahteve' : 'Nalepi tekst oglasa'}</summary>
                       <form method="post" action={`/jobs/${id}/description`} style="margin-top:12px">
                         <div class="field"><label>Tekst oglasa</label><textarea name="description" rows={10}>{job.description ?? ''}</textarea></div>
                         <div class="field"><label>Ključni zahtevi (zarezom; ako je prazno, koristi se ugrađeni rečnik)</label><input name="ats_keywords" value={job.ats_keywords ?? ''} /></div>
@@ -960,7 +952,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
 
                 {tab === 'prijava' && (
                   <div class="panel" id="cv">
-                    <div class="panel-head"><h3>CV za ovaj oglas</h3><a href="/materials" class="faint mono" style="font-size:.7rem">CV verzije →</a></div>
+                    <div class="panel-head"><h3>CV za ovaj oglas</h3><a href="/materials" class="faint mono" style="font-size:.9rem">CV verzije</a></div>
                     {cvs.length === 0 ? (
                       <div class="faint" style="font-size:.88rem">Još nema CV verzija. Dodaj ih u <a href="/materials">Materijali</a>; agent će birati pravu za svaki oglas.</div>
                     ) : (
@@ -985,7 +977,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                           <span style="display:flex;gap:6px"><a class="btn btn-go btn-sm" href={`/jobs/${id}/cv.pdf`} target="_blank" rel="noopener">Preuzmi PDF</a><a class="btn btn-line btn-sm" href={`/jobs/${id}/cv`} data-panel="cv">Pregled</a></span>
                         </div>
                         <CvRequest job={job} />
-                        {cvSrc.origin !== 'tailored' && <div class="faint" style="font-size:.82rem;margin-top:6px">Agent sam pravi prilagođen CV uz paket za oglase sa ocenom 7+. Za ostale klikni dugme iznad, ili izmeni tekst ispod i sačuvaj.</div>}
+                        {cvSrc.origin !== 'tailored' && <div class="faint" style="font-size:.9rem;margin-top:6px">Agent sam pravi prilagođen CV uz paket za oglase sa ocenom 7+. Za ostale klikni dugme iznad, ili izmeni tekst ispod i sačuvaj.</div>}
                         <details style="margin-top:10px">
                           <summary class="panel-sum">{cvSrc.origin === 'tailored' ? 'Izmeni prilagođen CV' : 'Ili ga napravi ručno od ove verzije'}</summary>
                           <form method="post" action={`/jobs/${id}/cv-tailored`} style="margin-top:12px">
@@ -1004,12 +996,12 @@ jobRoutes.get('/jobs/:id', async (c) => {
                 {tab === 'prijava' && cvSrc && (
                   <div class="panel" id="cvlink">
                     <div class="panel-head"><h3>Link za CV sa praćenjem</h3></div>
-                    <div class="faint" style="font-size:.84rem;margin-bottom:10px">Pošalji link umesto PDF-a: vidiš kad i odakle je CV otvoren i dobiješ notifikaciju. Tvoja otvaranja se ne broje.</div>
+                    <div class="faint" style="font-size:.9rem;margin-bottom:10px">Pošalji link umesto PDF-a: vidiš kad i odakle je CV otvoren i dobiješ notifikaciju. Tvoja otvaranja se ne broje.</div>
                     {cvLinks.map((l) => (
                       <div class={`cvl ${l.active ? '' : 'off'}`}>
                         <div class="cvl-main">
                           <div class="cvl-url mono" id={`cvl-${l.id}`}>{`${origin}/cv/${l.token}`}</div>
-                          <div class="faint" style="font-size:.78rem">
+                          <div class="faint" style="font-size:.9rem">
                             {l.label ? `${l.label} · ` : ''}{l.views ? `otvoren ${l.views}×, poslednji put ${fmtDateTime(l.last_view_at!)}` : 'još nije otvoren'}{l.active ? '' : ' · isključen'}
                           </div>
                         </div>
@@ -1028,7 +1020,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                   <div class="panel">
                     <div class="panel-head">
                       <h3>Paket za prijavu</h3>
-                      {pkg && <span class="faint mono" style="font-size:.68rem">izmenjen {fmtDateTime(pkg.updated_at)}</span>}
+                      {pkg && <span class="faint mono" style="font-size:.9rem">izmenjen {fmtDateTime(pkg.updated_at)}</span>}
                     </div>
                     {!hasPkg && <div class="faint" style="font-size:.88rem;margin-bottom:12px">Agent pravi paket za oglase sa ocenom 7+. Možeš i sam da ga napišeš.</div>}
                     <form method="post" action={`/jobs/${id}/package`}>
@@ -1048,7 +1040,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
 
                 {tab === 'prijava' && (
                   <details class="panel">
-                    <summary class="panel-sum">+ Sačuvaj pitanje i odgovor u biblioteku</summary>
+                    <summary class="panel-sum">Sačuvaj pitanje i odgovor u biblioteku</summary>
                     <form method="post" action="/materials/answers" style="margin-top:12px">
                       <input type="hidden" name="job_id" value={id} />
                       <input type="hidden" name="company" value={job.company} />
@@ -1056,7 +1048,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                       <div class="field"><label>Pitanje iz forme</label><input name="question" required /></div>
                       <div class="field"><label>Tvoj odgovor</label><textarea name="answer" rows={5} required></textarea></div>
                       <div class="field"><label>Tagovi (zarezom)</label><input name="tags" /></div>
-                      <div class="form-actions"><a href="/materials?tab=answers" class="faint mono" style="font-size:.72rem;margin-right:auto">otvori biblioteku →</a><button class="btn btn-solid btn-sm" type="submit">Sačuvaj u biblioteku</button></div>
+                      <div class="form-actions"><a href="/materials?tab=answers" class="faint mono" style="font-size:.9rem;margin-right:auto">otvori biblioteku</a><button class="btn btn-solid btn-sm" type="submit">Sačuvaj u biblioteku</button></div>
                     </form>
                   </details>
                 )}
@@ -1076,16 +1068,16 @@ jobRoutes.get('/jobs/:id', async (c) => {
                       {ivs.length === 0 && <div class="faint" style="font-size:.88rem;margin-bottom:10px">Nema zakazanih intervjua. Kad agent nađe poziv u mejlu, upisaće ga ovde.</div>}
                       {ivs.map((r) => <InterviewItem r={r} showJob={false} back={`/jobs/${id}?tab=intervjui`} fb={ivx.fb.get(r.id)} rec={ivx.rec.get(r.id)} />)}
                       <details style="margin-top:10px">
-                        <summary class="panel-sum">+ Zakaži intervju</summary>
+                        <summary class="panel-sum">Zakaži intervju</summary>
                         <div style="margin-top:12px"><InterviewForm jobId={id} back={`/jobs/${id}?tab=intervjui`} /></div>
                       </details>
                     </div>
                     <div class="panel">
-                      <div class="panel-head"><h3>Ljudi u firmi</h3><a href="/contacts" class="faint mono" style="font-size:.7rem">svi kontakti →</a></div>
+                      <div class="panel-head"><h3>Ljudi u firmi</h3><a href="/contacts" class="faint mono" style="font-size:.9rem">svi kontakti</a></div>
                       {people.length === 0 && <div class="faint" style="font-size:.88rem;margin-bottom:10px">Još nema kontakata za ovaj oglas.</div>}
                       <div class="contact-list">{people.map((p) => <ContactChip r={p} />)}</div>
                       <details style="margin-top:10px">
-                        <summary class="panel-sum">+ Dodaj kontakt</summary>
+                        <summary class="panel-sum">Dodaj kontakt</summary>
                         <div style="margin-top:12px"><ContactForm jobId={id} company={job.company} back={`/jobs/${id}?tab=intervjui`} /></div>
                       </details>
                     </div>
@@ -1096,10 +1088,10 @@ jobRoutes.get('/jobs/:id', async (c) => {
                       ) : (
                         <div class="ref-list">
                           {refs.contacts.map((p) => (
-                            <div class="ref-row"><b>{p.name}</b>{p.role && <span class="faint">{p.role}</span>}{p.email && <span class="mono faint">{p.email}</span>}{p.job_id && <a href={`/jobs/${p.job_id}`} class="faint">iz oglasa: {p.job_title} →</a>}</div>
+                            <div class="ref-row"><b>{p.name}</b>{p.role && <span class="faint">{p.role}</span>}{p.email && <span class="mono faint">{p.email}</span>}{p.job_id && <a href={`/jobs/${p.job_id}`} class="faint">iz oglasa: {p.job_title}</a>}</div>
                           ))}
                           {refs.mails.map((m) => (
-                            <div class="ref-row"><b>{m.from_name ?? m.from_email}</b><span class="mono faint">{m.from_email}</span><a href={`/jobs/${m.job_id}`} class="faint">prepiska: {m.job_title} · {fmtDate(m.last_at.slice(0, 10))} →</a></div>
+                            <div class="ref-row"><b>{m.from_name ?? m.from_email}</b><span class="mono faint">{m.from_email}</span><a href={`/jobs/${m.job_id}`} class="faint">prepiska: {m.job_title} · {fmtDate(m.last_at.slice(0, 10))}</a></div>
                           ))}
                         </div>
                       )}
@@ -1112,7 +1104,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                   <div class="panel">
                     <div class="panel-head">
                       <h3>Kalkulator plate</h3>
-                      <a href={calcLink(job)} class="faint mono" style="font-size:.7rem">{offerOf(job) ? 'otvori u velikom kalkulatoru →' : 'veliki kalkulator →'}</a>
+                      <a href={calcLink(job)} class="faint mono" style="font-size:.9rem">{offerOf(job) ? 'otvori u velikom kalkulatoru →' : 'veliki kalkulator'}</a>
                     </div>
                     {!offerOf(job) && !market && <div class="faint" style="font-size:.86rem;margin-bottom:10px">Oglas nema navedenu platu. Upiši je u „Izmeni“ ako je saznaš, pa ćeš ovde dobiti poređenje sa svojom ponudom.</div>}
                     <CalcPanel fx={fx} offer={offerOf(job) ?? estimateOffer(market)} mode={defaultCalcMode(job)} compact />
@@ -1181,9 +1173,9 @@ jobRoutes.get('/jobs/:id', async (c) => {
                     <div class={job.applied_at ? 'done' : ''}><span class="k">Prijava poslata</span><span class="v">{job.applied_at ? fmtDate(job.applied_at) : '—'}</span></div>
                   </div>
                   <div class="side-field" style="margin-top:14px">
-                    <div class="k">Follow-up</div>
+                    <div class="k">Podsetnik</div>
                     <form method="post" action={`/jobs/${id}/followup`} style="display:flex;gap:6px">
-                      <input class="date-input" name="date" placeholder="dd.mm.gggg." value={job.follow_up_on ? fmtDate(job.follow_up_on) : ''} style="flex:1;background:var(--surface-2);border:1px solid var(--hairline-strong);border-radius:3px;color:var(--ink);padding:.4em .5em" />
+                      <input class="date-input" name="date" placeholder="dd.mm.gggg." value={job.follow_up_on ? fmtDate(job.follow_up_on) : ''} style="flex:1;min-width:0" />
                       <button type="submit" class="btn btn-line btn-sm">OK</button>
                     </form>
                   </div>
@@ -1191,7 +1183,7 @@ jobRoutes.get('/jobs/:id', async (c) => {
                 </div>
 
                 <details class="panel danger-zone">
-                  <summary>Ukloni posao</summary>
+                  <summary>Ukloni oglas</summary>
                   <form method="post" action={`/jobs/${id}/exclude`} style="margin-top:12px">
                     <div class="field"><input name="reason" placeholder="Razlog (npr. ne primaju Srbiju)" /></div>
                     <button type="submit" class="btn btn-line btn-sm" style="width:100%;justify-content:center">Izbaci, agent ga više ne vraća</button>

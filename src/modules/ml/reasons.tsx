@@ -35,24 +35,24 @@ reasonRoutes.get('/excluded/reasons', async (c) => {
           </div>
         </div>
         {!row ? (
-          <div class="panel"><b>Gotovo.</b> Svi izbačeni oglasi imaju razlog. <a href="/ml">Nazad na Model ukusa →</a></div>
+          <div class="panel"><b>Gotovo.</b> Svi izbačeni oglasi imaju razlog. <a href="/ml">Nazad na Model ukusa</a></div>
         ) : (
           <div class="panel rs-card">
             <div class="rs-job">
               <div class="rs-title">{row.title}</div>
-              <div class="rs-co">{row.company}{row.created_at ? <span class="faint"> · izbačen {fmtDate(row.created_at)}</span> : null}{url ? <> · <a href={url} target="_blank" rel="noopener noreferrer">oglas ↗</a></> : null}</div>
+              <div class="rs-co">{row.company}{row.created_at ? <span class="faint">, izbačen {fmtDate(row.created_at)}</span> : null}{url ? <a href={url} target="_blank" rel="noopener noreferrer" class="linkbtn">otvori oglas</a> : null}</div>
               {desc && <div class="rs-desc">{desc}…</div>}
             </div>
             <form method="post" action={`/excluded/reasons/${row.id}`} class="rs-form" data-full>
               <input type="hidden" name="skip" value={skip.join(',')} />
-              <div class="rs-h">Ukus</div>
+              <h3>Ukus</h3>
               <div class="rs-chips">{TASTE.map((r, i) => <button type="submit" name="reason" value={r} class="rs-chip" data-key={String(i + 1)}><kbd>{i + 1}</kbd>{r}</button>)}</div>
-              <div class="rs-h">Tvrdi razlog</div>
+              <h3>Tvrdi razlog</h3>
               <div class="rs-chips">{HARD.map((r) => <button type="submit" name="reason" value={r} class="rs-chip hard">{r}</button>)}</div>
               <div class="rs-own">
                 <input name="own" placeholder="Svoj razlog, npr. „previše putovanja“" />
                 <button type="submit" class="btn btn-line btn-sm">Sačuvaj</button>
-                <a href={`/excluded/reasons?skip=${nextSkip}`} class="btn btn-line btn-sm" style="margin-left:auto">Preskoči →</a>
+                <a href={`/excluded/reasons?skip=${nextSkip}`} class="btn btn-line btn-sm" style="margin-left:auto">Preskoči</a>
               </div>
             </form>
           </div>

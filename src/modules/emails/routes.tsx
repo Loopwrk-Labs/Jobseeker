@@ -1,5 +1,6 @@
 // "Prepiska": every Gmail message about a job, stored verbatim by the agent and
 // shown in a calm, readable layout (bigger type, folded quotes and signatures).
+import { Icon } from '../../views/icon';
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser, JobRow } from '../../types';
@@ -62,7 +63,7 @@ export function MailCard({ job, mails }: { job: JobRow; mails: EmailRow[] }) {
         <div class="ml-list">
           {mails.slice(0, 4).map((e) => (
             <a href={`/jobs/${job.id}/prepiska#m${e.id}`} class={`ml-row ${e.direction}`} data-panel=".mr" data-panel-title="Prepiska" data-panel-wide>
-              <span class="ml-dir" aria-hidden="true">{e.direction === 'out' ? '↗' : '↘'}</span>
+              <span class="ric" aria-hidden="true"><Icon n={e.direction === 'out' ? 'posalji' : 'mejl'} /></span>
               <span class="ml-main">
                 <span class="ml-top"><b>{who(e)}</b><span class="ml-subj">{e.subject}</span></span>
                 <span class="ml-snip">{snippet(e.body)}</span>
@@ -72,7 +73,7 @@ export function MailCard({ job, mails }: { job: JobRow; mails: EmailRow[] }) {
           ))}
         </div>
       )}
-      {mails.length > 0 && <div class="dc-links"><a href={`/jobs/${job.id}/prepiska`} data-panel=".mr" data-panel-title="Prepiska" data-panel-wide>Čitaj celu prepisku →</a></div>}
+      {mails.length > 0 && <div class="dc-links"><a href={`/jobs/${job.id}/prepiska`} data-panel=".mr" data-panel-title="Prepiska" data-panel-wide>Čitaj celu prepisku</a></div>}
     </section>
   );
 }
@@ -91,18 +92,17 @@ emailRoutes.get('/jobs/:id/prepiska', async (c) => {
       <div class="content mr">
         <div class="page-head">
           <div>
-            <div class="eyebrow" data-pii>{job.company}</div>
-            <h1>Prepiska</h1>
-            <div class="sub">{job.title} · {mails.length} {mails.length === 1 ? 'mejl' : 'mejlova'}. Tekst je prikazan tačno kako je stigao, samo preglednije.</div>
+            <h1>Prepiska, <span data-pii>{job.company}</span></h1>
+            <div class="sub">{job.title}, {mails.length} {mails.length === 1 ? 'mejl' : 'mejlova'}. Tekst je prikazan tačno kako je stigao, samo preglednije.</div>
           </div>
           {mails.length > 1 && (
-            <div class="mr-sort">
-              <a href={`/jobs/${id}/prepiska`} class={c.req.query('red') === 'stari' ? '' : 'on'}>Najnoviji prvo</a>
-              <a href={`/jobs/${id}/prepiska?red=stari`} class={c.req.query('red') === 'stari' ? 'on' : ''}>Hronološki</a>
+            <div class="view-toggle mr-sort">
+              <a href={`/jobs/${id}/prepiska`} class={c.req.query('red') === 'stari' ? '' : 'active'}>Najnoviji prvo</a>
+              <a href={`/jobs/${id}/prepiska?red=stari`} class={c.req.query('red') === 'stari' ? 'active' : ''}>Hronološki</a>
             </div>
           )}
         </div>
-        {mails.length === 0 && <div class="dn-empty">Još nema mejlova za ovaj oglas. Agent ih povezuje pri svakoj proveri Gmaila.</div>}
+        {mails.length === 0 && <div class="panel faint">Još nema mejlova za ovaj oglas. Agent ih povezuje pri svakoj proveri Gmaila.</div>}
         {order.map((e) => {
           const f = formatMail(e.body);
           const att = e.attachments ? e.attachments.split('\n').map((x) => x.trim()).filter(Boolean) : [];
@@ -119,18 +119,18 @@ emailRoutes.get('/jobs/:id/prepiska', async (c) => {
                 </div>
                 <div class="mr-meta">
                   <span>{fmtMailDate(e.sent_at)}</span>
-                  <a href={gmailUrl(e)} target="_blank" rel="noopener noreferrer">Gmail ↗</a>
+                  <a href={gmailUrl(e)} target="_blank" rel="noopener noreferrer">Otvori u Gmailu</a>
                 </div>
               </header>
               {e.subject && <h2 class="mr-subj">{e.subject}</h2>}
               <div class="mr-body">{raw(f.main || '<p class="faint">(prazan mejl)</p>')}</div>
               {att.length > 0 && (
-                <div class="mr-att">{att.map((a) => <span class="chip-s">📎 {a}</span>)}</div>
+                <div class="mr-att">{att.map((a) => <span class="chip-s"><Icon n="cv" />{a}</span>)}</div>
               )}
               {f.signature && <div class="mr-sig">{raw(f.signature)}</div>}
               {f.quoted && (
                 <details class="mr-quote">
-                  <summary>Prikaži prethodne poruke iz niti</summary>
+                  <summary class="fold">Prikaži prethodne poruke iz niti</summary>
                   <div class="mr-body small">{raw(f.quoted)}</div>
                 </details>
               )}

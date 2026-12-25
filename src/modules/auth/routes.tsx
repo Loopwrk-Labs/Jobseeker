@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser } from '../../types';
-import { BrandLogo } from '../../views/logo';
+import { Door } from '../../views/layout';
 import { hashPassword, verifyPassword } from '../../lib/password';
 import { createSession, destroySession, setSessionCookie, clearSessionCookie, getSessionCookie } from './session';
 
@@ -20,56 +20,18 @@ authRoutes.get('/login', async (c) => {
 
   const error = c.req.query('error');
   return c.html(
-    <html lang="sr">
-      <head>
-        <meta charset="utf-8" />
-        <title>Jobseeker · Prijava</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="manifest" href="/manifest.webmanifest" />
-        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-        <link rel="apple-touch-icon" href="/icon-180.png" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
-        />
-        <link rel="stylesheet" href="/style.css" />
-      </head>
-      <body>
-        <div class="login-wrap">
-          <div class="blob b1"></div>
-          <div class="blob b2"></div>
-          <div class="card">
-            <div class="corner tl"></div>
-            <div class="corner tr"></div>
-            <div class="corner bl"></div>
-            <div class="corner br"></div>
-            <div class="wordmark-lg">
-              <BrandLogo size="lg" />
-            </div>
-            <div class="lede mono">Lični tracker za traženje posla</div>
-            {error && <div class="error-box">{error === 'locked' ? 'Previše pokušaja, probaj ponovo kasnije.' : 'Pogrešan email ili lozinka.'}</div>}
-            <form method="post" action="/login">
-              <div class="field">
-                <label>Email</label>
-                <input type="email" name="email" required autofocus />
-              </div>
-              <div class="field">
-                <label>Lozinka</label>
-                <input type="password" name="password" required />
-              </div>
-              <button class="btn btn-solid" style="width:100%;justify-content:center" type="submit">
-                Prijavi se
-              </button>
-            </form>
-            <div class="footnote">
-              Nema javne registracije. Nalog postoji samo za vlasnika.
-            </div>
-          </div>
-        </div>
-      </body>
-    </html>,
+    <Door title="Prijava">
+      <section class="door-card">
+        <h1>Prijava</h1>
+        {error && <div class="error-box">{error === 'locked' ? 'Previše pokušaja, probaj ponovo za 15 minuta.' : 'Pogrešan email ili lozinka.'}</div>}
+        <form method="post" action="/login">
+          <div class="field"><label for="le">Email</label><input id="le" type="email" name="email" required autofocus autocomplete="username" /></div>
+          <div class="field"><label for="lp">Lozinka</label><input id="lp" type="password" name="password" required autocomplete="current-password" /></div>
+          <button class="btn btn-go" type="submit">Prijavi se</button>
+        </form>
+      </section>
+      <p class="door-note">Nema javne registracije. Nalog se otvara preko pozivnice.</p>
+    </Door>,
   );
 });
 
@@ -134,53 +96,19 @@ authRoutes.get('/setup', async (c) => {
   if (count && count.n > 0) return c.redirect('/login');
 
   return c.html(
-    <html lang="sr">
-      <head>
-        <meta charset="utf-8" />
-        <title>Jobseeker · Podešavanje</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="manifest" href="/manifest.webmanifest" />
-        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-        <link rel="apple-touch-icon" href="/icon-180.png" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
-        <link rel="stylesheet" href="/style.css" />
-      </head>
-      <body>
-        <div class="login-wrap">
-          <div class="blob b1"></div>
-          <div class="blob b2"></div>
-          <div class="card" style="width:420px">
-            <div class="corner tl"></div>
-            <div class="corner tr"></div>
-            <div class="corner bl"></div>
-            <div class="corner br"></div>
-            <div class="wordmark-lg">
-              <BrandLogo size="lg" />
-            </div>
-            <div class="lede mono">Prvo pokretanje: napravi svoj nalog</div>
-            <form method="post" action="/setup">
-              <input type="hidden" name="setup_token" value={c.req.query('token') ?? ''} />
-              <div class="field">
-                <label>Ime</label>
-                <input type="text" name="name" required autofocus />
-              </div>
-              <div class="field">
-                <label>Email</label>
-                <input type="email" name="email" required />
-              </div>
-              <div class="field">
-                <label>Lozinka</label>
-                <input type="password" name="password" minLength={10} required />
-              </div>
-              <button class="btn btn-solid" style="width:100%;justify-content:center" type="submit">
-                Napravi nalog i nastavi
-              </button>
-            </form>
-            <div class="footnote">Ovaj ekran nestaje čim se napravi prvi nalog.</div>
-          </div>
-        </div>
-      </body>
-    </html>,
+    <Door title="Podešavanje">
+      <section class="door-card">
+        <h1>Napravi svoj nalog</h1>
+        <form method="post" action="/setup">
+          <input type="hidden" name="setup_token" value={c.req.query('token') ?? ''} />
+          <div class="field"><label for="sn">Ime</label><input id="sn" type="text" name="name" required autofocus autocomplete="name" /></div>
+          <div class="field"><label for="se">Email</label><input id="se" type="email" name="email" required autocomplete="email" /></div>
+          <div class="field"><label for="sp">Lozinka (najmanje 10 karaktera)</label><input id="sp" type="password" name="password" minLength={10} required autocomplete="new-password" /></div>
+          <button class="btn btn-go" type="submit">Napravi nalog i nastavi</button>
+        </form>
+      </section>
+      <p class="door-note">Ovaj ekran nestaje čim se napravi prvi nalog.</p>
+    </Door>,
   );
 });
 

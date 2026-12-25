@@ -39,3 +39,13 @@ export function fmtWhen(utc: string): string {
   const f = new Intl.DateTimeFormat('sr-Latn-RS', { timeZone: TZ, weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return f.format(d).replace(/\s+/g, ' ');
 }
+
+const IN_DAY = ['u nedelju', 'u ponedeljak', 'u utorak', 'u sredu', 'u četvrtak', 'u petak', 'u subotu'];
+const dayOf = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+const clock = (d: Date) => new Intl.DateTimeFormat('sr-Latn-RS', { timeZone: TZ, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).format(d);
+/** „Sutra u 13:00“, „U sredu u 11:00“. */
+export function saidWhen(iso: string, now = new Date()): string {
+  const d = new Date(iso), days = Math.round((Date.parse(dayOf(d)) - Date.parse(dayOf(now))) / 86400e3);
+  const day = days === 0 ? 'Danas' : days === 1 ? 'Sutra' : IN_DAY[new Date(dayOf(d) + 'T12:00:00Z').getUTCDay()].replace(/^u/, 'U');
+  return `${day} u ${clock(d)}`;
+}

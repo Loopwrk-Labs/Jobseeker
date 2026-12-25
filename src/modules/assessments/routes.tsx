@@ -2,7 +2,8 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
-import { Flash, safeUrl, fmtDate } from '../../views/helpers';
+import { Flash, safeUrl, fmtDate, InkNote } from '../../views/helpers';
+import { Icon } from '../../views/icon';
 import { notFoundPage } from '../../views/notfound';
 
 /** Same-site path only: "/tests" yes, "//evil.com" and "/\\evil.com" no. */
@@ -61,7 +62,7 @@ const s = (v: unknown, max = 2000) => (typeof v === 'string' ? v.trim().slice(0,
 const dateOnly = (v: unknown) => { const x = s(v, 20); return x && /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10) : null; };
 
 function StatusPill({ st }: { st: string }) {
-  return <span class={`as-st as-${st}`}>{STATUS[st] ?? st}</span>;
+  return <span class="tag">{st === 'invited' ? <span class="reddot"></span> : null}{STATUS[st] ?? st}</span>;
 }
 
 export function AssessmentList({ rows, compact, back }: { rows: AssessmentRow[]; compact?: boolean; back: string }) {
@@ -75,12 +76,12 @@ export function AssessmentList({ rows, compact, back }: { rows: AssessmentRow[];
           <div class="as-item" id={`as-${r.id}`}>
             <div class="as-main">
               <div class="as-top">
-                <b>{r.provider}</b>{r.name && <span class="faint"> · {r.name}</span>}
+                <b>{r.provider}</b>{r.name && <span class="faint">{r.name}</span>}
                 <span class="as-kind">{KINDS[r.kind] ?? r.kind}</span>
                 <StatusPill st={r.status} />
-                {r.reusable ? <span class="as-reuse" data-tip={r.valid_until ? `Važi do ${fmtDate(r.valid_until)}` : 'Rezultat može da se pošalje i drugim firmama'}>↻ može ponovo</span> : null}
+                {r.reusable ? <span class="as-reuse" data-tip={r.valid_until ? `Važi do ${fmtDate(r.valid_until)}` : 'Rezultat može da se pošalje i drugim firmama'}>može ponovo</span> : null}
               </div>
-              {!compact && co && <div class="as-co">{r.job_id ? <a href={`/jobs/${r.job_id}?tab=intervjui`}>{co}{r.job_title ? ` · ${r.job_title}` : ''}</a> : co}</div>}
+              {!compact && co && <div class="as-co">{r.job_id ? <a href={`/jobs/${r.job_id}?tab=intervjui`}>{co}{r.job_title ? `, ${r.job_title}` : ''}</a> : co}</div>}
               {(r.score || r.percentile != null || r.result) && (
                 <div class="as-res">
                   {r.score && <span class="as-score">{r.score}</span>}
@@ -91,7 +92,7 @@ export function AssessmentList({ rows, compact, back }: { rows: AssessmentRow[];
               {r.notes && <div class="as-notes">{r.notes}</div>}
             </div>
             <div class="as-side">
-              <div class="mono as-date">
+              <div class="as-date">
                 {r.status === 'invited' ? (r.due_at ? <>rok {fmtDate(r.due_at)}</> : 'bez roka') : r.taken_at ? fmtDate(r.taken_at) : '—'}
               </div>
               <div class="as-act">
@@ -143,7 +144,7 @@ function TestForm({ r, jobs, back, jobId }: { r?: AssessmentRow; jobs: { id: num
       </div>
       <div class="form-actions" style="justify-content:space-between">
         <button type="submit" class="btn btn-go">{r ? 'Sačuvaj' : 'Dodaj test'}</button>
-        {r && <button type="submit" formaction={`/tests/${r.id}/delete`} class="btn btn-line btn-sm ex-purge" data-confirm="Obriši test?">Obriši</button>}
+        {r && <button type="submit" formaction={`/tests/${r.id}/delete`} class="btn btn-line btn-sm " data-confirm="Obriši test?">Obriši</button>}
       </div>
     </form>
   );
@@ -175,50 +176,27 @@ assessmentRoutes.get('/tests', async (c) => {
     : 'Ovde se skupljaju kognitivni, bihejvioralni i ostali testovi iz prijava, sa rezultatom i dokazom. Agent dodaje pozive na testove iz Gmail-a.';
   return c.html(
     <Layout title="Testovi" active="me" user={user}>
-      <Topbar crumb={<><a href="/profile">Ja</a> / <b>Testovi</b></>} />
-      <div class="content dz mt">
+      <Topbar right={<a href="#dodaj" class="btn btn-go btn-sm add" onclick="document.getElementById('dodaj').open=true" aria-label="Dodaj test"><Icon n="plus" /><span>Dodaj test</span></a>} />
+      <div class="content">
         {ok && <Flash>{ok === 'del' ? 'Test je obrisan.' : ok === 'big' ? 'Sačuvano, ali dokaz je veći od 1,5 MB pa nije dodat.' : 'Test je sačuvan.'}</Flash>}
-        <header class="dz-hero">
-          <div class="dz-hero-t">
-            <div class="dz-date">Ja · Testovi</div>
-            <h1>{invited.length ? `${invited.length} ${invited.length === 1 ? 'test te čeka' : 'testa te čekaju'}` : 'Testovi i rezultati'}</h1>
-            <p class="dz-lede">{lede}</p>
-          </div>
-        </header>
+        <div class="page-head"><div><h1>Testovi</h1><p class="sub">{lede}</p></div></div>
         {first && (
-          <section class={`dz-next k-${first.due_at && daysTo(first.due_at) <= 2 ? 'follow' : 'todo'}${first.due_at && daysTo(first.due_at) < 0 ? ' urgent' : ''}`}>
-            <div class="dz-next-l">
-              <span class="dz-next-k">Prvo ovo · {KINDS[first.kind] ?? 'Test'}</span>
-              <div class="dz-next-t">{first.provider} · {first.company || first.job_company || 'bez firme'}</div>
-              <div class="dz-next-s">{first.due_at ? (daysTo(first.due_at) < 0 ? `Rok je prošao ${fmtDate(first.due_at)}.` : daysTo(first.due_at) === 0 ? 'Rok je danas.' : `Rok ${fmtDate(first.due_at)}, za ${daysTo(first.due_at)} ${daysTo(first.due_at) === 1 ? 'dan' : 'dana'}.`) : 'Bez roka.'} Kad ga uradiš, prebaci status na „urađen“.</div>
-            </div>
-            <div class="dz-next-a">
-              {first.link && safeUrl(first.link) && <a href={safeUrl(first.link)!} target="_blank" rel="noopener noreferrer" class="btn btn-go">Otvori test →</a>}
-              <a href={`/tests/${first.id}?back=/tests`} class={`btn ${first.link ? 'btn-line' : 'btn-go'}`}>Označi urađen</a>
-            </div>
-          </section>
+          <InkNote
+            title={<>{first.provider}{first.company || first.job_company ? <span data-pii>, {first.company || first.job_company}</span> : ''}</>}
+            sub={<>{first.due_at ? (daysTo(first.due_at) < 0 ? `Rok je prošao ${fmtDate(first.due_at)}` : daysTo(first.due_at) === 0 ? 'Rok je danas.' : `Rok je ${fmtDate(first.due_at)} (za ${daysTo(first.due_at)} ${daysTo(first.due_at) === 1 ? 'dan' : 'dana'}).`) : 'Test čeka tebe, bez roka.'} Kad ga uradiš, označi ga kao urađen.</>}
+          >
+            {first.link && safeUrl(first.link) && <a href={safeUrl(first.link)!} target="_blank" rel="noopener noreferrer" class="btn">Otvori test</a>}
+            <a href={`/tests/${first.id}?back=/tests`} class={`btn${first.link ? ' btn-line' : ''}`}>Označi kao urađen</a>
+          </InkNote>
         )}
-        {byKind.length > 0 && (
-          <nav class="mt-tiles as-tiles" aria-label="Vrste testova">
-            {byKind.map((x) => (
-              <a href={`#k-${x.k}`} class="mt-tile">
-                <span class="mt-tile-b">
-                  <span class="mt-tile-t">{x.label}</span>
-                  <b>{x.list.length}</b>
-                  <span class="mt-tile-s">{x.best ? `najbolje ${x.best.percentile}. percentil (${x.best.provider})` : x.withRes ? `${x.withRes} sa rezultatom` : 'bez rezultata'}</span>
-                </span>
-              </a>
-            ))}
-          </nav>
-        )}
-        <details class="mt-add" open={!!job || rows.length === 0}>
-          <summary class="mt-add-s">+ Dodaj test</summary>
+        <details class="panel more-p" id="dodaj" open={!!job || rows.length === 0}>
+          <summary class="fold">Dodaj test</summary>
           <TestForm jobs={jobsRes.results ?? []} back={job ? `/jobs/${job}?tab=intervjui` : '/tests'} jobId={job} />
         </details>
         {byKind.map((x) => (
-          <section class="as-sec" id={`k-${x.k}`}>
-            <div class="mt-sec-h"><h2>{x.label}</h2><span class="faint">{x.list.length}</span></div>
-            <div class="panel"><AssessmentList rows={x.list} back="/tests" /></div>
+          <section class="panel as-sec" id={`k-${x.k}`}>
+            <div class="ch"><h2>{x.label}</h2><span class="faint">{x.best ? `najbolje ${x.best.percentile}. percentil (${x.best.provider})` : x.withRes ? `${x.withRes} sa rezultatom` : 'još bez rezultata'}</span></div>
+            <AssessmentList rows={x.list} back="/tests" />
           </section>
         ))}
       </div>
@@ -237,7 +215,7 @@ assessmentRoutes.get('/tests/:id', async (c) => {
     <Layout title={`Test · ${r.provider}`} active="me" user={user}>
       <Topbar crumb={<><a href="/profile">Ja</a> / <a href="/tests">Testovi</a> / <b>{r.provider}</b></>} />
       <div class="content">
-        <div class="page-head"><div><h1>{r.provider}</h1><div class="sub">{[KINDS[r.kind], r.company || r.job_company].filter(Boolean).join(' · ')}</div></div></div>
+        <div class="page-head"><div><h1>{r.provider}</h1><div class="sub">{[KINDS[r.kind], r.company || r.job_company].filter(Boolean).join(', ')}</div></div></div>
         <div class="panel"><TestForm r={r} jobs={jobs} back={back} /></div>
       </div>
     </Layout>,

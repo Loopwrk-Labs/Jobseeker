@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser, ExcludedRow } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
+import { Icon } from '../../views/icon';
 import { Flash, safeUrl, hostOf, fmtDate } from '../../views/helpers';
 
 type Vars = { user: SessionUser | null };
@@ -26,7 +27,9 @@ excludedRoutes.get('/excluded', async (c) => {
           </div>
           {rows.some((r) => r.title && !(r.reason ?? '').trim()) && <a href="/excluded/reasons" class="btn btn-line btn-sm">Dopuni razloge ({rows.filter((r) => r.title && !(r.reason ?? '').trim()).length})</a>}
         </div>
-        <form method="post" action="/excluded" class="panel">
+        <details class="panel more-p" open={rows.length === 0}>
+          <summary class="fold">Dodaj firmu ili poziciju ručno</summary>
+        <form method="post" action="/excluded">
           <div class="form-grid four">
             <div class="field"><label>Firma *</label><input name="company" required /></div>
             <div class="field"><label>Pozicija (prazno = cela firma)</label><input name="title" /></div>
@@ -35,18 +38,19 @@ excludedRoutes.get('/excluded', async (c) => {
           </div>
           <div class="form-actions"><button type="submit" class="btn btn-solid btn-sm">Dodaj na listu</button></div>
         </form>
+        </details>
         <div class="xg-bar">
           <span class="faint" id="xgCount">{rows.length} redova</span>
           <button type="button" class="btn btn-line btn-sm" id="xgClear" hidden>Poništi filtere</button>
-          <span class="faint xg-hint">Klikni na ćeliju da je izmeniš, čuva se sama. ▾ u zaglavlju filtrira kao u Excelu.</span>
+          <span class="faint xg-hint">Klikni na ćeliju da je izmeniš, čuva se sama. Znak pored naziva kolone filtrira kao u Excelu.</span>
         </div>
         <div class="panel flush table-wrap">
           <table class="compact xg" id="xg">
             <thead><tr>
-              <th data-col="company">Firma <button type="button" class="xg-f" aria-label="Filter Firma">▾</button></th>
-              <th data-col="title">Pozicija <button type="button" class="xg-f" aria-label="Filter Pozicija">▾</button></th>
-              <th data-col="level">Nivo <button type="button" class="xg-f" aria-label="Filter Nivo">▾</button></th>
-              <th data-col="reason">Razlog <button type="button" class="xg-f" aria-label="Filter Razlog">▾</button></th>
+              <th data-col="company">Firma <button type="button" class="xg-f" aria-label="Filter Firma"><Icon n="filter" /></button></th>
+              <th data-col="title">Pozicija <button type="button" class="xg-f" aria-label="Filter Pozicija"><Icon n="filter" /></button></th>
+              <th data-col="level">Nivo <button type="button" class="xg-f" aria-label="Filter Nivo"><Icon n="filter" /></button></th>
+              <th data-col="reason">Razlog <button type="button" class="xg-f" aria-label="Filter Razlog"><Icon n="filter" /></button></th>
               <th>Link</th><th>Nađen</th><th>Izbačen</th><th></th>
             </tr></thead>
             <tbody>
@@ -57,16 +61,16 @@ excludedRoutes.get('/excluded', async (c) => {
                   <td><input class="xg-c" data-field="title" value={r.title ?? ''} placeholder="cela firma" aria-label="Pozicija" /></td>
                   <td><input class="xg-c xg-lvl" data-field="level" value={r.level ?? ''} list="xgLevels" placeholder="—" aria-label="Nivo" /></td>
                   <td><input class="xg-c" data-field="reason" value={r.reason ?? ''} placeholder="dodaj razlog" aria-label="Razlog" /></td>
-                  <td>{safeUrl(r.url) ? <a class="host" href={safeUrl(r.url)!} target="_blank" rel="noopener noreferrer">{hostOf(r.url)} ↗</a> : '—'}</td>
-                  <td class="mono" style="font-size:.74rem">{r.found_at ? fmtDate(r.found_at) : <span class="faint">—</span>}</td>
-                  <td class="mono" style="font-size:.74rem">{fmtDate(r.created_at)}</td>
+                  <td>{safeUrl(r.url) ? <a class="host" href={safeUrl(r.url)!} target="_blank" rel="noopener noreferrer">{hostOf(r.url)}</a> : '—'}</td>
+                  <td>{r.found_at ? fmtDate(r.found_at) : <span class="faint">—</span>}</td>
+                  <td>{fmtDate(r.created_at)}</td>
                   <td>
                     <div class="ex-acts">
                       <form method="post" action={`/excluded/${r.id}/restore`}>
-                        <button class="btn btn-sm ex-restore" type="submit" data-tip={r.job_json ? 'Vraća oglas u „Za pregled“ i skida ga sa ove liste.' : 'Skida sa liste. Oglas je izbačen pre nego što smo čuvali kopiju, pa se ne vraća, ali agent može ponovo da ga nađe.'}>Vrati</button>
+                        <button class="btn btn-sm" type="submit" data-tip={r.job_json ? 'Vraća oglas u „Za pregled“ i skida ga sa ove liste.' : 'Skida sa liste. Oglas je izbačen pre nego što smo čuvali kopiju, pa se ne vraća, ali agent može ponovo da ga nađe.'}>Vrati</button>
                       </form>
                       <form method="post" action={`/excluded/${r.id}/purge`}>
-                        <button class="btn btn-sm ex-purge" type="submit" data-confirm="Sigurno? Klikni ponovo" data-tip="Briše sa liste zauvek. Agent ga i dalje preskače i neće ga vratiti.">Obriši trajno</button>
+                        <button class="btn btn-sm" type="submit" data-confirm="Sigurno? Klikni ponovo" data-tip="Briše sa liste zauvek. Agent ga i dalje preskače i neće ga vratiti.">Obriši trajno</button>
                       </form>
                     </div>
                   </td>

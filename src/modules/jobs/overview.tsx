@@ -17,6 +17,7 @@ import { parseSteps } from '../../lib/mailfmt';
 import { MailCard, type EmailRow } from '../emails/routes';
 import type { GapReport } from '../../lib/gaps';
 import { gapLine } from './gapsView';
+import { FitRing, Icon as Ico } from '../../views/icon';
 
 type CvSrc = { markdown: string; origin: string; versionName: string | null } | null;
 
@@ -48,12 +49,12 @@ const Row = ({ k, children, tone }: { k: string; children?: any; tone?: string |
 
 export function NextSteps({ raw: text, due }: { raw: string | null; due: boolean }) {
   const steps = parseSteps(text);
-  if (!steps.length) return <div class="v">Pošalji follow-up poslodavcu.</div>;
+  if (!steps.length) return <div class="v">Javi se poslodavcu.</div>;
   return (
     <ul class="ns-list">
       {steps.map((s, i) => (
-        <li class={i === steps.length - 1 ? 'now' : ''}>
-          <span class="ns-ts">{s.date ?? '—'}{s.time && <span class="ns-time">{s.time}</span>}</span>
+        <li class={`${i === steps.length - 1 ? 'now' : ''}${s.date ? '' : ' nodate'}`}>
+          {s.date && <span class="ns-ts">{s.date}{s.time && <span class="ns-time">{s.time}</span>}</span>}
           <span class="ns-t">{s.text}</span>
         </li>
       ))}
@@ -91,14 +92,13 @@ export function ReadyHero({ job, pkg, cvSrc, ats, gap, link }: { job: JobRow; pk
   items.push(pkg?.cover_letter ? { tone: 'good', t: 'Cover letter', d: <><button type="button" class="linkbtn" data-copy-text={pkg.cover_letter}>Kopiraj</button> · <a href={`/jobs/${id}?tab=prijava`}>izmeni</a></> } : { tone: 'warn', t: 'Cover letter nije napisan', d: <a href={`/jobs/${id}?tab=prijava`}>napiši</a> });
   if (pkg?.answers) items.push({ tone: 'good', t: 'Odgovori na pitanja iz forme', d: <><button type="button" class="linkbtn" data-copy-text={pkg.answers}>Kopiraj</button> · <a href={`/jobs/${id}?tab=prijava`}>izmeni</a></> });
   return (
-    <div class="hero hero-ready">
-      <h2>Spremno za prijavu</h2>
-      <div class="hero-sub">Sve što ti treba za ovu prijavu na jednom mestu. Prijavu šalješ ti.</div>
+    <div class="tus hero">
+      <div class="hero-top"><div><h2>Spremno za prijavu</h2><p>Sve za ovu prijavu je na jednom mestu. Prijavu šalješ ti.</p></div><FitRing fit={job.fit} big /></div>
       <ul class="hero-list">
-        {items.map((x) => <li class={`h-${x.tone}`}><b>{x.t}</b>{x.d && <span class="d">{x.d}</span>}</li>)}
+        {items.map((x) => <li><Ico n={x.tone === 'good' ? 'ok' : x.tone === 'bad' ? 'x' : 'upozorenje'} /><span><b>{x.t}</b>{x.d && <span class="d">{x.d}</span>}</span></li>)}
       </ul>
       <div class="hero-actions">
-        {link && <a href={link} target="_blank" rel="noopener noreferrer" class="btn btn-go">Otvori oglas i prijavi se ↗</a>}
+        {link && <a href={link} target="_blank" rel="noopener noreferrer" class="btn">Otvori oglas i prijavi se ↗</a>}
         <form method="post" action={`/jobs/${id}/status`}><button type="submit" name="status" value="applied" class="btn btn-line">Označi kao prijavljen</button></form>
         <a href="#ukloni" class="btn btn-line" onclick="document.getElementById('ukloni').open=true">Preskoči oglas</a>
       </div>
@@ -109,12 +109,17 @@ export function ReadyHero({ job, pkg, cvSrc, ats, gap, link }: { job: JobRow; pk
 export function ReviewHero({ job, link, gap }: { job: JobRow; link: string | null; gap?: GapReport | null }) {
   const g = gap ? gapLine(gap) : null;
   return (
-    <div class="hero">
-      <h2>Da li se prijavljuješ?</h2>
-      <div class="hero-sub">Agent je našao oglas {fmtDate(job.found_at)}{job.fit != null ? ` i ocenio ga sa ${job.fit}/10` : ''}. Pogledaj detalje ispod pa odluči.</div>
-      {g && <ul class="hero-list"><li class={`h-${g.tone}`}><b>{g.t}</b><span class="d">{g.d} · <a href={`/jobs/${job.id}?tab=prijava#ats`}>detalji</a></span></li></ul>}
+    <div class="tus hero">
+      <div class="hero-top">
+        <div>
+          <h2>Da li se prijavljuješ?</h2>
+          <p>Agent je našao oglas {fmtDate(job.found_at)}{job.fit != null ? ` i dao mu ${job.fit} od 10` : ''}.</p>
+        </div>
+        <FitRing fit={job.fit} big />
+      </div>
+      {g && <ul class="hero-list"><li><Ico n={g.tone === 'good' ? 'ok' : 'upozorenje'} /><span><b>{g.t}</b><span class="d">{g.d}. <a href={`/jobs/${job.id}?tab=prijava#ats`}>Detalji</a></span></span></li></ul>}
       <div class="hero-actions">
-        <form method="post" action={`/jobs/${job.id}/status`}><button type="submit" name="status" value="ready" class="btn btn-go">Da, pripremi prijavu</button></form>
+        <form method="post" action={`/jobs/${job.id}/status`}><button type="submit" name="status" value="ready" class="btn">Da, pripremi prijavu</button></form>
         {!job.cv_tailored && (cvPending(job) ? <span class="cvreq-wait big"><i></i>Agent pravi prilagođen CV</span> : <form method="post" action={`/jobs/${job.id}/cv-request`}><button type="submit" class="btn btn-line" data-busy="Šaljem…">Napravi prilagođen CV</button></form>)}
         {link && <a href={link} target="_blank" rel="noopener noreferrer" class="btn btn-line">Otvori oglas ↗</a>}
         <a href="#ukloni" class="btn btn-line" onclick="document.getElementById('ukloni').open=true">Ne, izbaci</a>
@@ -159,7 +164,7 @@ export function DetailCards(p: DetailProps) {
 
   return (
     <div class="dgrid">
-      <Card icon="fit" title="Da li vredi" wide right={<>{job.fit != null && <span class={`dc-pill ${job.fit >= 7 ? 'good' : job.fit >= 5 ? 'warn' : 'bad'}`}>Fit {job.fit}/10</span>}</>}>
+      <Card icon="fit" title="Da li vredi" wide right={job.fit != null && <span class="pill">Ocena {job.fit} od 10</span>}>
         <div class="dc-cols">
           <div>
             <div class="dc-sub">Šta je dobro</div>
@@ -197,27 +202,27 @@ export function DetailCards(p: DetailProps) {
         {p.market?.market_min != null && <Row k="Tržište">{money(p.market.market_min, p.market.market_currency ?? 'EUR')} – {money(p.market.market_max ?? p.market.market_min, p.market.market_currency ?? 'EUR')}</Row>}
         {p.market?.target_amount != null && <Row k="Tvoja meta">{money(p.market.target_amount, p.market.market_currency ?? 'EUR')}{p.market.floor_amount != null && <span class="faint"> · minimum {money(p.market.floor_amount, p.market.market_currency ?? 'EUR')}</span>}</Row>}
         {p.market?.counter_amount != null && <Row k="Kontraponuda">{money(p.market.counter_amount, p.market.market_currency ?? 'EUR')}</Row>}
-        <div class="dc-links"><a href={`/jobs/${id}?tab=plata`}>Kalkulator i tržište →</a></div>
+        <div class="dc-links"><a href={`/jobs/${id}?tab=plata`}>Kalkulator i tržište</a></div>
       </Card>
 
       <Card icon="people" title="Ljudi">
         {nextIv && <Row k="Sledeći intervju">{fmtWhen(nextIv.starts_at)}{nextIv.with_whom ? <span data-pii>{` · ${nextIv.with_whom}`}</span> : ''}</Row>}
         {p.people.length ? <div class="contact-list">{p.people.slice(0, 4).map((c) => <ContactChip r={c} />)}</div> : <div class="faint dc-empty">Još nema kontakata.</div>}
-        <div class="dc-links"><a href={`/jobs/${id}?tab=intervjui`} data-panel=".layout .stack" data-panel-title="Intervjui i kontakti">{p.people.length > 4 ? `Svi (${p.people.length}) i intervjui →` : 'Intervjui i kontakti →'}</a></div>
+        <div class="dc-links"><a href={`/jobs/${id}?tab=intervjui`} data-panel=".layout .stack" data-panel-title="Intervjui i kontakti">{p.people.length > 4 ? `Svi (${p.people.length}) i intervjui →` : 'Intervjui i kontakti'}</a></div>
       </Card>
 
       <Card icon="hist" title="Istorija">
         <Row k="Pronađeno">{fmtDate(job.found_at)} · {p.sourceLabel}{p.link && <> · <a href={p.link} target="_blank" rel="noopener noreferrer">{p.host} ↗</a></>}</Row>
         <Row k="Prijava">{job.applied_at ? fmtDate(job.applied_at) : <span class="faint">nije poslata</span>}</Row>
         <div class="dc-row">
-          <span class="k">Follow-up</span>
+          <span class="k">Podsetnik</span>
           <form method="post" action={`/jobs/${id}/followup`} class="dc-inline">
             <input class="date-input" name="date" placeholder="dd.mm.gggg." value={job.follow_up_on ? fmtDate(job.follow_up_on) : ''} />
             <button type="submit" class="btn btn-line btn-sm">OK</button>
           </form>
         </div>
         {p.events.slice(0, 3).map((e) => <Row k={fmtDateTime(e.created_at).split(' ')[0]}><span class="dc-ev">{e.body}</span></Row>)}
-        <div class="dc-links"><a href={`/jobs/${id}?tab=istorija`} data-panel=".layout .stack" data-panel-title="Istorija i beleške">{p.events.length > 3 ? `Cela istorija (${p.events.length}) →` : 'Istorija i beleške →'}</a></div>
+        <div class="dc-links"><a href={`/jobs/${id}?tab=istorija`} data-panel=".layout .stack" data-panel-title="Istorija i beleške">{p.events.length > 3 ? `Cela istorija (${p.events.length}) →` : 'Istorija i beleške'}</a></div>
       </Card>
 
       <MailCard job={job} mails={p.mails} />

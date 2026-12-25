@@ -48,7 +48,8 @@ export function CvPage({ title, md, bar }: { title: string; md: string; bar?: an
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex, nofollow" />
         <title>{title}</title>
-        <style>{raw(CV_CSS)}</style>
+        <style>{raw(CV_CSS + '@media screen{html[data-private] [data-pii]{filter:blur(6px)}}')}</style>
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('js-private')==='1')document.documentElement.setAttribute('data-private','')}catch(e){}" }} />
       </head>
       <body>
         {bar}
@@ -94,7 +95,7 @@ cvRoutes.get('/jobs/:id/cv', async (c) => {
           md={src.markdown}
           bar={
             <div class="bar">
-              <span class="note">{label} · {job.company}</span>
+              <span class="note">{label}, <span data-pii>{job.company}</span></span>
               <a href={`/jobs/${id}/cv.pdf`} class="primary" target="_blank" rel="noopener">Preuzmi PDF</a>
               <button type="button" onclick="window.print()" class="ghost">Štampaj</button>
               <a href={`/jobs/${id}?tab=prijava`}>Nazad</a>

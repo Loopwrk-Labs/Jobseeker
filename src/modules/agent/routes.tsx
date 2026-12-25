@@ -9,6 +9,8 @@ import { renderMarkdown } from '../../lib/markdown';
 import { TASKS } from '../../lib/claude';
 import { getFire, saveFire, fire, validUrl, type Which } from './fire';
 import { safeBack } from '../../lib/safe';
+import { Icon, type IconName } from '../../views/icon';
+import { saidWhen } from '../../lib/tz';
 
 type Vars = { user: SessionUser | null };
 export const agentRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -39,17 +41,28 @@ export function nextRun(now = new Date()): string {
   return 'radnim danima ujutru';
 }
 
-const RUN_LINKS = [
-  ['Veliki agent (MacBook)', 'https://claude.ai/scheduled-task/trig_01Qa3VEqC2UANXcwQzdY7Raj', 'Mejl, provera oglasa, nova pretraga, paketi i zahtevi (CV, brief). Utorkom i četvrtkom u 7:43 na tvom MacBooku, 15–40 min.'],
-  ['Veliki agent (cloud)', 'https://claude.ai/scheduled-task/trig_01B5VJP91dTxhFiQw34G4owj', 'Isti posao bez browsera. Ponedeljkom, sredom i petkom u 7:20.'],
-  ['Brza Gmail provera', 'https://claude.ai/scheduled-task/trig_01TvCAqHAqRyYPSd6t8gFRtG', 'Mejl (statusi, intervjui, kontakti, prepiska) i prilagođeni CV-evi koje si tražio. Radi u cloudu, par minuta.'],
-] as const;
+const RUN_LINKS: [IconName, string, string, string][] = [
+  ['mac', 'Veliki agent, MacBook', 'https://claude.ai/scheduled-task/trig_01Qa3VEqC2UANXcwQzdY7Raj', 'Sve, uz browser. Traje 15 do 40 minuta. Radi utorkom i četvrtkom u 7:43.'],
+  ['oblak', 'Veliki agent, cloud', 'https://claude.ai/scheduled-task/trig_01B5VJP91dTxhFiQw34G4owj', 'Isti posao bez browsera. Radi ponedeljkom, sredom i petkom u 7:20.'],
+  ['mejl', 'Brza Gmail provera', 'https://claude.ai/scheduled-task/trig_01TvCAqHAqRyYPSd6t8gFRtG', 'Statusi, intervjui, kontakti i CV-evi koje si tražio. Par minuta.'],
+];
+const runIso = (at: string) => at.replace(' ', 'T') + (at.includes('Z') ? '' : 'Z');
+const plural = (n: number, one: string, few: string, many: string) => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many; };
+/** Četiri broja jednog pokretanja (ili zbir). */
+const Nums = ({ r }: { r: { added: number; updated: number; drafts: number; closed: number } }) => (
+  <div class="nums">
+    <div><b>{r.added}</b><span>{plural(r.added, 'nov oglas', 'nova oglasa', 'novih oglasa')}</span></div>
+    <div><b>{r.updated}</b><span>{plural(r.updated, 'promena', 'promene', 'promena')}</span></div>
+    <div><b>{r.drafts}</b><span>{plural(r.drafts, 'nacrt', 'nacrta', 'nacrta')} u Gmailu</span></div>
+    <div><b>{r.closed}</b><span>{plural(r.closed, 'zatvoren', 'zatvorena', 'zatvorenih')}</span></div>
+  </div>
+);
 
 export function McpPanel({ link, tester }: { link: string | null; tester: boolean }) {
   return (
     <div class="panel mcp-panel" id="mcp">
-      <div class="panel-head"><h3>Veza za AI (MCP)</h3>{link ? <span class="vz-h vz-ok"><span class="vz-i">✓</span>link postoji</span> : <span class="vz-h vz-warn"><span class="vz-i">!</span>nije napravljen</span>}</div>
-      <p class="faint" style="font-size:.88rem;margin-top:0">
+      <div class="panel-head"><h3>Veza za AI (MCP)</h3>{link ? <span class="tag"><Icon n="ok" />link postoji</span> : <span class="tag"><span class="reddot"></span>nije napravljen</span>}</div>
+      <p class="lead">
         {tester
           ? 'Lični link preko kog tvoj AI (Claude) radi sa tvojim Jobseeker-om: čita tvoja pravila, upisuje oglase i vodi dnevnik. Vidi samo tvoje podatke.'
           : 'Link preko kog agent radi sa Jobseeker-om kroz proverene alate (add_job, update_job, close_job…) umesto da sam piše SQL. Svaki alat vidi samo tvoju bazu i sam proverava tvrde filtere.'}
@@ -94,7 +107,7 @@ agentRoutes.get('/agent', async (c) => {
     return c.html(
       <Layout title="Agent" active="agent" user={user}>
         <Topbar crumb={<b>Agent</b>} />
-        <div class="content" style="max-width:820px">
+        <div class="content narrow">
           <div class="page-head"><div><h1>Automatska pretraga</h1><div class="sub">Jobseeker svako jutro sam traži oglase po tvojim grupama pretrage i prati mejlove o prijavama. Za to koristi tvoj Claude ili ChatGPT: tvoj nalog, tvoji podaci, niko drugi ih ne vidi.</div></div></div>
           {!st.agents.length && (
             <div class="panel ag-intro">
@@ -103,12 +116,12 @@ agentRoutes.get('/agent', async (c) => {
                 <div><b>2</b><span>Dodaj Jobseeker i klikni „Dozvoli“</span></div>
                 <div><b>3</b><span>Jedna poruka i radi</span></div>
               </div>
-              <p class="faint" style="margin:10px 0 0;font-size:.86rem">⏱️ Jednom, oko 10 minuta. <b>Radi se sa računara</b>, ne sa telefona. Do tada Jobseeker radi normalno: oglase dodaješ ručno.</p>
-              <p class="ag-phone">📱 Na telefonu si? Otvori ovu stranu kasnije na računaru: jobseeker.aleks-lukovic.workers.dev/agent</p>
+              <p class="lead">Jednom, oko 10 minuta. <b>Radi se sa računara</b>, ne sa telefona. Do tada Jobseeker radi normalno: oglase dodaješ ručno.</p>
+              <p class="ag-phone">Na telefonu si? Otvori ovu stranu kasnije na računaru: jobseeker.aleks-lukovic.workers.dev/agent</p>
             </div>
           )}
           <div class="panel">
-            <div class="panel-head"><h3>Poveži svoj AI</h3>{st.agents.length ? <span class="vz-h vz-ok">radi</span> : st.connected ? <span class="vz-h vz-warn"><span class="vz-i">!</span>još jedan korak</span> : <span class="vz-h vz-warn"><span class="vz-i">!</span>nije povezano</span>}</div>
+            <div class="panel-head"><h3>Poveži svoj AI</h3>{st.agents.length ? <span class="tag"><Icon n="ok" />radi</span> : <span class="tag"><span class="reddot"></span>{st.connected ? 'još jedan korak' : 'nije povezano'}</span>}</div>
             {!st.connected && (
               <div class="ag-pick">
                 <a href="/agent?ai=claude" class={ai !== 'chatgpt' ? 'on' : ''}><b>Claude</b><span>Preporučeno: radi i sa telefona, sam se pokreće svako jutro.</span></a>
@@ -116,78 +129,78 @@ agentRoutes.get('/agent', async (c) => {
               </div>
             )}
             <ConnectAI origin={new URL(c.req.url).origin} ai={ai} st={st} />
-            <div class="inline-actions" style="margin-top:12px"><a href="/search" class="btn btn-line btn-sm">Kriterijumi pretrage →</a><a href="/platforms" class="btn btn-line btn-sm">Platforme →</a><a href="/agent/log" class="btn btn-line btn-sm">Dnevnik agenta →</a></div>
+            <div class="inline-actions" style="margin-top:12px"><a href="/search" class="btn btn-line btn-sm">Grupe pretrage</a><a href="/platforms" class="btn btn-line btn-sm">Platforme</a><a href="/agent/log" class="btn btn-line btn-sm">Dnevnik agenta</a></div>
           </div>
           <details class="panel ag-adv"><summary class="panel-sum">Napredno: lični link za AI</summary><McpPanel link={mcpLink} tester /></details>
         </div>
       </Layout>,
     );
   }
-  const { results: recent } = await c.env.DB.prepare('SELECT * FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 8').all<RunRow>();
+  const { results: recent } = await c.env.DB.prepare('SELECT * FROM agent_runs ORDER BY started_at DESC, id DESC LIMIT 24').all<RunRow>();
   const lessons = (await c.env.DB.prepare("SELECT value FROM app_settings WHERE key = 'lessons'").first<{ value: string }>())?.value ?? '';
   const runs = recent ?? [];
   const last = runs[0];
-  const ago = last ? agoText(last.started_at) : null;
-  const week = runs.filter((r) => Date.now() - Date.parse(r.started_at.replace(' ', 'T') + (r.started_at.includes('Z') ? '' : 'Z')) < 7 * 864e5);
-  const sum = (k: 'added' | 'updated' | 'drafts' | 'closed') => week.reduce((n, r) => n + (Number(r[k]) || 0), 0);
+  const today = todayISO();
+  const monday = addDaysISO(today, -((new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7));
+  const perDay = new Map<string, number>();
+  for (const r of runs) { const d = belgradeDayOf(r.started_at); if (d && d >= monday) perDay.set(d, (perDay.get(d) ?? 0) + (Number(r.added) || 0)); }
+  const week = ['pon', 'uto', 'sre', 'čet', 'pet', 'sub', 'ned'].map((l, i) => { const d = addDaysISO(monday, i); return { l, d, n: perDay.get(d) }; }).filter((x, i) => i < 5 || x.n != null);
+  const added = week.reduce((s, x) => s + (x.n ?? 0), 0), top = Math.max(1, ...week.map((x) => x.n ?? 0));
+  const { results: stuck } = await c.env.DB.prepare("SELECT name, last_result FROM platforms WHERE in_search = 1 AND last_result IN ('login','error') ORDER BY last_result DESC, name LIMIT 3").all<{ name: string; last_result: string }>();
+  const stale = !!last && Date.now() - Date.parse(runIso(last.started_at)) > 96 * 3600e3;
   const firstLines = (md: string | null) => (md ?? '').split('\n').filter((l) => l.trim() && !/^\*\*Brza Gmail provera\*\*/.test(l.trim())).slice(0, 4).join('\n');
   return c.html(
     <Layout title="Agent" active="agent" user={user}>
-      <Topbar crumb={<><b>Agent</b></>} />
-      <div class="content dz mt">
-        <header class="dz-hero">
-          <div class="dz-hero-t">
-            <div class="dz-date">Agent · pokretanje</div>
-            <h1>{last ? `Agent je radio ${ago}` : 'Agent još nije radio'}</h1>
-            <p class="dz-lede">Veliki agent radi sam: na MacBooku utorkom i četvrtkom u 7:43, u cloudu ponedeljkom, sredom i petkom u 7:20. Sledeće pokretanje: <b>{nextRun()}</b>. Nikad ne šalje mejlove, ne klikće Apply i ne popunjava formulare.</p>
-          </div>
-          <a href="/agent/log" class={`dz-agent${last && Date.now() - Date.parse(last.started_at.replace(' ', 'T') + 'Z') > 36 * 3600e3 ? ' stale' : ''}`}><span class="dz-dot" aria-hidden="true"></span><span>Dnevnik · <b>{runs.length ? `${week.length} ${week.length === 1 ? 'pokretanje' : 'pokretanja'} ove nedelje` : 'prazan'}</b></span></a>
-        </header>
-        {last && (
-          <section class="dz-next k-review ag-last">
-            <div class="dz-next-l">
-              <span class="dz-next-k">Poslednje pokretanje · {fmtDateTime(last.started_at)}</span>
-              <div class="ag-nums">
-                <div><b>{last.added}</b><span>novih oglasa</span></div>
-                <div><b>{last.updated}</b><span>promena</span></div>
-                <div><b>{last.drafts}</b><span>draftova</span></div>
-                <div><b>{last.closed}</b><span>zatvorenih</span></div>
-              </div>
-              {last.summary && <div class="prose ag-sum">{raw(renderMarkdown(firstLines(last.summary)))}</div>}
-            </div>
-            <div class="dz-next-a"><a href="/agent/log" class="btn btn-go">Ceo rezime →</a></div>
+      <div class="content">
+        <h1 class="vh">Agent, pokretanje</h1>
+        <div class="g12">
+          <section class="tus s7 ag-last">
+            <div class="ch"><h2>{last ? `Radio je ${agoText(last.started_at)}` : 'Agent još nije radio'}</h2><span>sledeće: {nextRun()}</span></div>
+            {last ? <Nums r={{ added: last.added || 0, updated: last.updated || 0, drafts: last.drafts || 0, closed: last.closed || 0 }} /> : <p>Čim prvi put radi, ovde vidiš šta je našao i promenio.</p>}
+            {last?.summary && <div class="prose ag-sum">{raw(renderMarkdown(firstLines(last.summary)))}</div>}
+            <div class="hero-actions"><a href="/agent/log" class="btn">Ceo rezime</a><a href="/jobs?col=review" class="btn btn-line">Pogledaj nove oglase</a></div>
           </section>
-        )}
-        <div class="mt-sec-h"><h2>Pokreni sada</h2><span class="faint">otvori zadatak u Claude-u pa klikni „Run now“</span></div>
-        <div class="ag-run">
-          {RUN_LINKS.map(([t, href, d], i) => (
-            <a href={href} target="_blank" rel="noopener noreferrer" class={`mt-tile ${i ? 't-answers' : ''}`}>
-              <span class="mt-ic">{raw(i ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>')}</span>
-              <span class="mt-tile-b"><span class="mt-tile-t">{i ? 'Par minuta · cloud' : '15–40 min · MacBook'}</span><b class="ag-t">{t} ↗</b><span class="mt-tile-s ag-d">{d}</span></span>
-            </a>
-          ))}
-        </div>
-        <div class="mt-sec-h"><h2>Ove nedelje</h2><span class="faint">{week.length} {week.length === 1 ? 'pokretanje' : 'pokretanja'}</span></div>
-        <div class="as-kpi">
-          <div><b>{sum('added')}</b><span>novih oglasa</span></div>
-          <div><b>{sum('updated')}</b><span>promena statusa</span></div>
-          <div><b>{sum('drafts')}</b><span>draftova u Gmail-u</span></div>
-          <div><b>{sum('closed')}</b><span>zatvorenih oglasa</span></div>
-        </div>
-        <div class="mt-sec-h"><h2>Lekcije</h2><span class="faint">šta je agent naučio iz ishoda prijava; čita ih na početku svakog pokretanja</span></div>
-        <form method="post" action="/agent/lessons" class="panel lessons-box" data-full>
-          <textarea name="lessons" placeholder="Još nema lekcija. Agent ih dodaje kad stigne odbijenica, poziv ili ponuda. Možeš i sam da upišeš pravilo, jedan red po lekciji.">{lessons}</textarea>
-          <div class="inline-actions" style="margin-top:8px"><button class="btn btn-line btn-sm" type="submit">Sačuvaj lekcije</button><span class="faint" style="font-size:.8rem">Čuva se najviše 40 najnovijih redova.</span></div>
-        </form>
-        <div class="mt-sec-h"><h2>Šta radi sam</h2></div>
-        <div class="ag-does">
-          {[
-            ['Gmail', 'Čita mejlove i ažurira statuse, intervjue, testove, kontakte i prepisku.'],
-            ['Provera', 'Ponovo proverava otvorene oglase i izbacuje zatvorene.'],
-            ['Pretraga', 'Traži nove oglase po grupama pretrage i upisuje samo žive i proverene.'],
-            ['Paketi', 'Za oglase sa ocenom 7+ pravi paket i prilagođen CV, a CV i na tvoj zahtev.'],
-            ['Draftovi', 'Piše follow-up poruke i Gmail draftove za odgovore na odbijenice.'],
-          ].map(([k, d]) => <div class="ag-do"><b>{k}</b><span>{d}</span></div>)}
+          <section class="panel s5">
+            <div class="ch"><h2>Novi oglasi ove nedelje</h2><span class="tag">{added}</span></div>
+            <div class="week">
+              {week.map((x) => <div class="wd5"><div class="tube">{x.n != null && <i class={x.d === today ? 'k' : ''} style={`height:${Math.max(24, Math.round((x.n / top) * 100))}%`}>{x.n}</i>}</div><b>{x.l}</b></div>)}
+            </div>
+          </section>
+          <section class="panel s7">
+            <div class="ch"><h2>Pokreni sada</h2><span class="faint">otvori pa klikni „Run now“</span></div>
+            <div class="rows">
+              {RUN_LINKS.map(([ic, t, href, d]) => <a href={href} target="_blank" rel="noopener noreferrer" class="row"><span class="ric"><Icon n={ic} /></span><span class="rt"><b>{t}</b><span>{d}</span></span><span class="btn btn-sm"><span class="lb">Otvori</span><span class="ar"><Icon n="desno" /></span></span></a>)}
+            </div>
+          </section>
+          <section class="panel s5 ag-att">
+            <div class="ch"><h2>Traži tvoju pažnju</h2></div>
+            <div class="rows">
+              {stale && <a href="/veze" class="row"><span class="ric"><Icon n="agent" /><span class="reddot"></span></span><span class="rt"><b>Agent dugo nije radio</b><span>Pokreni ga ručno ili proveri raspored u Claude-u.</span></span></a>}
+              {(stuck ?? []).map((p) => <a href="/platforms" class="row"><span class="ric"><Icon n="link" /><span class="reddot"></span></span><span class="rt"><b>{p.name}</b><span>{p.last_result === 'login' ? 'Traži da se ponovo prijaviš.' : 'Poslednja provera je javila grešku.'}</span></span></a>)}
+              {!stale && !(stuck ?? []).length && <p class="quiet">Ništa. Sve platforme i veze rade.</p>}
+            </div>
+            <p class="ag-never">Agent nikad ne šalje mejlove, ne klikće Apply i ne popunjava formulare. To uvek radiš ti.</p>
+          </section>
+          <section class="panel s7">
+            <div class="ch"><h2>Lekcije</h2></div>
+            <p class="lead">Šta je agent naučio iz ishoda prijava. Čita ih na početku svakog pokretanja.</p>
+            <form method="post" action="/agent/lessons" class="lessons-box" data-full>
+              <textarea name="lessons" rows={7} aria-label="Lekcije" placeholder="Još nema lekcija. Agent ih dodaje kad stigne odbijenica, poziv ili ponuda. Možeš i sam da upišeš pravilo, jedan red po lekciji.">{lessons}</textarea>
+              <div class="form-l"><button class="btn btn-sm" type="submit">Sačuvaj lekcije</button><span class="faint">Čuva se najviše 40 najnovijih redova.</span></div>
+            </form>
+          </section>
+          <section class="panel s5">
+            <div class="ch"><h2>Šta radi sam</h2></div>
+            <dl class="kvl">
+              {[
+                ['Gmail', 'Čita mejlove i ažurira statuse, intervjue, testove, kontakte i prepisku.'],
+                ['Provera', 'Ponovo proverava otvorene oglase i izbacuje zatvorene.'],
+                ['Pretraga', 'Traži nove oglase po grupama i upisuje samo žive i proverene.'],
+                ['Prijave', 'Za oglase sa ocenom 7 i više sprema CV, pismo i odgovore.'],
+                ['Nacrti', 'Piše podsetnike i odgovore na odbijenice. Šalješ ih ti.'],
+              ].map(([k, d]) => <div><dt>{k}</dt><dd>{d}</dd></div>)}
+            </dl>
+          </section>
         </div>
       </div>
     </Layout>,
@@ -220,37 +233,30 @@ agentRoutes.get('/agent/log', async (c) => {
   };
   return c.html(
     <Layout title="Dnevnik agenta" active="agent" user={user}>
-      <Topbar crumb={<><a href="/agent">Agent</a> / <b>Dnevnik</b></>} />
-      <div class="content dz mt">
-        <header class="dz-hero">
-          <div class="dz-hero-t">
-            <div class="dz-date">Agent · dnevnik</div>
-            <h1>{runs.length ? `${tot.added} novih oglasa, ${tot.updated} promena` : 'Agent još nije radio'}</h1>
-            <p class="dz-lede">{runs.length ? `U ${runs.length} ${runs.length === 1 ? 'poslednjem pokretanju' : 'poslednjih pokretanja'} agent je pripremio i ${tot.drafts} ${tot.drafts === 1 ? 'draft' : 'draftova'}. Najnovije je na vrhu.` : 'Kad agent prvi put radi, ovde se vidi šta je našao, promenio i pripremio.'}</p>
-          </div>
-        </header>
+      <div class="content narrow">
+        <div class="page-head"><div><h1>Dnevnik agenta</h1><p class="sub">{runs.length ? `U ${plural(runs.length, 'poslednjem', 'poslednja', 'poslednjih')} ${runs.length} ${plural(runs.length, 'pokretanju', 'pokretanja', 'pokretanja')}: ${tot.added} ${plural(tot.added, 'nov oglas', 'nova oglasa', 'novih oglasa')}, ${tot.updated} ${plural(tot.updated, 'promena', 'promene', 'promena')} i ${tot.drafts} ${plural(tot.drafts, 'nacrt', 'nacrta', 'nacrta')}.` : 'Kad agent prvi put radi, ovde se vidi šta je našao, promenio i pripremio.'}</p></div></div>
         <div class="lg-tl">
           {[...days.entries()].map(([d, rs]) => (
             <section class="lg-day">
-              <div class="lg-day-h"><span class="lg-dot"></span>{dayLabel(d)}<span class="faint">{rs.length > 1 ? `${rs.length} pokretanja` : ''}</span></div>
+              <h2 class="lg-day-h">{dayLabel(d)}</h2>
               {rs.map((r) => {
                 const quick = /^\s*\*\*Brza Gmail provera/.test(r.summary ?? '');
                 return (
                   <article class="lg-run">
                     <div class="lg-run-h">
-                      <span class="mono">{fmtDateTime(r.started_at).split(' ').pop()}</span>
-                      <span class={`lg-kind ${quick ? 'q' : ''}`}>{quick ? 'Brza Gmail provera' : 'Jutarnji agent'}</span>
+                      <span class="ric"><Icon n={quick ? 'mejl' : 'agent'} /></span>
+                      <span class="rt"><b>{quick ? 'Brza Gmail provera' : 'Veliki agent'}</b><span>u {saidWhen(runIso(r.started_at)).split(' ').pop()}</span></span>
                       <span class="lg-nums">
                         {r.added ? <span><b>{r.added}</b> novih</span> : null}
                         {r.updated ? <span><b>{r.updated}</b> promena</span> : null}
-                        {r.drafts ? <span><b>{r.drafts}</b> draftova</span> : null}
+                        {r.drafts ? <span><b>{r.drafts}</b> nacrta</span> : null}
                         {r.closed ? <span><b>{r.closed}</b> zatvorenih</span> : null}
                         {!r.added && !r.updated && !r.drafts && !r.closed ? <span class="faint">bez promena</span> : null}
                       </span>
                     </div>
                     {r.summary && (
                       <details class="lg-sum" open={r === runs[0]}>
-                        <summary>Rezime</summary>
+                        <summary class="fold">Rezime</summary>
                         <div class="prose" style="padding:0">{raw(renderMarkdown(r.summary))}</div>
                       </details>
                     )}
@@ -266,7 +272,7 @@ agentRoutes.get('/agent/log', async (c) => {
             </section>
           ))}
         </div>
-        {more && <a href="/agent/log?all=1" class="btn btn-line btn-sm" style="align-self:flex-start">Prikaži starija pokretanja</a>}
+        {more && <a href="/agent/log?all=1" class="btn btn-sm" style="align-self:flex-start">Prikaži starija pokretanja</a>}
       </div>
     </Layout>,
   );

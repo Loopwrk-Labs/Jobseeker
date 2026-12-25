@@ -403,19 +403,19 @@
       var mine = res[sel];
 
       // 1) Veliki odgovor
-      var ans = '<div class="ca-k">' + (offer ? "Tvoja ponuda, na ruke" : "Na ruke") + " · " + MODE_LABEL[sel] + "</div>" +
+      var ans = '<div class="ca-k">' + (offer ? "Tvoja ponuda, na ruke" : "Na ruke") + ", " + MODE_LABEL[sel].toLowerCase() + "</div>" +
         '<div class="ca-v">' + fmt(mine.net / ro, other) + ' <span>mesečno</span></div>' +
-        '<div class="ca-s">' + fmt(mine.net, "RSD") + " · " + fmt(mine.net * 12 / ro, other) + " godišnje</div>";
+        '<div class="ca-s">' + fmt(mine.net, "RSD") + " mesečno, " + fmt(mine.net * 12 / ro, other) + " godišnje</div>";
       if (offer && offerCost > 0) {
         var theirNet = calcMode(sel, offerCost, o).net;
         var d = mine.net - theirNet;
-        ans += '<div class="ca-cmp">' + (offer.estimate ? "Gornja granica tržišta" : "Oglas") + ': <b>' + fmt(theirNet / ro, other) + "</b> na ruke · tvoja ponuda " + (d >= 0 ? "+" : "") + fmt(d / ro, other) + " (" + (d >= 0 ? "+" : "") + (theirNet > 0 ? Math.round((mine.net / theirNet - 1) * 100) : 0) + "%)</div>";
+        ans += '<div class="ca-cmp">' + (offer.estimate ? "Gornja granica tržišta" : "Oglas") + ': <b>' + fmt(theirNet / ro, other) + "</b> na ruke, tvoja ponuda " + (d >= 0 ? "+" : "") + fmt(d / ro, other) + " (" + (d >= 0 ? "+" : "") + (theirNet > 0 ? Math.round((mine.net / theirNet - 1) * 100) : 0) + "%)</div>";
       }
       if (sel === "pausal" && mine.overLimit) ans += '<div class="ca-warn">Iznad limita za paušal (' + fmt(P.pausalLimit, "RSD") + " godišnje). Paušal radi do ≈ " + fmt(P.pausalLimit / 12 / ro, other) + " mesečno.</div>";
       $("calcAnswer").innerHTML = ans;
 
       // 2) Kartice: isti trošak firme u svih pet oblika
-      $("cardsHead").innerHTML = "Isti trošak firme (" + fmt(cost / ro, other) + " mesečno) u svakom obliku: koliko ti ostaje <span class=\"faint\">· klik bira oblik</span>";
+      $("cardsHead").innerHTML = "Isti trošak firme (" + fmt(cost / ro, other) + " mesečno) u svakom obliku: koliko ti ostaje <span class=\"faint\">klik bira oblik</span>";
       $("calcCards").innerHTML = cardsHtml(res, sel, best, other, ro, true);
 
       // 3) Kako je izračunato

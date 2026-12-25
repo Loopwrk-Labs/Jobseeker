@@ -30,7 +30,7 @@ spatialRoutes.get('/how/spatial', (c) => {
       <div class="arch" id="arch">
         <header class="arch-head">
           <div class="arch-story" aria-live="polite">
-            <div class="dz-date" id="arch-k">Spatial Architecture</div>
+            <div id="arch-k">Spatial Architecture</div>
             <h1 id="arch-t">Jobseeker</h1>
             <p id="arch-d"></p>
             <div class="arch-who" id="arch-w"></div>
@@ -41,7 +41,7 @@ spatialRoutes.get('/how/spatial', (c) => {
           </div>
         </header>
         <div class="panel flush arch-stage">
-          <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+          
           <div class="arch-scroll" id="arch-stage">
             <canvas id="arch-c" tabindex={0} role="img" aria-label="Slojevi Jobseeker-a: funkcije, agenti, alati, pravila, podaci i spoljni servisi"></canvas>
             <p class="arch-fail" id="arch-fail" hidden>Mapa nije učitana. Osveži stranu.</p>

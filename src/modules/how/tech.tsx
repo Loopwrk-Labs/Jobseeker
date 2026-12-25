@@ -1,4 +1,5 @@
 /** "Under the hood": the technical twin of /how, for Alex as product engineer (owner only, English). */
+import { Icon as IcN } from '../../views/icon';
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser } from '../../types';
@@ -10,10 +11,10 @@ export const howTechRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
 /** [icon, text]; text in `backticks` renders as code. */
 type Item = [string, string];
-interface Step { k: string; t: string; when: string; sys: Item[]; code: Item[]; where: [string, string][]; c: string }
+interface Step { k: string; t: string; when: string; sys: Item[]; code: Item[]; where: [string, string][] }
 
 const STEPS: Step[] = [
-  { k: 'req', t: 'Request & tenant', when: 'Every request', c: '#64748b',
+  { k: 'req', t: 'Request & tenant', when: 'Every request',
     sys: [
       ['cloud', 'One Hono app on Cloudflare Workers, Free plan: 10 ms CPU per request, so anything heavy goes to cron or a separate lazy request.'],
       ['key', '`loadUser` reads the `js_session` cookie and the session row from D1.'],
@@ -23,7 +24,7 @@ const STEPS: Step[] = [
     ],
     code: [['code', '`src/index.ts`: middleware chain and route mounting'], ['code', '`src/modules/auth/middleware`'], ['code', '`src/lib/tenant.ts`: `dbFor`, `allDbs`'], ['code', '`src/lib/i18n.ts`'], ['db', 'Tables: `users`, `sessions`, `i18n`']],
     where: [['All pages', '/settings']] },
-  { k: 'tenant', t: 'Accounts & databases', when: 'Once per tester', c: '#22b8cf',
+  { k: 'tenant', t: 'Accounts & databases', when: 'Once per tester',
     sys: [
       ['invite', 'An invite link creates a user bound to a free D1 slot. Testers never see the owner database.'],
       ['key', 'Passwords: PBKDF2-SHA256 with WebCrypto, 100k iterations. Lowered from 210k because it blew the Free plan CPU budget.'],
@@ -32,7 +33,7 @@ const STEPS: Step[] = [
     ],
     code: [['code', '`src/modules/users`, `src/modules/onboarding/routes.tsx`'], ['code', '`src/lib/password.ts`, `src/lib/migrate.ts`'], ['code', '`wrangler.toml`: `[[d1_databases]]` `DB`, `DB_U1`–`DB_U4`'], ['db', 'Tables: `invites`, `users`, `app_settings`']],
     where: [['Testers', '/users']] },
-  { k: 'morning', t: 'Morning agent', when: 'Weekday mornings', c: '#4f8cff',
+  { k: 'morning', t: 'Morning agent', when: 'Weekday mornings',
     sys: [
       ['bot', 'Two Claude scheduled tasks: MacBook with the built-in browser (Tue and Thu 7:43) and cloud without a browser (Mon, Wed and Fri 7:20). Both talk to the app only through the Jobseeker MCP connector.'],
       ['book', 'Starts with `read_rules`: criteria per search group, Procedure, profile and lessons, all stored in the database.'],
@@ -43,7 +44,7 @@ const STEPS: Step[] = [
     ],
     code: [['code', 'Prompt lives in the scheduled task; rules live in the database'], ['db', 'Tables: `jobs`, `job_events`, `platforms`, `agent_runs`, `excluded`']],
     where: [['Agent', '/agent'], ['Log', '/agent/log'], ['Procedure', '/procedure'], ['Platforms', '/platforms']] },
-  { k: 'mcp', t: 'Jobseeker MCP server', when: 'Every agent call', c: '#a77bff',
+  { k: 'mcp', t: 'Jobseeker MCP server', when: 'Every agent call',
     sys: [
       ['plug', 'JSON-RPC over `POST /mcp/<token>`. The token is `app_settings.mcp_token` of that database, so every database has its own link.'],
       ['list', '11 tools: `read_rules`, `list_jobs`, `is_known`, `add_job`, `update_job`, `close_job`, `exclude`, `platform_checked`, `add_lesson`, `log_run`, `sql`.'],
@@ -53,7 +54,7 @@ const STEPS: Step[] = [
     ],
     code: [['code', '`src/modules/mcp/routes.ts`'], ['db', 'Tables: `jobs`, `job_events`, `excluded`, `platforms`, `agent_runs`, `app_settings`']],
     where: [['Connections', '/veze'], ['Agent', '/agent']] },
-  { k: 'gmail', t: 'Gmail agent', when: 'On demand (Run now)', c: '#f5a524',
+  { k: 'gmail', t: 'Gmail agent', when: 'On demand (Run now)',
     sys: [
       ['cloud', 'A Claude scheduled task in the cloud, on Sonnet 5.5, with the Gmail connector plus Jobseeker MCP.'],
       ['mail', 'Reads confirmations, invites, tests and rejections, then moves the job status and stage through `update_job`.'],
@@ -63,7 +64,7 @@ const STEPS: Step[] = [
     ],
     code: [['code', '`src/modules/emails`, `src/modules/rejections`, `src/modules/assessments`'], ['db', 'Tables: `emails`, `contacts`, `contact_events`, `interviews`, `assessments`, `rejections`']],
     where: [['Calendar', '/calendar'], ['Tests', '/tests'], ['Contacts', '/contacts']] },
-  { k: 'cron', t: 'Cron every 15 min', when: '*/15 * * * *', c: '#e8590c',
+  { k: 'cron', t: 'Cron every 15 min', when: '*/15 * * * *',
     sys: [
       ['clock', 'One cron trigger loops over all databases.'],
       ['bell', '`runNotifications`: Web Push (VAPID) for status changes, interview reminders and the morning digest after 8:00 Belgrade time.'],
@@ -73,7 +74,7 @@ const STEPS: Step[] = [
     ],
     code: [['code', '`scheduled()` in `src/index.ts`'], ['code', '`src/modules/push/service.ts`, `src/modules/health/service.ts`'], ['code', '`src/lib/ml.ts`, `src/lib/atsTick.ts`, `src/lib/ats.ts`'], ['db', 'Tables: `push_subscriptions`, `ml_vectors`, `jobs`']],
     where: [['Taste model', '/ml']] },
-  { k: 'ui', t: 'UI layer', when: 'Every page view', c: '#c2255c',
+  { k: 'ui', t: 'UI layer', when: 'Every page view',
     sys: [
       ['layers', 'Server-rendered Hono JSX, no SPA framework. Small vanilla scripts in `public/` (Kanban drag, dropdowns, Excel-style filters).'],
       ['clock', 'Heavy panels load lazily (“What the market wants” via `/market/panel`), so the main request stays inside the CPU budget.'],
@@ -82,7 +83,7 @@ const STEPS: Step[] = [
     ],
     code: [['code', '`src/views/layout.tsx`, `src/modules/*/routes.tsx`'], ['code', '`public/jobseeker.css`, `public/*.js`'], ['code', '`src/lib/cvpdf.ts`, `public/cvpdf.js`, `src/lib/market.ts`']],
     where: [['Today', '/'], ['Jobs', '/jobs'], ['CV & materials', '/materials']] },
-  { k: 'public', t: 'Public entry points', when: 'Without a session', c: '#2b8a3e',
+  { k: 'public', t: 'Public entry points', when: 'Without a session',
     sys: [
       ['link', '`/cv/<token>`: shareable CV, random 22-char token, every open logged, can be switched off.'],
       ['cal', '`/calendar.ics?t=`: calendar feed protected by `ics_token`, subscribed from a phone or Google Calendar.'],
@@ -92,7 +93,7 @@ const STEPS: Step[] = [
     ],
     code: [['code', '`PUBLIC_PATHS` and the token probe in `src/index.ts`'], ['code', '`src/modules/cv`, `src/modules/calendar`, `src/modules/fathom`, `/share` in `src/modules/jobs/routes.tsx`'], ['db', 'Tables: `cv_links`, `cv_views`, `recordings`']],
     where: [['Share setup', '/share/setup']] },
-  { k: 'ship', t: 'Deploy & migrations', when: 'On every push', c: '#0ea5e9',
+  { k: 'ship', t: 'Deploy & migrations', when: 'On every push',
     sys: [
       ['git', 'Push to `main` = deploy through Workers Builds.'],
       ['db', 'Production and preview D1: migrations by hand (the SQL plus `INSERT INTO d1_migrations`).'],
@@ -123,19 +124,12 @@ howTechRoutes.get('/how/tech', (c) => {
     <Layout title="Under the hood" active="how" user={user}>
       <Topbar crumb={<><a href="/how">Kako radi</a> / <b>Under the hood</b></>} />
       {raw('<!--noi18n-->')}
-      <div class="content dz mt">
-        <header class="dz-hero">
-          <div class="dz-hero-t">
-            <div class="dz-date">Under the hood</div>
-            <h1>From request to deploy, in 9 steps</h1>
-            <p class="dz-lede">How Jobseeker is built: one Worker, one D1 database per user, two Claude agents over MCP and a cron that does the heavy lifting. Click a step to see what happens and where it lives in the code.</p>
-          </div>
-        </header>
-        <div class="hw-legend"><span><i class="a"></i>what happens</span><span><i class="y"></i>where in code</span></div>
+      <div class="content">
+        <div class="page-head"><div><h1>From request to deploy, in 9 steps</h1><p class="sub">How Jobseeker is built: one Worker, one D1 database per user, two Claude agents over MCP and a cron that does the heavy lifting. Click a step to see what happens and where it lives in the code.</p></div></div>
         <ol class="hw-flow" role="tablist">
           {STEPS.map((s, i) => (
             <li>
-              <button type="button" class={`hw-node${i === 0 ? ' on' : ''}`} data-k={s.k} style={`--c:${s.c}`} role="tab" aria-selected={i === 0 ? 'true' : 'false'}>
+              <button type="button" class={`hw-node${i === 0 ? ' on' : ''}`} data-k={s.k} role="tab" aria-selected={i === 0 ? 'true' : 'false'}>
                 <span class="hw-n">{i + 1}</span>
                 <span class="hw-t">{s.t}</span>
                 <span class="hw-w">{s.when}</span>
@@ -144,24 +138,24 @@ howTechRoutes.get('/how/tech', (c) => {
           ))}
         </ol>
         {STEPS.map((s, i) => (
-          <section class="hw-card" data-k={s.k} hidden={i !== 0} style={`--c:${s.c}`} role="tabpanel">
+          <section class="hw-card" data-k={s.k} hidden={i !== 0} role="tabpanel">
             <div class="hw-head"><span class="hw-n">{i + 1}</span><h2>{s.t}</h2><span class="faint">{s.when}</span></div>
             <div class="hw-cols">
-              <div class="hw-col a"><div class="dz-h">What happens</div><ul class="hw-ul">{s.sys.map(([k, x]) => <li><Icon k={k} /><span>{rich(x)}</span></li>)}</ul></div>
-              <div class="hw-col y"><div class="dz-h">Where in code</div><ul class="hw-ul">{s.code.map(([k, x]) => <li><Icon k={k} /><span>{rich(x)}</span></li>)}</ul></div>
+              <div class="hw-col a"><h3>What happens</h3><ul class="hw-ul">{s.sys.map(([k, x]) => <li><Icon k={k} /><span>{rich(x)}</span></li>)}</ul></div>
+              <div class="hw-col y"><h3>Where in code</h3><ul class="hw-ul">{s.code.map(([k, x]) => <li><Icon k={k} /><span>{rich(x)}</span></li>)}</ul></div>
             </div>
-            {s.where.length > 0 && <div class="hw-where"><span class="faint">In the app:</span>{s.where.map(([l, h]) => <a href={h} class="btn btn-line btn-sm">{l} →</a>)}</div>}
+            {s.where.length > 0 && <div class="hw-where"><span class="faint">In the app:</span>{s.where.map(([l, h]) => <a href={h} class="btn btn-line btn-sm">{l}</a>)}</div>}
             <div class="hw-nav">
-              {i > 0 && <button type="button" class="btn btn-line btn-sm" data-go={STEPS[i - 1].k}>← {STEPS[i - 1].t}</button>}
-              {i < STEPS.length - 1 && <button type="button" class="btn btn-go btn-sm" data-go={STEPS[i + 1].k} style="margin-left:auto">{STEPS[i + 1].t} →</button>}
+              {i > 0 && <button type="button" class="btn btn-line btn-sm" data-go={STEPS[i - 1].k}><IcN n="levo" />{STEPS[i - 1].t}</button>}
+              {i < STEPS.length - 1 && <button type="button" class="btn btn-go btn-sm" data-go={STEPS[i + 1].k} style="margin-left:auto">{STEPS[i + 1].t}<IcN n="des" /></button>}
             </div>
           </section>
         ))}
-        <div class="mt-sec-h"><h2>Around it</h2><span class="faint">constraints every part of the system respects</span></div>
+        <div class="ch mt-sec"><h2>Around it</h2><span class="faint">constraints every part of the system respects</span></div>
         <div class="hw-tools">
           {AROUND.map(([k, t, d, h]) => h === '#' ? <div class="hw-tool"><Icon k={k} /><b>{t}</b><span class="faint">{d}</span></div> : <a href={h} class="hw-tool"><Icon k={k} /><b>{t}</b><span class="faint">{d}</span></a>)}
         </div>
-        <p class="faint" style="font-size:.84rem;margin:0">The user-facing version of this flow is on <a href="/how">How it works</a>.</p>
+        <p class="faint" style="margin:0">The user-facing version of this flow is on <a href="/how">How it works</a>.</p>
       </div>
       {raw('<!--/noi18n-->')}
       {raw(`<script>(function(){function show(k){document.querySelectorAll('.hw-node').forEach(function(b){var on=b.dataset.k===k;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');});document.querySelectorAll('.hw-card').forEach(function(c){c.hidden=c.dataset.k!==k;});try{history.replaceState(null,'','#'+k)}catch(e){}}document.addEventListener('click',function(e){var b=e.target.closest('.hw-node,[data-go]');if(!b)return;show(b.dataset.k||b.dataset.go);});document.addEventListener('keydown',function(e){if(!/Arrow(Left|Right)/.test(e.key)||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;var n=[].slice.call(document.querySelectorAll('.hw-node'));var i=n.findIndex(function(b){return b.classList.contains('on')});i=Math.max(0,Math.min(n.length-1,i+(e.key==='ArrowRight'?1:-1)));show(n[i].dataset.k);});if(location.hash)show(location.hash.slice(1));})();</script>`)}

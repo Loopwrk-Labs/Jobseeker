@@ -105,15 +105,16 @@ platformRoutes.get('/platforms', async (c) => {
           <a href={tileHref('off', all.filter((p) => !p.in_search))} class={`pf-kpi${f === 'off' ? ' on' : ''}`}><b>{counts.off}</b><span>van pretrage</span></a>
           <a href="/platforms?f=all" class={`pf-kpi${f === 'all' ? ' on' : ''}`}><b>{counts.all}</b><span>sve platforme</span></a>
         </div>
-        <div class="faint pf-last">Poslednja provera agenta: {lastCheck ? fmtDateTime(lastCheck) : '—'}{f !== 'all' && <> · <a href="/platforms?f=all">prikaži sve</a></>}</div>
+        <div class="faint pf-last">Poslednja provera agenta: {lastCheck ? fmtDateTime(lastCheck) : '—'}{f !== 'all' && <>. <a href="/platforms?f=all">Prikaži sve</a></>}</div>
 
         {KINDS.map((kind) => {
           const rows = shown.filter((p) => p.kind === kind);
           if (!rows.length) return null;
           return (
             <section class="pf-group">
-              <h2 class="pf-h">{KIND_LABEL[kind]} <span class="faint">{rows.length}</span></h2>
-              <div class="panel flush table-wrap">
+              <div class="panel">
+              <div class="ch"><h2>{KIND_LABEL[kind]}</h2><span class="tag">{rows.length}</span></div>
+              <div class="table-wrap">
                 <table class="compact pf-table">
                   <thead>
                     <tr>
@@ -132,9 +133,9 @@ platformRoutes.get('/platforms', async (c) => {
                           <td class="pf-name">
                             <a href={`/platforms/${p.id}`} class="job-title">{p.name}</a>
                             {p.priority === 1 && <span class="pf-prio">glavni</span>}
-                            {href && <a class="host" href={href} target="_blank" rel="noopener noreferrer">{hostOf(href)} ↗</a>}
+                            {href && <a class="host" href={href} target="_blank" rel="noopener noreferrer">{hostOf(href)}</a>}
                             {p.notes && <div class="faint pf-note">{p.notes}</div>}
-                            {warn.map((w) => <div class="pf-alert">{w}</div>)}
+                            {warn.map((w) => <div class="pf-alert"><span class="reddot"></span>{w}</div>)}
                           </td>
                           <td><Dot tone={ACCOUNT_TONE[p.account]}>{ACCOUNT_LABEL[p.account]}</Dot></td>
                           <td>
@@ -159,7 +160,7 @@ platformRoutes.get('/platforms', async (c) => {
                             {p.last_checked_at ? (
                               <>
                                 {p.last_result && <Dot tone={RESULT_TONE[p.last_result]}>{RESULT_LABEL[p.last_result]}</Dot>}
-                                <div class="mono faint">{fmtDateTime(p.last_checked_at)}{p.last_found != null && ` · ${p.last_found} oglasa`}</div>
+                                <div class="faint">{fmtDateTime(p.last_checked_at)}{p.last_found != null && `, ${p.last_found} oglasa`}</div>
                                 {p.last_note && <div class="faint pf-note">{p.last_note}</div>}
                               </>
                             ) : <span class="faint">nikad</span>}
@@ -183,17 +184,18 @@ platformRoutes.get('/platforms', async (c) => {
                   </tbody>
                 </table>
               </div>
+              </div>
             </section>
           );
         })}
         {shown.length === 0 && <div class="panel faint">Ovde trenutno nema ničega.</div>}
 
-        <details class="panel" id="dodaj">
-          <summary><b>Dodaj platformu</b></summary>
+        <details class="panel more-p" id="dodaj">
+          <summary class="fold">Dodaj platformu</summary>
           <PlatformForm action="/platforms" submit="Dodaj" />
         </details>
 
-        <div class="panel faint pf-legend">
+        <div class="pf-legend">
           <b>Kako se čita:</b> <b>Nalog</b> je tvoj nalog na platformi. <b>Claude browser</b> je da li si ulogovan u browseru koji agent
           koristi; to menjaš ti, a agent stavlja „Sesija istekla“ kad naiđe na login. <b>Pristup agenta</b>: {ACCESSES.map((a) => `${ACCESS_LABEL[a]}: ${ACCESS_DESC[a]}`).join(' ')}
           {' '}<b>Učinak</b> je nađeno / prijavljeno / razgovori za oglase koje je agent vezao za tu platformu.
@@ -293,11 +295,11 @@ platformRoutes.get('/platforms/:id', async (c) => {
             <h1>{p.name}</h1>
             <div class="sub">
               {safeUrl(p.url) && <a href={safeUrl(p.url)!} target="_blank" rel="noopener noreferrer">{hostOf(p.url)} ↗</a>}
-              {' '}· {KIND_LABEL[p.kind]} · dodato {fmtDate(p.created_at)}
+              {' '}{KIND_LABEL[p.kind]}, dodato {fmtDate(p.created_at)}
             </div>
           </div>
         </div>
-        {warn.length > 0 && <div class="panel pf-attn">{warn.map((w) => <div class="pf-alert">{w}</div>)}</div>}
+        {warn.length > 0 && <div class="panel pf-attn">{warn.map((w) => <div class="pf-alert"><span class="reddot"></span>{w}</div>)}</div>}
         <div class="panel">
           <div class="panel-head"><h3>Podešavanja</h3></div>
           <PlatformForm p={p} action={`/platforms/${p.id}`} submit="Sačuvaj" />
@@ -313,16 +315,16 @@ platformRoutes.get('/platforms/:id', async (c) => {
             </p>
           ) : <p class="faint">Agent još nije zabeležio proveru ove platforme.</p>}
         </div>
-        <div class="panel flush table-wrap">
-          <div class="panel-head" style="padding:14px 16px 0"><h3>Oglasi sa ove platforme</h3></div>
-          <table class="compact">
+        <div class="panel">
+          <div class="panel-head"><h3>Oglasi sa ove platforme</h3></div>
+          <div class="table-wrap"><table class="tb">
             <tbody>
               {(results ?? []).length === 0 && <tr><td class="faint">Još nema oglasa vezanih za ovu platformu.</td></tr>}
               {(results ?? []).map((j) => (
-                <tr><td><a href={`/jobs/${j.id}`} class="job-title">{j.title}</a> <span class="faint" data-pii>· {j.company}</span></td><td class="mono faint">{fmtDate(j.found_at)}</td></tr>
+                <tr><td><a href={`/jobs/${j.id}`} class="job-title">{j.title}</a> <span class="faint" data-pii>{j.company}</span></td><td class="faint">{fmtDate(j.found_at)}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
         <form method="post" action={`/platforms/${p.id}/delete`} class="pf-del" data-confirm={`Obrisati ${p.name}? Oglasi ostaju, samo gube vezu sa platformom.`}>
           <button class="btn btn-line btn-sm" type="submit">Obriši platformu</button>

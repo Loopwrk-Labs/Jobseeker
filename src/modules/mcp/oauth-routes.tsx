@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env, SessionUser } from '../../types';
-import { BrandLogo } from '../../views/logo';
+import { Door } from '../../views/layout';
 import { allowedRedirect, issueCode, metadata, randomToken, tokenExchange } from './oauth';
 
 type Vars = { user: SessionUser | null };
@@ -43,28 +43,7 @@ function appName(redirect: string): string {
   return 'Tvoj AI';
 }
 
-function Page({ title, children }: { title: string; children: any }) {
-  return (
-    <html lang="sr">
-      <head>
-        <meta charset="utf-8" />
-        <title>{`Jobseeker · ${title}`}</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
-        <link rel="stylesheet" href="/style.css" />
-      </head>
-      <body>
-        <div class="login-wrap">
-          <div class="card">
-            <div class="wordmark-lg"><BrandLogo size="lg" /></div>
-            {children}
-          </div>
-        </div>
-      </body>
-    </html>
-  );
-}
+const Page = ({ title, children }: { title: string; children?: any }) => <Door title={title}><section class="door-card">{children}</section></Door>;
 
 function readParams(q: (k: string) => string | undefined) {
   return {
@@ -99,14 +78,14 @@ oauthRoutes.get('/oauth/authorize', async (c) => {
     '<!doctype html>' +
       (
         <Page title="Dozvoli vezu">
-          <h2 style="margin:.6rem 0 .3rem">{app} traži pristup tvom Jobseeker-u</h2>
-          <p class="faint" style="font-size:.92rem;line-height:1.5">
+          <h1>{app} traži pristup tvom Jobseekeru</h1>
+          <p class="lead">
             Prijavljen si kao <b>{user.name}</b>. {app} će moći da čita tvoja pravila pretrage i profil, upisuje nove oglase i ažurira prijave iz mejlova. Ne može da šalje mejlove ni prijave i ne vidi tuđe podatke.
           </p>
-          <form method="post" action="/oauth/authorize" style="margin-top:1rem">
+          <form method="post" action="/oauth/authorize">
             {Object.entries(p).map(([k, v]) => <input type="hidden" name={k} value={v} />)}
-            <button type="submit" name="decision" value="allow" class="btn btn-primary" style="width:100%">Dozvoli</button>
-            <button type="submit" name="decision" value="deny" class="btn btn-line" style="width:100%;margin-top:.5rem">Odbij</button>
+            <button type="submit" name="decision" value="allow" class="btn btn-go">Dozvoli</button>
+            <button type="submit" name="decision" value="deny" class="btn">Odbij</button>
           </form>
         </Page>
       ),

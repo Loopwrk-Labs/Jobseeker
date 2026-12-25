@@ -20,7 +20,7 @@
     "worker:atsTick": ["cron: ATS", "Upisuje poklapanje CV-a i oglasa za karticu na tabli."],
     "worker:mlTick": ["cron: ukus", "Uči iz oglasa koje biraš i izbacuješ."],
     "worker:runNotifications": ["cron: zvonce", "Intervjui, rokovi, novi oglasi i jutarnji pregled."],
-    "worker:expireFollowUps": ["cron: follow-up", "Gasi follow-up koji kasni više od 14 dana."],
+    "worker:expireFollowUps": ["cron: podsetnici", "Gasi podsetnik koji kasni više od 14 dana."],
 
     "tool:read_rules": ["read_rules", "Pravila, grupe i plan pretrage."],
     "tool:is_known": ["is_known", "Da li oglas već postoji ili je izbačen."],
@@ -72,7 +72,7 @@
     "external:workers-ai": ["Workers AI", "Besplatni modeli na Cloudflare-u."]
   },
   "steps": [
-    { "short": "Podešavanje", "title": "Prijava i podešavanje", "color": ["#9fb0c8", "#5b6b85"],
+    { "short": "Podešavanje", "title": "Prijava i podešavanje",
       "desc": "Jednom, na početku: dodaš CV, kažeš šta tražiš i povežeš svoj AI.", "who": "AI testera i Workers AI", "you": "Uvod u 6 koraka.",
       "subs": [
         { "name": "Poveži svoj AI", "desc": "Jedna rečenica u Claude-u ili ChatGPT-u i agenti su podešeni.", "use": ["orchestrator:tester-ai", "tool:agent_setup"] },
@@ -80,7 +80,7 @@
         { "name": "Uvod u 6 koraka", "desc": "CV, iskustvo, uslovi, šta tražiš, platforme, pregled.", "use": ["config:profile", "config:profile_facts", "config:groups", "config:seeds", "data:platforms"] },
         { "name": "Grupe pretrage", "desc": "Koje uloge i nivo agent traži i šta je tvrdi filter.", "use": ["tool:read_rules", "config:groups"] }
       ] },
-    { "short": "Oglas", "title": "Agent nađe oglas", "color": ["#22c3dc", "#0c7f96"],
+    { "short": "Oglas", "title": "Agent nađe oglas",
       "desc": "Pretražuje platforme po tvojim grupama, proverava da je oglas živ i upisuje samo nove.", "who": "Veliki Agent, cloud ili MacBook", "you": "Ništa.",
       "subs": [
         { "name": "Jutarnja pretraga", "desc": "Radnim danima: pravila, pretraga, upis, dnevnik.", "use": ["orchestrator:veliki-cloud", "orchestrator:veliki-macbook", "tool:read_rules", "tool:add_job", "tool:list_jobs", "tool:sql", "tool:check_jobs", "tool:log_run", "config:criteria", "config:procedure", "config:groups", "config:lessons", "data:jobs", "data:agent_runs", "external:web", "external:browser"] },
@@ -88,7 +88,7 @@
         { "name": "Bez duplikata", "desc": "Pre otvaranja proverava da li oglas već znaš ili si ga izbacio.", "use": ["orchestrator:veliki-cloud", "orchestrator:veliki-macbook", "tool:is_known", "data:jobs", "data:excluded"] },
         { "name": "Podeli oglas", "desc": "Oglas iz bilo koje aplikacije pošalješ u Jobseeker.", "use": ["orchestrator:veliki-cloud", "tool:update_job", "data:jobs"] }
       ] },
-    { "short": "Pregled", "title": "Ti pregledaš", "color": ["#5b9dff", "#2f6fd6"],
+    { "short": "Pregled", "title": "Ti pregledaš",
       "desc": "Novi oglasi čekaju na tabli, sa ocenom, rupama u CV-u i procenom ukusa.", "who": "Veliki Agent, cron i Workers AI", "you": "Prevučeš u „Spremno“ ili izbaciš sa razlogom.",
       "subs": [
         { "name": "Danas i tabla", "desc": "Šta je novo i šta je prvo na redu.", "use": ["data:jobs", "data:job_events"] },
@@ -96,7 +96,7 @@
         { "name": "Model ukusa", "desc": "Koliko oglas liči na ono što inače biraš.", "use": ["worker:mlTick", "agent:ai-refreshVectors", "external:workers-ai", "data:ml_vectors", "data:jobs", "data:excluded"] },
         { "name": "Izbaci + razlog", "desc": "Izbačeno se ne vraća, a razlog uči model.", "use": ["tool:exclude", "tool:close_job", "data:excluded", "data:jobs"] }
       ] },
-    { "short": "CV", "title": "Paket i prilagođen CV", "color": ["#ab80ff", "#7447d1"],
+    { "short": "CV", "title": "Paket i prilagođen CV",
       "desc": "Za oglase sa ocenom 7+ pravi CV i pismo, samo iz onoga što piše u profilu.", "who": "Mali i Veliki Agent", "you": "Pročitaš i po potrebi ispraviš.",
       "subs": [
         { "name": "Prilagođen CV", "desc": "CV u tvom dizajnu, prilagođen baš tom oglasu.", "use": ["orchestrator:mali", "orchestrator:veliki-cloud", "orchestrator:veliki-macbook", "tool:update_job", "tool:read_rules", "tool:cv_stats", "config:profile", "data:cv_versions", "data:jobs"] },
@@ -104,14 +104,14 @@
         { "name": "Šta tržište traži", "desc": "Ključne reči kroz sve oglase naspram tvog CV-a.", "use": ["data:jobs", "data:cv_versions"] },
         { "name": "Verzije CV-a", "desc": "Odziv po verziji, da se vidi koja prolazi.", "use": ["tool:cv_stats", "data:cv_versions", "data:rejections", "data:job_events"] }
       ] },
-    { "short": "Slanje", "title": "Ti pošalješ", "color": ["#2fcf8a", "#158055"],
+    { "short": "Slanje", "title": "Ti pošalješ",
       "desc": "Agent nikad ne šalje prijave, ne klikće Apply i ne popunjava forme.", "who": "niko, ovo je tvoj korak", "you": "Preuzmeš PDF ili pošalješ link ka CV-u.",
       "subs": [
         { "name": "PDF i link", "desc": "CV kao PDF ili kao link koji možeš da ugasiš.", "use": ["data:cv_versions", "data:jobs"] },
         { "name": "Ko je otvorio CV", "desc": "Svako otvaranje linka se beleži i stiže obaveštenje.", "use": ["data:job_events", "data:jobs", "data:push_subscriptions"] },
         { "name": "Poslato", "desc": "Prebaciš oglas i od tada se prati odgovor.", "use": ["data:jobs", "data:job_events"] }
       ] },
-    { "short": "Gmail", "title": "Gmail prati odgovor", "color": ["#f7ae2b", "#9a6400"],
+    { "short": "Gmail", "title": "Gmail prati odgovor",
       "desc": "Čita potvrde, pozive, testove i odbijenice i sam menja status oglasa.", "who": "Mali Agent", "you": "Čitaš mejl kao i inače.",
       "subs": [
         { "name": "Status iz mejla", "desc": "Mejl se upari sa oglasom i status se promeni.", "use": ["orchestrator:mali", "tool:gmail_query", "tool:match_email", "tool:record_email", "tool:check_jobs", "data:jobs", "data:job_events", "data:agent_runs", "external:gmail"] },
@@ -119,22 +119,22 @@
         { "name": "Odbijenice", "desc": "Upis odbijenice i Gmail nacrt odgovora.", "use": ["orchestrator:mali", "tool:record_email", "data:rejections", "external:gmail"] },
         { "name": "Kontakti", "desc": "Recruiteri i ljudi iz firmi, iz prepiske.", "use": ["orchestrator:mali", "tool:match_email", "tool:sql", "data:contacts"] }
       ] },
-    { "short": "Intervju", "title": "Test ili intervju", "color": ["#ff7a33", "#c2500a"],
-      "desc": "Kalendar, brief o firmi, vežbanje i snimak razgovora na jednom mestu.", "who": "Veliki Agent (brief), tvoj AI (vežbanje)", "you": "Vežbaš, uradiš, zapišeš kako je bilo.",
+    { "short": "Intervju", "title": "Test ili intervju",
+      "desc": "Kalendar, priprema o firmi, vežbanje i snimak razgovora na jednom mestu.", "who": "Veliki Agent (priprema), tvoj AI (vežbanje)", "you": "Vežbaš, uradiš, zapišeš kako je bilo.",
       "subs": [
-        { "name": "Kalendar i brief", "desc": "Termini sa briefom o firmi i sagovornicima.", "use": ["orchestrator:veliki-cloud", "orchestrator:veliki-macbook", "data:interviews", "data:job_events", "data:jobs", "worker:runNotifications"] },
+        { "name": "Kalendar i priprema", "desc": "Termini sa pripremom o firmi i sagovornicima.", "use": ["orchestrator:veliki-cloud", "orchestrator:veliki-macbook", "data:interviews", "data:job_events", "data:jobs", "worker:runNotifications"] },
         { "name": "Vežbaj intervju", "desc": "Claude glumi recruitera te firme i na kraju te oceni.", "use": ["data:interviews", "data:jobs"] },
         { "name": "Testovi", "desc": "Rokovi, rezultati i dokaz da je test urađen.", "use": ["data:jobs"] },
         { "name": "Fathom snimci", "desc": "Snimak se sam veže za intervju.", "use": ["data:interview_feedback", "data:interviews", "data:contacts"] }
       ] },
-    { "short": "Follow-up", "title": "Follow-up", "color": ["#f4508c", "#c2255c"],
+    { "short": "Podsetnik", "title": "Podsetnik",
       "desc": "Kad nema odgovora oko 10 dana, poruka te čeka na oglasu.", "who": "Mali i Veliki Agent, cron", "you": "Kopiraš, pošalješ i klikneš „Poslao sam“.",
       "subs": [
         { "name": "Poruka spremna", "desc": "Tekst, kanal i naslov, spremni za kopiranje.", "use": ["orchestrator:mali", "orchestrator:veliki-cloud", "orchestrator:veliki-macbook", "tool:update_job", "data:jobs"] },
         { "name": "Podsetnik", "desc": "Zvonce na telefonu i u aplikaciji.", "use": ["worker:runNotifications", "data:push_subscriptions", "data:job_events", "data:jobs"] },
-        { "name": "Stari se gase", "desc": "Posle 14 dana kašnjenja follow-up se sam skloni.", "use": ["worker:expireFollowUps", "data:jobs", "data:job_events"] }
+        { "name": "Stari se gase", "desc": "Posle 14 dana kašnjenja podsetnik se sam skloni.", "use": ["worker:expireFollowUps", "data:jobs", "data:job_events"] }
       ] },
-    { "short": "Ishod", "title": "Ishod", "color": ["#62d153", "#2b7a2f"],
+    { "short": "Ishod", "title": "Ishod",
       "desc": "Svaki ishod postane lekcija koju agent pročita na početku sledećeg pokretanja.", "who": "Mali Agent", "you": "Gledaš statistiku i ponudu pretvoriš u neto.",
       "subs": [
         { "name": "Lekcije", "desc": "Posle odbijenice, poziva ili ponude.", "use": ["orchestrator:mali", "tool:add_lesson", "tool:read_rules", "config:lessons"] },
@@ -142,7 +142,7 @@
         { "name": "Učinak agenata", "desc": "Koji agent i platforma donose oglase.", "use": ["data:agent_runs", "data:platform_checks", "data:platforms", "data:jobs"] },
         { "name": "Kalkulator plate", "desc": "Bruto u neto i ponuda u dinarima. Radi bez agenata.", "use": [] }
       ] },
-    { "short": "Svuda", "title": "Uvek uz tebe", "color": ["#f4f3f1", "#141413"],
+    { "short": "Svuda", "title": "Uvek uz tebe",
       "desc": "Stvari koje rade kroz ceo tok, na svakoj strani.", "who": "aplikacija", "you": "Uključiš šta ti treba.",
       "subs": [
         { "name": "Notifikacije", "desc": "Intervju, odbijenica, ponuda, novi oglasi.", "use": ["worker:runNotifications", "data:push_subscriptions"] },

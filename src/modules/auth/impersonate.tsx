@@ -3,6 +3,7 @@
 // - Nikad (ni sa izmenama): lozinka, novi MCP link, OAuth, okidači agenata, push na ovom uređaju, Korisnici.
 // - Sesija ističe za 1 h; „Izađi“ vraća u vlasnikovu sesiju. Svaki ulazak se beleži u admin_access
 //   (vidi samo vlasnik, na stranici Korisnici). Tester to ne vidi (Alex, 15.12.).
+import { Icon } from '../../views/icon';
 import { Hono, type MiddlewareHandler } from 'hono';
 import type { Env, SessionUser } from '../../types';
 import { createImpersonation, getSessionCookie, setImpersonationCookie, setSessionCookie, clearSessionCookie } from './session';
@@ -84,14 +85,14 @@ impersonateRoutes.on(['GET', 'POST'], '/impersonate/exit', async (c) => {
 export const ImpBar = ({ user }: { user: SessionUser }) =>
   user.imp ? (
     <div class={`imp-bar${user.imp.edit ? ' edit' : ''}`} role="status">
-      <span>👁️ Gledaš kao <b data-pii>{user.name}</b> · {user.imp.edit ? 'izmene UKLJUČENE' : 'samo gledanje'}</span>
+      <span><Icon n="oko" />Gledaš kao <b data-pii>{user.name}</b>, {user.imp.edit ? 'izmene su uključene' : 'samo gledanje'}</span>
       <span class="imp-a">
         {!user.imp.edit && (
           <form method="post" action="/impersonate/edit" data-full onsubmit="return confirm('Uključiti izmene u tuđem nalogu do kraja ove sesije?')">
             <button type="submit" class="imp-btn">Uključi izmene</button>
           </form>
         )}
-        <form method="post" action="/impersonate/exit" data-full><button type="submit" class="imp-btn imp-exit">Izađi ✕</button></form>
+        <form method="post" action="/impersonate/exit" data-full><button type="submit" class="imp-btn imp-exit">Izađi</button></form>
       </span>
     </div>
   ) : null;

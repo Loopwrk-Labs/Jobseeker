@@ -13,14 +13,6 @@ export const AGENT_LABEL: Record<AgentKey, string> = {
   other: 'Ostali',
   unknown: 'Nepoznat',
 };
-export const AGENT_COLOR: Record<AgentKey, string> = {
-  cloud: '#4f8cff',
-  macbook: '#a970ff',
-  mali: '#f5a524',
-  other: '#2bb673',
-  unknown: '#9aa0a6',
-};
-
 /** Tool argument → known agent id, or null. */
 export function normAgent(v: unknown): Agent | null {
   const s = String(v ?? '').trim().toLowerCase();

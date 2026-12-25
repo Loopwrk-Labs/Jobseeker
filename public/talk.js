@@ -8,12 +8,13 @@
   if (!form) return;
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var ai = form.getAttribute('data-ai') === 'chatgpt' ? 'chatgpt' : 'claude';
+  var MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg>';
   var pop = null, rec = null, activeBtn = null;
 
   function stop() {
     if (rec) { try { rec.stop(); } catch (e) { /* already stopped */ } }
     rec = null;
-    if (activeBtn) { activeBtn.classList.remove('rec'); activeBtn.textContent = '🎙️ Pričaj'; }
+    if (activeBtn) { activeBtn.classList.remove('rec'); activeBtn.innerHTML = MIC + 'Pričaj'; }
   }
   function close() { stop(); if (pop) { pop.remove(); pop = null; } activeBtn = null; }
 
@@ -40,7 +41,7 @@
           clearInterval(watch); watch = null;
           var b = document.createElement('div');
           b.className = 'flash pe-updated';
-          b.innerHTML = '<span>✅ Tvoj AI je upisao izmenu u profil. </span><a class="btn btn-go btn-sm" href="/profile?edit=profile">Osveži i pogledaj</a>';
+          b.innerHTML = '<span>Tvoj AI je upisao izmenu u profil. </span><a class="btn btn-go btn-sm" href="/profile?edit=profile">Osveži i pogledaj</a>';
           form.parentNode.insertBefore(b, form);
           b.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
@@ -56,14 +57,14 @@
     pop = document.createElement('div');
     pop.className = 'pe-talkpop';
     pop.innerHTML =
-      '<div class="tp-h"><b>🎙️ ' + label.replace(/</g, '&lt;') + '</b><button type="button" class="pe-x" data-tp-close aria-label="Zatvori">×</button></div>' +
+      '<div class="tp-h"><b>' + label.replace(/</g, '&lt;') + '</b><button type="button" class="pe-x" data-tp-close aria-label="Zatvori"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
       '<p class="faint tp-hint">' + (SR ? 'Pričaj slobodno, na srpskom ili engleskom: šta radiš, rezultati sa brojevima, alati… Tekst se pojavljuje ispod i možeš da ga ispraviš.' : 'Ovaj browser ne prepoznaje govor. Ukucaj ili izdiktiraj (mikrofon na tastaturi telefona).') + '</p>' +
       '<textarea rows="5" class="tp-text" placeholder="Ovde se pojavljuje šta si rekao…"></textarea>' +
       '<div class="tp-a">' +
-      (SR ? '<button type="button" class="btn btn-line btn-sm" data-tp-rec>⏺ Snimaj ponovo</button>' : '') +
+      (SR ? '<button type="button" class="btn btn-line btn-sm" data-tp-rec>Snimaj ponovo</button>' : '') +
       '<span class="tp-sp"></span>' +
-      '<button type="button" class="btn btn-sm ' + (ai === 'claude' ? 'btn-go' : 'btn-line') + '" data-tp-send="claude">Pošalji u Claude →</button>' +
-      '<button type="button" class="btn btn-sm ' + (ai === 'chatgpt' ? 'btn-go' : 'btn-line') + '" data-tp-send="chatgpt">Pošalji u ChatGPT →</button>' +
+      '<button type="button" class="btn btn-sm ' + (ai === 'claude' ? 'btn-go' : 'btn-line') + '" data-tp-send="claude">Pošalji u Claude</button>' +
+      '<button type="button" class="btn btn-sm ' + (ai === 'chatgpt' ? 'btn-go' : 'btn-line') + '" data-tp-send="chatgpt">Pošalji u ChatGPT</button>' +
       '</div><p class="faint tp-foot">Otvara se tvoj AI sa upisanom porukom: pritisni Enter. Ide preko tvog naloga. Kad AI završi, ova strana to primeti sama.</p>';
     var sec = btn.closest('section') || btn.closest('.panel') || form;
     sec.appendChild(pop);
@@ -103,7 +104,7 @@
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') ta.placeholder = 'Mikrofon nije dozvoljen. Ukucaj tekst ili dozvoli mikrofon u browseru.';
       stop();
     };
-    rec.onend = function () { if (activeBtn) { activeBtn.classList.remove('rec'); activeBtn.textContent = '🎙️ Pričaj'; } rec = null; };
+    rec.onend = function () { if (activeBtn) { activeBtn.classList.remove('rec'); activeBtn.innerHTML = MIC + 'Pričaj'; } rec = null; };
     try { rec.start(); } catch (e) { return; }
     if (activeBtn) { activeBtn.classList.add('rec'); activeBtn.textContent = '⏹ Kraj'; }
   }

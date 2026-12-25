@@ -138,7 +138,7 @@ export function CalcPanel({ fx, offer, mode: modeIn = 'emp', compact = false, in
         </details>
 
         <details class="calc-sec">
-          <summary>Troškovi i isplata <span class="faint">· za ugovor; pamte se u ovom browseru</span></summary>
+          <summary>Troškovi i isplata <span class="faint">za ugovor, pamte se u ovom browseru</span></summary>
           <div class="form-grid three">
             <div class="field">
               <label for="channel">Način isplate</label>
@@ -177,14 +177,14 @@ export function CalcPanel({ fx, offer, mode: modeIn = 'emp', compact = false, in
         </details>
 
         <details class="calc-sec calc-rates">
-          <summary>Kursevi <span class="faint">· <span id="rateLine">{rateLine}</span></span></summary>
+          <summary>Kursevi <span class="faint"><span id="rateLine">{rateLine}</span></span></summary>
           <div class="form-grid three" style="margin-top:8px">
             <div class="field"><label for="rateEUR">EUR (RSD za 1)</label><input id="rateEUR" inputmode="decimal" /></div>
             <div class="field"><label for="rateUSD">USD</label><input id="rateUSD" inputmode="decimal" /></div>
             <div class="field"><label for="rateGBP">GBP</label><input id="rateGBP" inputmode="decimal" /></div>
           </div>
           <div class="form-actions">
-            <span class="faint" style="font-size:.78rem;margin-right:auto">Ručna izmena kursa važi dok je stranica otvorena.</span>
+            <span class="faint" style="font-size:.9rem;margin-right:auto">Ručna izmena kursa važi dok je stranica otvorena.</span>
             <button type="button" id="resetRates" class="btn btn-line btn-sm">Vrati kurs NBS</button>
           </div>
         </details>
@@ -199,8 +199,8 @@ export function OffersCompare({ jobs }: { jobs: CalcJobOption[] }) {
     <div id="offers" class="offers" data-jobs={JSON.stringify(jobs)}>
       <div class="offers-rows" id="offerRows"></div>
       <div class="offers-actions">
-        <button type="button" class="btn btn-line btn-sm" id="offerAdd">+ Dodaj ponudu</button>
-        <span class="faint" style="font-size:.78rem">Faktura se računa po obliku koji ti donosi najviše. Ponude se pamte u ovom browseru.</span>
+        <button type="button" class="btn btn-line btn-sm" id="offerAdd">Dodaj ponudu</button>
+        <span class="faint" style="font-size:.9rem">Faktura se računa po obliku koji ti donosi najviše. Ponude se pamte u ovom browseru.</span>
       </div>
       <div class="calc-cards" id="offerCards"></div>
     </div>

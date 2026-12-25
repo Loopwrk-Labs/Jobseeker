@@ -42,7 +42,7 @@ mlRoutes.get('/ml', async (c) => {
   const ok = c.req.query('ok');
   return c.html(
     <Layout title="Model ukusa" active="ml" user={user}>
-      <Topbar crumb={<><a href="/agent">Agent</a> / <b>Model ukusa</b></>} />
+      <Topbar right={<><a class="btn btn-sm" href="/excluded/reasons">Dopuni razloge{noReason?.n ? ` (${noReason.n})` : ''}</a><form method="post" action="/ml/refresh" data-full><button class="btn btn-go btn-sm" type="submit" data-busy="Učim…">Osveži sada</button></form></>} />
       <div class="content">
         {ok && <Flash>{ok === 'noai' ? 'Workers AI nije dostupan ovde.' : `Model osvežen: ${ok}.`}</Flash>}
         <div class="page-head">
@@ -50,18 +50,17 @@ mlRoutes.get('/ml', async (c) => {
             <h1>Model ukusa</h1>
             <div class="sub">Mali machine learning model koji uči iz tvojih odluka: na šta si se prijavio, a šta si izbacio. Svaki novi oglas dobija ocenu koliko liči na ono što ti biraš. Osvežava se sam svakog sata.</div>
           </div>
-          <span style="display:flex;gap:8px"><a class="btn btn-line btn-sm" href="/excluded/reasons">Dopuni razloge izbacivanja{noReason?.n ? ` (${noReason.n})` : ''}</a><form method="post" action="/ml/refresh" data-full><button class="btn btn-go btn-sm" type="submit" data-busy="Učim…">Osveži sada</button></form></span>
         </div>
-        <div class="as-kpi">
-          <div><b>{pos}</b><span>prijavio (pozitivni primeri)</span></div>
-          <div><b>{neg}</b><span>izbacio (negativni)</span></div>
-          <div><b>{nVec?.n ?? 0}</b><span>oglasa pretvoreno u vektore</span></div>
-          <div><b id="mlAcc">…</b><span>tačnost na tvojim odlukama</span></div>
+        <div class="nums4 panel">
+          <span><b>{pos}</b>prijava, primeri za „da“</span>
+          <span><b>{neg}</b>izbačenih, primeri za „ne“</span>
+          <span><b>{nVec?.n ?? 0}</b>oglasa u modelu</span>
+          <span><b id="mlAcc">…</b>tačnost na tvojim odlukama</span>
         </div>
         <div class="panel">
-          <div class="panel-head"><h3>Kako radi</h3><span class="faint mono" style="font-size:.7rem">{last ? `poslednje učenje ${fmtDateTime(last.value)}` : 'još nije pokrenut'}</span></div>
+          <div class="panel-head"><h3>Kako radi</h3><span class="faint">{last ? `poslednje učenje ${fmtDateTime(last.value)}` : 'još nije pokrenut'}</span></div>
           <ol class="ml-how">
-            <li><b>Embeddings:</b> naziv pozicije i firma svakog oglasa pretvaraju se u vektor od 384 broja koji opisuje značenje (model <span class="mono">{ML_MODEL.replace('@cf/', '')}</span>, Workers AI, besplatno).</li>
+            <li><b>Embeddings:</b> naziv pozicije i firma svakog oglasa pretvaraju se u vektor od 384 broja koji opisuje značenje (model <span>{ML_MODEL.replace('@cf/', '')}</span>, Workers AI, besplatno).</li>
             <li><b>Primeri:</b> oglasi na koje si se prijavio su „da", oglasi koje si izbacio su „ne". Izbacivanja zbog tvrdih razloga (zatvoren oglas, nije remote, prevara, Upwork filter) se ne računaju, jer ne govore ništa o ukusu.</li>
             <li><b>Ocena:</b> za novi oglas model nađe {12} najsličnijih prošlih odluka i izračuna ponderisan udeo „da" (k-nearest neighbours). 80% znači da najsličniji oglasi uglavnom jesu ono na šta se prijavljuješ.</li>
             <li><b>Provera:</b> tačnost se meri tako što se svaka tvoja prošla odluka sakrije i model pokuša da je pogodi iz ostalih (leave-one-out).</li>
@@ -69,12 +68,12 @@ mlRoutes.get('/ml', async (c) => {
         </div>
         <div class="panel">
           <div class="panel-head"><h3>Oglasi koji čekaju odluku</h3></div>
-          {(open.results ?? []).length === 0 && <div class="faint">Nema oglasa u statusu review/ready sa ocenom. Nove oglase agenta model oceni u roku od sat vremena.</div>}
+          {(open.results ?? []).length === 0 && <div class="faint">Nema oglasa za pregled sa ocenom. Nove oglase agenta model oceni u roku od sat vremena.</div>}
           {(open.results ?? []).map((j) => (
             <div class="ml-row">
-              <span class={`ml-score ${j.ml_score >= 65 ? 'hi' : j.ml_score >= 40 ? 'mid' : 'lo'}`} data-tip={j.ml_explain ?? ''}>{j.ml_score}%</span>
-              <a href={`/jobs/${j.id}`}><b>{j.title}</b> · <span data-pii>{j.company}</span></a>
-              <span class="faint mono" style="font-size:.72rem;margin-left:auto">agent fit {j.fit ?? '—'}/10</span>
+              <span class="ml-score" data-tip={j.ml_explain ?? ''}>{j.ml_score}%</span>
+              <a href={`/jobs/${j.id}`}><b>{j.title}</b><span class="faint" data-pii>{j.company}</span></a>
+              <span class="faint ml-f">agent je dao {j.fit ?? '—'} od 10</span>
             </div>
           ))}
         </div>
@@ -100,31 +99,29 @@ mlRoutes.get('/ml', async (c) => {
     document.getElementById('mlAcc').textContent=Math.round(100*hit/n)+'%';
     miss.sort((a,b)=>b[0]-a[0]);
     const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-    document.getElementById('mlMiss').innerHTML='<div class="faint" style="margin-bottom:8px">'+miss.length+' od '+n+' odluka model ne bi pogodio. Najsigurnije greške:</div>'+miss.slice(0,8).map(m=>'<div class="ml-row"><span class="ml-score '+(m[2]>=0.5?'hi':'lo')+'">'+Math.round(m[2]*100)+'%</span><span>'+esc(m[1].t)+'</span><span class="faint" style="margin-left:auto">ti si: '+(m[1].l?'prijavio':'izbacio')+'</span></div>').join('');
+    document.getElementById('mlMiss').innerHTML='<div class="faint" style="margin-bottom:8px">'+miss.length+' od '+n+' odluka model ne bi pogodio. Najsigurnije greške:</div>'+miss.slice(0,8).map(m=>'<div class="ml-row"><span class="ml-score">'+Math.round(m[2]*100)+'%</span><span>'+esc(m[1].t)+'</span><span class="faint" style="margin-left:auto">ti si: '+(m[1].l?'prijavio':'izbacio')+'</span></div>').join('');
   }catch(e){document.getElementById('mlAcc').textContent='—';document.getElementById('mlMiss').textContent='Provera nije uspela.';}
 })();
 </script>`)}
-      <div class="mt-sec-h"><h2>Odziv po verziji CV-a</h2><span class="faint">koja verzija predstavljanja dovodi do razgovora</span></div>
-      <div class="panel">
+      <div class="content ml-more"><div class="panel"><div class="ch"><h2>Odziv po verziji CV-a</h2></div>
         {cvRows.length === 0 ? <p class="faint">Još nema prijava sa označenom verzijom CV-a. Agent beleži verziju (Head/Senior, Mid, Junior) uz svaki prilagođen CV, pa se brojke pune same.</p> : (
-          <table class="ev-table">
+          <div class="table-wrap"><table class="tb">
             <thead><tr><th>Verzija CV-a</th><th class="n">Poslato</th><th class="n">Do razgovora</th><th class="n">Odziv</th></tr></thead>
             <tbody>{cvRows.map((r) => <tr><td>{({ head: 'Head/Senior', mid: 'Mid (Senior Project Manager)', junior: 'Junior ops (Project Manager)' } as Record<string, string>)[r.variant] ?? r.variant}</td><td class="n">{r.sent}</td><td class="n">{r.reached}</td><td class="n">{r.rate}%</td></tr>)}</tbody>
-          </table>
+          </table></div>
         )}
-        <p class="faint" style="font-size:.8rem;margin:8px 0 0">Agent čita ove brojke pre pravljenja CV-a. Kad jedna verzija posle ~10 prijava ima jasno bolji odziv za istu grupu oglasa, koristi nju.</p>
+        <p class="faint note">Agent čita ove brojke pre pravljenja CV-a. Kad jedna verzija posle ~10 prijava ima jasno bolji odziv za istu grupu oglasa, koristi nju.</p>
       </div>
-      <div class="mt-sec-h"><h2>Agentova ocena i tvoje odluke</h2><span class="faint">da li veći fit znači da se češće prijaviš</span></div>
-      <div class="panel">
+      <div class="panel"><div class="ch"><h2>Agentova ocena i tvoje odluke</h2></div>
         {evals.length === 0 ? <p class="faint">Još nema dovoljno odluka o oglasima koje je našao agent.</p> : (
-          <table class="ev-table">
-            <thead><tr><th>Agentov fit</th><th class="n">Odlučeno</th><th class="n">Prijavio se</th><th class="n">Izbacio</th></tr></thead>
+          <div class="table-wrap"><table class="tb">
+            <thead><tr><th>Ocena agenta</th><th class="n">Odlučeno</th><th class="n">Prijavio se</th><th class="n">Izbacio</th></tr></thead>
             <tbody>{evals.map((r) => <tr><td>{r.b}</td><td class="n">{r.n}</td><td class="n">{r.n ? Math.round((r.yes / r.n) * 100) : 0}%</td><td class="n">{r.n ? Math.round((r.no / r.n) * 100) : 0}%</td></tr>)}</tbody>
-          </table>
+          </table></div>
         )}
-        <p class="faint" style="font-size:.8rem;margin:8px 0 0">Ako se na oglase sa fitom 8–10 ne prijavljuješ češće nego na 6–7, agentova pravila ocene ne prate tvoj ukus: to je znak da treba menjati kriterijume (Grupe pretrage), pre nego agenta. Zatvoreni i istekli oglasi se ne računaju.</p>
+        <p class="faint note">Ako se na oglase sa ocenom 8–10 ne prijavljuješ češće nego na 6–7, agentova pravila ocene ne prate tvoj ukus: to je znak da treba menjati kriterijume (Grupe pretrage), pre nego agenta. Zatvoreni i istekli oglasi se ne računaju.</p>
       </div>
-      <div class="mk-lazy" data-src="/market/panel?compact=1"><p class="faint" style="margin:28px 0 8px">Učitavam „Šta tržište traži“…</p></div>
+      <div class="mk-lazy" data-src="/market/panel?compact=1"><p class="faint">Učitavam „Šta tržište traži“…</p></div></div>
       <script>{raw(`(function(){var d=document.querySelector('.mk-lazy');if(!d)return;fetch(d.dataset.src).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(h){d.innerHTML=h}).catch(function(){d.innerHTML='<p class="faint">„Šta tržište traži“ trenutno ne može da se izračuna.</p>'})})();`)}</script>
     </Layout>,
   );

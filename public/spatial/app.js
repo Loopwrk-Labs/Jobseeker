@@ -30,7 +30,8 @@ const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${
 /* ---------- data ---------- */
 let LAYERS = [], S = [], N = {}, EDGES = new Set(), generated = '';
 const linked = (a, b) => EDGES.has(a + '>' + b) || EDGES.has(b + '>' + a);
-const colorOf = (s) => s.color[P.light ? 1 : 0];
+// Jedna boja za sve korake (izgled od 25.12.2026): izabrani korak je pun, ostalo je sivo.
+const colorOf = () => P.ink;
 
 function build(graph, F) {
   const merge = (id) => { for (const [prefix, to] of Object.entries(F.merge)) if (id.startsWith(prefix)) return to; return id; };
@@ -234,7 +235,7 @@ function plate(pl, lit, col) {
     path([q[3], q[2]]); ctx.strokeStyle = lit ? rgba(col, 0.75) : P.front; ctx.lineWidth = 1.2; ctx.stroke();
   }
   if (!pl.name) return;
-  ctx.font = `800 ${Math.max(11, 13 * K)}px Archivo, sans-serif`; ctx.textAlign = 'left';
+  ctx.font = `600 ${Math.max(11, 13 * K)}px Outfit, sans-serif`; ctx.textAlign = 'left';
   ctx.fillStyle = lit ? col : P.faint;
   if (flat) { ctx.textBaseline = 'bottom'; ctx.fillText(pl.name, q[0].X + 8, q[0].Y + 18); }
   else { const m = project(-HW + 10, pl.y + 8, 0); ctx.textBaseline = 'middle'; ctx.fillText(pl.name, m.X, m.Y); }
@@ -272,11 +273,11 @@ function chip(item, kind, col, bright) {
   const p = project(item.x, item.y, item.z), s = Math.max(0.82, p.s), g = item.g;
   const isStep = kind === 'step', mono = kind === 'node' && item.layer.mono;
   const h = (isStep ? 27 : 22) * s, pad = 9 * s;
-  const font = (z) => (isStep ? `800 ${z}px Archivo, sans-serif` : mono ? `500 ${z}px 'IBM Plex Mono', monospace` : `500 ${z}px 'IBM Plex Sans', sans-serif`);
+  const font = (z) => (isStep ? `600 ${z}px Outfit, sans-serif` : mono ? `500 ${z}px Figtree, sans-serif` : `500 ${z}px Figtree, sans-serif`);
   const label = isStep ? item.short : item.n;
   const extra = isStep ? 21 * s : 0;
   const count = kind === 'node' && item.count != null ? String(item.count) : '';
-  ctx.font = `400 ${10 * s}px 'IBM Plex Mono', monospace`;
+  ctx.font = `400 ${10 * s}px Figtree, sans-serif`;
   const cw = count ? ctx.measureText(count).width + 7 * s : 0;
   const size = fit(label, font, (isStep ? 12.5 : mono ? 11 : 11.8) * s, Math.max(40, item.mw * p.s - pad * 2 - extra - cw));
   ctx.font = font(size);
@@ -291,7 +292,7 @@ function chip(item, kind, col, bright) {
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
   if (isStep) {
     ctx.beginPath(); ctx.arc(x + 13.5 * s, p.Y, 9 * s, 0, 7); ctx.fillStyle = rgba(colorOf(item), P.light ? 1 : 0.35 + 0.65 * Math.max(g, 0.5)); ctx.fill();
-    ctx.fillStyle = P.light ? '#ffffff' : '#070708'; ctx.textAlign = 'center'; ctx.font = `800 ${10 * s}px Archivo, sans-serif`;
+    ctx.fillStyle = P.light ? '#ffffff' : '#070708'; ctx.textAlign = 'center'; ctx.font = `600 ${10 * s}px Outfit, sans-serif`;
     ctx.fillText(item.i < 9 ? String(item.i + 1) : '∞', x + 13.5 * s, p.Y + 0.5);
     ctx.textAlign = 'left'; ctx.font = font(size);
   }
@@ -299,7 +300,7 @@ function chip(item, kind, col, bright) {
   ctx.fillStyle = P.ink;
   ctx.fillText(label, x + pad + extra - (isStep ? 3 * s : 0), p.Y + 0.5);
   if (count) {
-    ctx.font = `400 ${10 * s}px 'IBM Plex Mono', monospace`; ctx.textAlign = 'right';
+    ctx.font = `400 ${10 * s}px Figtree, sans-serif`; ctx.textAlign = 'right';
     ctx.globalAlpha = 1; ctx.fillStyle = g > 0.5 ? col : P.faint; ctx.fillText(count, x + w - pad + 2 * s, p.Y + 0.5);
   }
   ctx.globalAlpha = 1;
@@ -469,7 +470,9 @@ function wire() {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); go(((stepOf() ?? 0) + (e.key === 'ArrowRight' ? 1 : S.length - 1)) % S.length); }
     else if (e.key === 'Escape') { setPlaying(false); select({ type: 'all' }); }
   });
-  matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { readTheme(); story(); railState(); });
+  const retheme = () => { readTheme(); story(); railState(); };
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', retheme);
+  new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   new ResizeObserver(() => layout()).observe(stage);
   document.fonts?.ready.then(() => layout());
 }

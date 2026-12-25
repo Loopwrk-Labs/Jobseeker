@@ -144,13 +144,13 @@
     var empty = body.querySelector('.col-empty');
     if (empty) empty.remove();
     body.prepend(d.card);
-    var count = function (c) { var n = c.querySelector('.col-head .n'); if (n) n.textContent = c.querySelectorAll('.card-mini').length; };
-    count(col); count(from);
+    var bump = function (c, by) { var n = c.querySelector('.col-head .n'); if (n) n.textContent = Math.max(0, (parseInt(n.textContent, 10) || 0) + by); };
+    bump(col, 1); bump(from, -1);
     var fd = new FormData();
     fd.append('status', col.dataset.status);
     fetch('/jobs/' + d.card.dataset.id + '/status', { method: 'POST', body: fd, credentials: 'same-origin' })
       .then(function (r) { if (!r.ok) throw 0; toast('Status: <b>' + col.querySelector('.col-head .t').textContent + '</b>'); })
-      .catch(function () { from.querySelector('.col-body').prepend(d.card); count(col); count(from); toast('Status nije sačuvan.', 'err'); });
+      .catch(function () { from.querySelector('.col-body').prepend(d.card); bump(col, -1); bump(from, 1); toast('Status nije sačuvan.', 'err'); });
   }
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', function () { if (drag) { clearTimeout(drag.timer); if (drag.ghost) drag.ghost.remove(); drag.card.classList.remove('drag-src'); document.documentElement.classList.remove('dragging'); drag = null; } });
@@ -175,7 +175,7 @@
     var el = document.createElement('div');
     el.className = 'sp-wrap';
     el.innerHTML = '<div class="sp-backdrop"></div><aside class="sp' + (a.hasAttribute('data-panel-wide') || sel === 'cv' ? ' wide' : '') + '" role="dialog" aria-modal="true">' +
-      '<header class="sp-head"><b></b><span class="sp-actions"></span><button type="button" class="sp-x" aria-label="Zatvori">✕</button></header><div class="sp-body"><div class="sp-load">Učitavam…</div></div></aside>';
+      '<header class="sp-head"><b></b><span class="sp-actions"></span><button type="button" class="sp-x" aria-label="Zatvori"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="sp-body"><div class="sp-load">Učitavam…</div></div></aside>';
     el.querySelector('.sp-head b').textContent = a.getAttribute('data-panel-title') || (sel === 'cv' ? 'CV za ovaj oglas' : a.textContent.trim());
     document.body.appendChild(el);
     panel = el;
@@ -214,6 +214,7 @@
       var part = doc.querySelector(sel) || doc.getElementById('main');
       part.querySelectorAll('script').forEach(function (s) { s.remove(); });
       body.appendChild(document.importNode(part, true));
+      document.dispatchEvent(new CustomEvent('js:panel'));
       if (hash) { var t = body.querySelector(hash); if (t) setTimeout(function () { t.scrollIntoView({ block: 'start' }); t.classList.add('sp-hit'); }, 60); }
     }).catch(function () { body.innerHTML = '<div class="sp-load">Nije učitano. <a href="' + a.href + '">Otvori stranicu</a></div>'; });
   }
@@ -226,4 +227,28 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   document.addEventListener('submit', function (e) { if (panel && panel.contains(e.target)) setTimeout(close, 50); }, true);
   document.addEventListener('js:swapped', function () { /* keep panel; content behind refreshed */ });
+})();
+
+// Tabla: „Prikaži još“ otvara celu kolonu.
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-col-more]');
+  if (!b) return;
+  b.closest('.col').classList.add('all');
+  b.remove();
+});
+
+// Trake koje ne staju u ekran (status, tabovi, podstrane): izabrano se vidi čim se strana otvori.
+(function () {
+  function show() {
+    document.querySelectorAll('.stg,.tabs,.subs').forEach(function (bar) {
+      var on = bar.querySelector('[aria-pressed="true"],[aria-current],.active,.on');
+      if (!on || bar.scrollWidth <= bar.clientWidth + 1) return;
+      var a = on.getBoundingClientRect(), b = bar.getBoundingClientRect();
+      if (a.left >= b.left && a.right <= b.right) return;
+      bar.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+    });
+  }
+  show();
+  document.addEventListener('js:swapped', show);
+  document.addEventListener('js:panel', show);
 })();

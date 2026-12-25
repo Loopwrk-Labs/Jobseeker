@@ -1,9 +1,11 @@
 import { Hono } from 'hono';
 import { later } from '../../lib/later';
 import type { Env, SessionUser, JobStatus } from '../../types';
-import { STATUSES, STATUS_LABEL, STATUS_COLOR } from '../../types';
+import { STATUSES, STATUS_LABEL } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
 import { Flash, safeUrl } from '../../views/helpers';
+import { Icon, StageMark, type IconName } from '../../views/icon';
+import { Line, mondayOf, MONTHS, WD, type LineJob } from './lineView';
 import { localToUtc, utcToLocal, fmtWhen } from '../../lib/tz';
 import { upcomingInterviews, pastInterviews, icsToken, buildIcs, allInterviews, extrasFor, avgRating, RATINGS, FEELINGS, type InterviewRow, type FeedbackRow, type RecordingRow } from './service';
 import { statusSideEffects } from '../jobs/service';
@@ -41,11 +43,11 @@ export function InterviewItem({ r, showJob = true, back, fb, rec }: { r: Intervi
           {r.title || 'Intervju'}
           {showJob && r.job_id && <> · <a href={`/jobs/${r.job_id}`} data-pii>{r.company}</a></>}
         </div>
-        <div class="faint" style="font-size:.84rem">
+        <div class="faint" style="font-size:.9rem">
           {[r.with_whom, showJob ? r.job_title : null].filter(Boolean).join(' · ')}
           {link ? <> · <a href={link} target="_blank" rel="noopener noreferrer">link za poziv ↗</a></> : r.location ? ` · ${r.location}` : ''}
         </div>
-        {r.notes && <div class="prewrap" style="font-size:.84rem;margin-top:4px">{r.notes}</div>}
+        {r.notes && <div class="prewrap" style="font-size:.9rem;margin-top:4px">{r.notes}</div>}
         <BriefBlock r={r} back={back} started={started} />
         {(started || fb) && <FeedbackBlock r={r} fb={fb} back={back} />}
         {rec && <RecordingBlock r={r} rec={rec} />}
@@ -75,12 +77,12 @@ function BriefBlock({ r, back, started }: { r: InterviewRow; back: string; start
     return (
       <details class="brief" open={!started}>
         <summary>
-          <span class="brief-k">Brief za intervju</span>
-          {r.brief_at && <span class="faint mono" style="font-size:.68rem"> · {fmtDateTime(r.brief_at)}</span>}
-          {r.brief_status === 'requested' && <span class="faint" style="font-size:.74rem"> · osvežavanje zatraženo</span>}
+          <span class="brief-k">Priprema za intervju</span>
+          {r.brief_at && <span class="faint mono" style="font-size:.9rem"> · {fmtDateTime(r.brief_at)}</span>}
+          {r.brief_status === 'requested' && <span class="faint" style="font-size:.9rem"> · osvežavanje zatraženo</span>}
         </summary>
         <div class="prose brief-body">{raw(renderMarkdown(r.brief))}</div>
-        {r.brief_status !== 'requested' && <div style="margin-top:8px">{req('Osveži brief')}</div>}
+        {r.brief_status !== 'requested' && <div style="margin-top:8px">{req('Osveži pripremu')}</div>}
       </details>
     );
   }
@@ -88,15 +90,15 @@ function BriefBlock({ r, back, started }: { r: InterviewRow; back: string; start
   return (
     <div class="brief-empty">
       {r.brief_status === 'requested'
-        ? <span class="faint" style="font-size:.8rem">Brief je zatražen: agent ga piše u sledećem pokretanju.</span>
-        : <>{req('Zatraži brief')} <span class="faint" style="font-size:.78rem">Agent ga sam piše za intervjue u narednih 14 dana.</span></>}
+        ? <span class="faint" style="font-size:.9rem">Priprema je zatražena: agent je piše u sledećem pokretanju.</span>
+        : <>{req('Zatraži pripremu')} <span class="faint" style="font-size:.9rem">Agent je sam piše za intervjue u narednih 14 dana.</span></>}
     </div>
   );
 }
 
 function Stars({ n }: { n: number | null }) {
   if (n == null) return <span class="faint">—</span>;
-  return <span class="stars" data-tip={`${n} / 5`}>{'★★★★★'.slice(0, Math.round(n))}<span class="off">{'★★★★★'.slice(Math.round(n))}</span> <span class="mono">{n}</span></span>;
+  return <span class="stars" data-tip={`Prosek ${n} od 5`}>{[1, 2, 3, 4, 5].map((i) => <i class={i <= Math.round(n) ? 'on' : ''}></i>)}{n} od 5</span>;
 }
 
 const WOULD: Record<string, string> = { yes: 'Da', maybe: 'Možda', no: 'Ne' };
@@ -111,11 +113,11 @@ function FeedbackBlock({ r, fb, back }: { r: InterviewRow; fb?: FeedbackRow; bac
             <span>{fb.feeling ? FEELINGS[fb.feeling] : 'Ocenjeno'}</span>
             <span>Intervjuer <Stars n={avg} /></span>
             {fb.would_work && <span>Radio bih kod njih: <b>{WOULD[fb.would_work]}</b></span>}
-            {fb.red_flags && <span class="flag">⚑ red flags</span>}
-            <span class="faint mono" style="font-size:.68rem">izmeni</span>
+            {fb.red_flags && <span class="flag"><Icon n="upozorenje" />ima upozorenja</span>}
+            <span class="faint">izmeni</span>
           </span>
         ) : (
-          <span class="fb-cta">Kako je prošlo? Oceni intervju →</span>
+          <span class="fb-cta">Kako je prošlo? Oceni intervju</span>
         )}
       </summary>
       <form method="post" action={`/interviews/${r.id}/feedback`} class="fb-form">
@@ -161,7 +163,7 @@ function RecordingBlock({ r, rec }: { r: InterviewRow; rec: RecordingRow }) {
   return (
     <div class="rec">
       <div class="rec-head">
-        <span class="rec-badge">🎙 Fathom</span>
+        <span class="rec-badge"><Icon n="mikrofon" />Fathom</span>
         {link && <a href={link} target="_blank" rel="noopener noreferrer">snimak ↗</a>}
         <AskClaude prompt={PROMPTS.analyze(r.id, r.company ?? '')} label={rec.analysis ? 'Analiziraj ponovo' : 'Analiziraj intervju'} />
       </div>
@@ -169,7 +171,7 @@ function RecordingBlock({ r, rec }: { r: InterviewRow; rec: RecordingRow }) {
       {rec.summary && <details class="rec-part"><summary>Fathom rezime</summary><div class="prose" style="padding:0">{raw(renderMarkdown(rec.summary))}</div></details>}
       {rec.action_items && <details class="rec-part"><summary>Akcioni koraci</summary><div class="prose" style="padding:0">{raw(renderMarkdown(rec.action_items))}</div></details>}
       {rec.transcript && <details class="rec-part"><summary>Transkript</summary><div class="transcript">{rec.transcript}</div></details>}
-      {!rec.summary && !rec.transcript && <div class="faint" style="font-size:.8rem">Sadržaj snimka još nije stigao.</div>}
+      {!rec.summary && !rec.transcript && <div class="faint" style="font-size:.9rem">Sadržaj snimka još nije stigao.</div>}
     </div>
   );
 }
@@ -209,21 +211,19 @@ export function InterviewForm({ r, jobId, jobs, back, defaultStart }: { r?: Inte
 const TZ = 'Europe/Belgrade';
 const dayKey = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
 const hhmm = (iso: string) => new Intl.DateTimeFormat('sr-Latn-RS', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
-const MONTHS = ['januar', 'februar', 'mart', 'april', 'maj', 'jun', 'jul', 'avgust', 'septembar', 'oktobar', 'novembar', 'decembar'];
-const WD = ['pon', 'uto', 'sre', 'čet', 'pet', 'sub', 'ned'];
 
 type Kind = 'iv' | 'fu' | 'applied' | 'found';
 interface CalEvent { day: string; kind: Kind; status: JobStatus; time?: string; label: string; sub: string; href: string }
 
-const KIND_LABEL: Record<Kind, string> = { iv: 'Intervju', fu: 'Follow-up', applied: 'Prijava poslata', found: 'Pronađen oglas' };
-const KIND_ICON: Record<Kind, string> = { iv: '', fu: '↻', applied: '✓', found: '+' };
+const KIND_LABEL: Record<Kind, string> = { iv: 'Intervju', fu: 'Podsetnik', applied: 'Prijava poslata', found: 'Pronađen oglas' };
+const KIND_ICON: Record<Kind, IconName> = { iv: 'sat', fu: 'zvono', applied: 'posalji', found: 'novi' };
 const KIND_DEFAULT_ON: Kind[] = ['iv', 'fu', 'applied'];
 const WD_LONG = ['ponedeljak', 'utorak', 'sreda', 'četvrtak', 'petak', 'subota', 'nedelja'];
 
 function Ev({ e, cls }: { e: CalEvent; cls: string }) {
   return (
-    <a href={e.href} class={`${cls} kind-${e.kind}`} data-kind={e.kind} data-status={e.status} style={`--k:${STATUS_COLOR[e.status]}`} title={`${KIND_LABEL[e.kind]} · ${e.label} · ${e.sub} · ${STATUS_LABEL[e.status]}`}>
-      {e.kind === 'iv' ? <b>{e.time}</b> : <span class="ic">{KIND_ICON[e.kind]}</span>} {e.label}
+    <a href={e.href} class={`${cls} kind-${e.kind}`} data-kind={e.kind} data-status={e.status} title={`${KIND_LABEL[e.kind]}: ${e.label}, ${e.sub}`}>
+      {e.kind === 'iv' ? <b>{e.time}</b> : <Icon n={KIND_ICON[e.kind]} />}<span data-pii>{e.label}</span>
     </a>
   );
 }
@@ -250,35 +250,33 @@ function MonthGrid({ ym, events, today, selected }: { ym: string; events: CalEve
 
   return (
     <div class="panel calx" id="cal">
-      <div class="calx-head">
-        <div class="calx-month">{MONTHS[m - 1]} <span>{y}</span></div>
-        <div class="calx-tools" id="calFilters">
-          <details class="dd jl-dd">
-            <summary>Prikaži<span class="jl-car">▾</span></summary>
-            <div class="dd-menu">
+      <div class="ch calx-head">
+        <h2 class="calx-month">{MONTHS[m - 1]} {y}</h2>
+        <div class="cal-nav" id="calFilters">
+          <details class="dd">
+            <summary class="btn btn-sm">Prikaži<Icon n="dole" /></summary>
+            <div class="dd-menu right">
               {KO.map((k) => (
                 <button type="button" class="fchip dd-opt" data-f="kind" data-v={k} aria-pressed={KIND_DEFAULT_ON.includes(k) ? 'true' : 'false'}>
-                  <span class="ic">{k === 'iv' ? '◷' : KIND_ICON[k]}</span>{KIND_LABEL[k]}<em data-count-kind={k}>{inMonth.filter((e) => e.kind === k).length}</em><span class="jl-chk">✓</span>
+                  <Icon n={KIND_ICON[k]} />{KIND_LABEL[k]}<em>{inMonth.filter((e) => e.kind === k).length}</em><span class="dd-ok"><Icon n="ok" /></span>
                 </button>
               ))}
             </div>
           </details>
-          <details class="dd jl-dd">
-            <summary>Status<span class="jl-car">▾</span></summary>
-            <div class="dd-menu">
+          <details class="dd">
+            <summary class="btn btn-sm">Status<Icon n="dole" /></summary>
+            <div class="dd-menu right">
               {STATUSES.map((st) => (
-                <button type="button" class="fchip dd-opt st" data-f="status" data-v={st} aria-pressed="true">
-                  <span class="d" style={`--pc:${STATUS_COLOR[st]}`}></span>{STATUS_LABEL[st]}<em data-count-status={st}>{inMonth.filter((e) => e.status === st).length}</em><span class="jl-chk">✓</span>
+                <button type="button" class="fchip dd-opt" data-f="status" data-v={st} aria-pressed="true">
+                  <StageMark s={st} />{STATUS_LABEL[st]}<em>{inMonth.filter((e) => e.status === st).length}</em><span class="dd-ok"><Icon n="ok" /></span>
                 </button>
               ))}
-              <button type="button" class="fchip dd-opt faint" id="calReset">Vrati podrazumevano</button>
+              <button type="button" class="fchip dd-opt" id="calReset">Vrati podrazumevano</button>
             </div>
           </details>
-        </div>
-        <div class="calx-nav">
-          <a href={`/calendar?m=${prev}`} aria-label="Prethodni mesec">‹</a>
-          <a href="/calendar" class="t">Danas</a>
-          <a href={`/calendar?m=${next}`} aria-label="Sledeći mesec">›</a>
+          <a href={`/calendar?m=${prev}`} class="nb" aria-label="Prethodni mesec"><Icon n="levo" /></a>
+          <a href="/calendar?view=mesec" class="btn btn-sm">Danas</a>
+          <a href={`/calendar?m=${next}`} class="nb" aria-label="Sledeći mesec"><Icon n="des" /></a>
         </div>
       </div>
 
@@ -292,14 +290,14 @@ function MonthGrid({ ym, events, today, selected }: { ym: string; events: CalEve
             return (
               <div class={cls}>
                 <a href={dayHref(d)} class="calx-n" aria-label={`Otvori ${d}`}>{Number(d.slice(8))}</a>
-                {!out && <button type="button" class="calx-add" data-new-iv={d} data-tip="Zakaži intervju za ovaj dan" aria-label="Zakaži intervju">+</button>}
+                {!out && <button type="button" class="calx-add" data-new-iv={d} data-tip="Zakaži intervju za ovaj dan" aria-label="Zakaži intervju"><Icon n="plus" /></button>}
                 {!out && (
                   <div class="calx-evs">
                     {ev.map((e) => <Ev e={e} cls="calx-e" />)}
                     <a href={dayHref(d)} class="calx-x" hidden></a>
                   </div>
                 )}
-                {!out && ev.length > 0 && <a href={dayHref(d)} class="calx-dots">{ev.map((e) => <i data-kind={e.kind} data-status={e.status} style={`--k:${STATUS_COLOR[e.status]}`}></i>)}</a>}
+                {!out && ev.length > 0 && <a href={dayHref(d)} class="calx-dots" aria-hidden="true" tabindex={-1}>{ev.map((e) => <i data-kind={e.kind} data-status={e.status}></i>)}</a>}
               </div>
             );
           })}
@@ -307,16 +305,15 @@ function MonthGrid({ ym, events, today, selected }: { ym: string; events: CalEve
 
         <div class="calx-agenda">
           <div class="calx-agenda-head">
-            <span class="calx-agenda-day">{selected === today ? 'Danas · ' : ''}{selLabel}</span>
-            <button type="button" class="btn btn-line btn-sm" data-new-iv={selected}>+ Zakaži intervju</button>
+            <h3 class="calx-agenda-day">{selected === today ? 'Danas, ' : ''}{selLabel}</h3>
+            <button type="button" class="nb" data-new-iv={selected} aria-label="Zakaži intervju za ovaj dan" data-tip="Zakaži intervju"><Icon n="plus" /></button>
           </div>
           <ul class="calx-list">
             {sel.map((e) => (
               <li data-kind={e.kind} data-status={e.status}>
-                <a href={e.href} class="calx-item" style={`--k:${STATUS_COLOR[e.status]}`}>
-                  <span class={`calx-time ${e.time ? '' : 'none'}`}>{e.time ?? KIND_LABEL[e.kind].split(' ')[0]}</span>
-                  <span class="calx-what"><b>{e.label}</b><span>{KIND_LABEL[e.kind]} · {e.sub}</span></span>
-                  <span class="calx-st">{STATUS_LABEL[e.status]}</span>
+                <a href={e.href} class="calx-item">
+                  <span class="ric">{e.time ? <b>{e.time}</b> : <Icon n={KIND_ICON[e.kind]} />}</span>
+                  <span class="calx-what"><b data-pii>{e.label}</b><span>{KIND_LABEL[e.kind]}, {e.sub}</span></span>
                 </a>
               </li>
             ))}
@@ -326,6 +323,51 @@ function MonthGrid({ ym, events, today, selected }: { ym: string; events: CalEve
       </div>
       <script src="/calendar.js" defer></script>
     </div>
+  );
+}
+
+const sayDay = (d: string) => `${WD_LONG[(new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7]} ${Number(d.slice(8))}. ${MONTHS[Number(d.slice(5, 7)) - 1]}`;
+
+const CalTop = ({ today, month }: { today: string; month?: boolean }) => (
+  <Topbar right={<>
+    <div class="view-toggle">
+      <a href="/calendar" class={month ? '' : 'active'} aria-current={month ? undefined : 'true'}>Linija</a>
+      <a href="/calendar?view=mesec" class={month ? 'active' : ''} aria-current={month ? 'true' : undefined}>Mesec</a>
+    </div>
+    <button type="button" class="btn btn-go btn-sm add" data-new-iv={today} aria-label="Zakaži intervju"><Icon n="plus" /><span>Zakaži intervju</span></button>
+  </>} />
+);
+const CalFlash = ({ ok }: { ok: string }) => <Flash>{ok === 'del' ? 'Intervju je obrisan.' : ok === 'fb' ? 'Ocena je sačuvana.' : 'Intervju je sačuvan.'}</Flash>;
+const IvDialog = ({ jobs }: { jobs: { id: number; company: string; title: string }[] }) => (
+  <dialog id="ivDlg" class="iv-dlg" aria-labelledby="ivDlgT">
+    <div class="iv-dlg-h">
+      <h2 id="ivDlgT">Zakaži intervju</h2>
+      <button type="button" class="rnd" data-dlg-close aria-label="Zatvori"><Icon n="x" /></button>
+    </div>
+    <InterviewForm jobs={jobs} back="/calendar" />
+  </dialog>
+);
+
+/** Tamna kartica: sledeći razgovor, sa dugmetom za pripremu. */
+function NextIv({ r, today }: { r?: InterviewRow; today: string }) {
+  if (!r) {
+    return (
+      <section class="tus s7 next-iv">
+        <div><h2>Nema zakazanih razgovora</h2><p>Kad ga zakažeš, podsetnik ti stiže dan ranije i sat pre početka.</p></div>
+        <div><button type="button" class="btn" data-new-iv={today}>Zakaži intervju</button></div>
+      </section>
+    );
+  }
+  const d = dayKey(r.starts_at), left = Math.max(0, Date.parse(r.starts_at) - Date.now()), h = Math.floor(left / 3600e3);
+  const said = d === today ? 'Danas' : Date.parse(d) - Date.parse(today) === 86400e3 ? 'Sutra' : null;
+  return (
+    <section class="tus s7 next-iv">
+      <div class="ch"><h2>{said ? `${said}, ${sayDay(d)}` : sayDay(d).replace(/^./, (x) => x.toUpperCase())}</h2><span>{left === 0 ? 'razgovor je počeo' : h < 48 ? `za ${h} h ${Math.floor((left % 3600e3) / 60e3)} min` : `za ${Math.floor(h / 24)} dana`}</span></div>
+      <div class="next-iv-b">
+        <div><b class="big">{hhmm(r.starts_at)}</b><p><span data-pii>{r.company ?? 'Intervju'}</span>{r.title ? `, ${r.title}` : ''}{r.with_whom ? <span data-pii>{`, ${r.with_whom}`}</span> : ''}. {r.job_title}</p></div>
+        <a href={r.job_id ? `/jobs/${r.job_id}?tab=intervjui#fb-${r.id}` : '/calendar?view=mesec'} class="btn">{r.brief ? 'Otvori pripremu' : 'Otvori razgovor'}</a>
+      </div>
+    </section>
   );
 }
 
@@ -339,9 +381,54 @@ calendarRoutes.get('/calendar', async (c) => {
   ]);
   void past; void token;
   const ok = c.req.query('ok');
+  const today = dayKey(new Date().toISOString());
+  const month = c.req.query('view') === 'mesec' || !!c.req.query('m') || !!c.req.query('d');
+  const legacy = c.req.query('view') === 'intervjui';
+  if (!month && !legacy) {
+    const od = c.req.query('od') ?? '';
+    const from = mondayOf(/^\d{4}-\d{2}-\d{2}$/.test(od) && !Number.isNaN(Date.parse(od)) ? od : today);
+    const DB = c.env.DB;
+    const [lj, mails, runs] = await Promise.all([
+      DB.prepare("SELECT id, company, title, status, fit, trust, applied_at, found_at, follow_up_on, todo, todo_due, stage FROM jobs WHERE status IN ('applied','interview','offer') ORDER BY applied_at DESC LIMIT 150").all<LineJob>(),
+      DB.prepare("SELECT job_id, (SELECT direction FROM emails e2 WHERE e2.job_id = e.job_id ORDER BY sent_at DESC LIMIT 1) AS dir FROM emails e WHERE job_id IS NOT NULL GROUP BY job_id").all<{ job_id: number; dir: string }>(),
+      DB.prepare("SELECT DISTINCT date(started_at, '+1 hour') AS d FROM agent_runs WHERE started_at >= ?").bind(from).all<{ d: string }>(),
+    ]);
+    const jobs = lj.results ?? [];
+    const mail = new Set((mails.results ?? []).filter((r) => r.dir === 'in').map((r) => r.job_id));
+    const day = jobs.filter((j) => j.follow_up_on === today && j.status === 'applied').map((j) => ({ href: `/jobs/${j.id}`, icon: 'zvono' as IconName, waits: true, t: j.company, d: 'Danas je dan za podsetnik.' }));
+    const due = jobs.filter((j) => j.todo && j.todo_due === today).map((j) => ({ href: `/jobs/${j.id}`, icon: 'sat' as IconName, waits: true, t: j.company, d: `Danas je rok: ${j.todo}` }));
+    const ivs = up.filter((r) => dayKey(r.starts_at) === today).map((r) => ({ href: r.job_id ? `/jobs/${r.job_id}?tab=intervjui#fb-${r.id}` : '/calendar', icon: 'kal' as IconName, waits: false, t: r.company ?? r.title ?? 'Intervju', d: `${hhmm(r.starts_at)}${r.title ? `, ${r.title}` : ''}` }));
+    return c.html(
+      <Layout title="Kalendar" active="calendar" user={user}>
+        <CalTop today={today} />
+        <div class="content">
+          {ok && <CalFlash ok={ok} />}
+          <h1 class="vh">Kalendar</h1>
+          <Line jobs={jobs} ivs={up} mail={mail} runs={(runs.results ?? []).map((r) => r.d)} today={today} from={from} />
+          <div class="g12">
+            <NextIv r={up[0]} today={today} />
+            <section class="panel s5">
+              <div class="ch"><h2>Danas, {sayDay(today)}</h2></div>
+              {ivs.length + due.length + day.length === 0 ? <p class="quiet">Danas nemaš ništa zakazano.</p> : (
+                <div class="rows">
+                  {[...ivs, ...due, ...day].slice(0, 3).map((x) => (
+                    <a href={x.href} class="row" {...(x.href.startsWith('/jobs/') ? { 'data-panel': '.job-page', 'data-panel-wide': '', 'data-panel-title': x.t } : {})}>
+                      <span class="ric"><Icon n={x.icon} />{x.waits && <span class="reddot"></span>}</span><span class="rt"><b data-pii>{x.t}</b><span>{x.d}</span></span>
+                    </a>
+                  ))}
+                </div>
+              )}
+              {day.length + due.length + ivs.length > 3 && <a href={`/calendar?d=${today}`} class="more">Još {day.length + due.length + ivs.length - 3}<Icon n="des" /></a>}
+            </section>
+          </div>
+        </div>
+        <IvDialog jobs={jobsRes.results ?? []} />
+        <script src="/calendar.js" defer></script>
+      </Layout>,
+    );
+  }
 
   // Month grid data
-  const today = dayKey(new Date().toISOString());
   const ym = /^\d{4}-\d{2}$/.test(c.req.query('m') ?? '') ? c.req.query('m')! : today.slice(0, 7);
   const [gy, gm] = ym.split('-').map(Number);
   const from = new Date(Date.UTC(gy, gm - 1, -7)).toISOString();
@@ -371,25 +458,13 @@ calendarRoutes.get('/calendar', async (c) => {
   const selected = /^\d{4}-\d{2}-\d{2}$/.test(qd) ? qd : ym === today.slice(0, 7) ? today : `${ym}-01`;
   return c.html(
     <Layout title="Kalendar" active="calendar" user={user}>
-      <Topbar crumb={<b>Kalendar</b>} />
-      <div class="content content-wide">
-        {ok && <Flash>{ok === 'del' ? 'Intervju je obrisan.' : ok === 'fb' ? 'Ocena je sačuvana.' : 'Intervju je sačuvan.'}</Flash>}
-        <div class="page-head">
-          <div>
-            <h1>Kalendar</h1>
-            <div class="sub">{up.length} {up.length === 1 ? 'predstojeći intervju' : 'predstojećih intervjua'}. Podsetnik stiže 1 dan i 1 sat pre početka. Detalji svakog razgovora su na njegovom oglasu.</div>
-          </div>
-          <button type="button" class="btn btn-go btn-sm" data-new-iv={selected >= today ? selected : today}>+ Zakaži intervju</button>
-        </div>
+      <CalTop today={selected >= today ? selected : today} month />
+      <div class="content">
+        {ok && <CalFlash ok={ok} />}
+        <h1 class="vh">Kalendar</h1>
         <MonthGrid ym={ym} events={calEvents} today={today} selected={selected} />
       </div>
-      <dialog id="ivDlg" class="iv-dlg" aria-labelledby="ivDlgT">
-        <div class="iv-dlg-h">
-          <h3 id="ivDlgT">Zakaži intervju</h3>
-          <button type="button" class="iv-dlg-x" data-dlg-close aria-label="Zatvori">×</button>
-        </div>
-        <InterviewForm jobs={jobsRes.results ?? []} back="/calendar" />
-      </dialog>
+      <IvDialog jobs={jobsRes.results ?? []} />
     </Layout>,
   );
 });
@@ -415,7 +490,7 @@ export async function CalendarConnections({ db, origin, badge, note, masked }: {
             <input readonly value={feed} id="icsUrl" onclick="this.select()" />
             <button type="button" class="btn btn-solid btn-sm" data-copy-text={feed}>Kopiraj link</button>
           </div>
-          <div class="faint" style="font-size:.78rem;margin-top:6px">Link je tajan: ko ga ima, vidi tvoje intervjue. Za iPhone: Settings → Calendar → Accounts → Add Subscribed Calendar.</div>
+          <div class="faint" style="font-size:.9rem;margin-top:6px">Link je tajan: ko ga ima, vidi tvoje intervjue. Za iPhone: Settings → Calendar → Accounts → Add Subscribed Calendar.</div>
         </div>
 
         <div class="panel" id="fathom">
@@ -429,7 +504,7 @@ export async function CalendarConnections({ db, origin, badge, note, masked }: {
                   <div class="k">Snimci bez intervjua</div>
                   {(loose ?? []).map((l) => (
                     <form method="post" action={`/recordings/${l.id}/link`} class="loose-row">
-                      <span>{l.title ?? 'Snimak'} <span class="faint mono" style="font-size:.7rem">{l.started_at ? fmtWhen(l.started_at) : ''}</span></span>
+                      <span>{l.title ?? 'Snimak'} <span class="faint mono" style="font-size:.9rem">{l.started_at ? fmtWhen(l.started_at) : ''}</span></span>
                       <select name="interview_id"><option value="">Poveži sa intervjuom…</option>{linkable.map((x) => <option value={x.id}>{fmtWhen(x.starts_at)} · {x.company ?? x.title}</option>)}</select>
                       <button class="btn btn-line btn-sm" type="submit">Poveži</button>
                       <button class="btn btn-line btn-sm" type="submit" formaction={`/recordings/${l.id}/delete`}>Ukloni</button>
@@ -452,7 +527,7 @@ export async function CalendarConnections({ db, origin, badge, note, masked }: {
                 <input name="api_key" type="password" required placeholder="Fathom API ključ" autocomplete="off" />
                 <button class="btn btn-solid btn-sm" type="submit">Poveži Fathom</button>
               </form>
-              <div class="faint" style="font-size:.78rem;margin-top:6px">Ključ se čuva u tvojoj bazi i koristi samo za webhook i preuzimanje snimaka. Pre snimanja pitaj intervjuere da li se slažu.</div>
+              <div class="faint" style="font-size:.9rem;margin-top:6px">Ključ se čuva u tvojoj bazi i koristi samo za webhook i preuzimanje snimaka. Pre snimanja pitaj intervjuere da li se slažu.</div>
             </>
           )}
         </div>

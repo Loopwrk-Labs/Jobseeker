@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
+import { Icon } from '../../views/icon';
 import { Flash, fmtDateTime } from '../../views/helpers';
 import { renderMarkdown } from '../../lib/markdown';
 import { getSetting, setSetting } from '../settings/service';
@@ -58,11 +59,11 @@ searchRoutes.get('/search', async (c) => {
     const g = groupOfJob(groups, parseRisks(j.risks).facts.find((f) => f.key === 'group')?.head, j.level);
     if (g) active[g.id] = (active[g.id] ?? 0) + 1;
   }
-  const cards = [{ ...COMMON, text: texts[0] }, ...groups.map((g, i) => ({ id: g.id, title: g.name, color: g.color, blurb: `${LEVEL_NAME[g.level]} · ${blurbOf(texts[i + 1]?.value ?? '')}`, text: texts[i + 1] }))];
+  const cards = [{ ...COMMON, text: texts[0] }, ...groups.map((g, i) => ({ id: g.id, title: g.name, color: g.color, blurb: [LEVEL_NAME[g.level], blurbOf(texts[i + 1]?.value ?? '')].filter(Boolean).join(': '), text: texts[i + 1] }))];
   return c.html(
     <Layout title="Grupe pretrage" active="search" user={user}>
       <Topbar crumb={<><a href="/agent">Agent</a> / <b>Pretraga</b></>} />
-      <div class="content" style="max-width:1100px">
+      <div class="content">
         {c.req.query('ok') && <Flash>{c.req.query('ok') === 'del' ? 'Grupa je obrisana. Oglasi iz nje ostaju u trackeru.' : 'Sačuvano.'}</Flash>}
         <div class="page-head">
           <div>
@@ -72,21 +73,21 @@ searchRoutes.get('/search', async (c) => {
         </div>
         <div class="pl-grid">
           {cards.map((p) => (
-            <a href={`/search/${p.id}`} class={`pl-card${p.id === 'common' ? ' common' : ''}`} style={`--pc:${p.color}`}>
-              <div class="pl-top"><span class="pl-dot"></span><b>{p.title}</b></div>
-              <div class="pl-blurb">{p.blurb}</div>
+            <a href={`/search/${p.id}`} class={`pl-card${p.id === 'common' ? ' common' : ''}`}>
+              <h2>{p.title}</h2>
+              <p>{p.blurb}</p>
               <div class="pl-meta">
                 {p.id !== 'common' && <span><b>{active[p.id] ?? 0}</b> aktivnih oglasa</span>}
                 {p.id !== 'common' && firstList(p.text?.value ?? '') > 0 && <span><b>{firstList(p.text?.value ?? '')}</b> upita po pokretanju</span>}
                 {p.text && <span class="faint">izmenjeno {fmtDateTime(p.text.updated_at)}</span>}
               </div>
-              <span class="pl-open">Otvori →</span>
+              <span class="ric"><Icon n="desno" /></span>
             </a>
           ))}
           {groups.length < MAX_GROUPS && (
             <form method="post" action="/search/new" class="pl-card pl-add">
-              <div class="pl-top"><b>+ Nova grupa</b></div>
-              <div class="pl-blurb">Još jedna vrsta posla, npr. drugi nivo ili druga oblast. Ostalo mesta: {MAX_GROUPS - groups.length}.</div>
+              <h2>Nova grupa</h2>
+              <p>Još jedna vrsta posla, npr. drugi nivo ili druga oblast. Ostalo mesta: {MAX_GROUPS - groups.length}.</p>
               <button type="submit" class="btn btn-line btn-sm">Dodaj grupu</button>
             </form>
           )}
@@ -120,19 +121,18 @@ searchRoutes.get('/search/:id', async (c) => {
   const tabs = [{ id: 'common', title: COMMON.title, color: COMMON.color }, ...groups.map((x) => ({ id: x.id, title: x.name, color: x.color }))];
   return c.html(
     <Layout title={`Pretraga · ${p.title}`} active="search" user={user}>
-      <Topbar crumb={<><a href="/agent">Agent</a> / <a href="/search">Pretraga</a> / <b>{p.title}</b></>} />
-      <div class="content" style="max-width:920px">
+      <Topbar crumb={<><a href="/agent">Agent</a> / <a href="/search">Grupe pretrage</a> / <b>{p.title}</b></>} />
+      <div class="content narrow">
         {c.req.query('ok') && <Flash>Sačuvano. Agent koristi novu verziju od sledećeg pokretanja.</Flash>}
         <div class="page-head">
           <div>
-            <div class="eyebrow" style={`color:${p.color}`}>{g ? 'Grupa' : 'Pravila'}</div>
             <h1>{p.title}</h1>
             <div class="sub">{p.blurb}</div>
           </div>
           {!edit && <a href={`/search/${p.id}?edit=1`} class="btn btn-go btn-sm">Izmeni</a>}
         </div>
-        <nav class="pl-switch">{tabs.map((x) => <a href={`/search/${x.id}`} class={x.id === p.id ? 'on' : ''} style={`--pc:${x.color}`}><span class="pl-dot"></span>{x.title}</a>)}</nav>
-        <div class="panel pl-doc" style={`--pc:${p.color}`}>
+        <nav class="pl-switch">{tabs.map((x) => <a href={`/search/${x.id}`} class={x.id === p.id ? 'on' : ''}>{x.title}</a>)}</nav>
+        <div class="panel pl-doc">
           {edit ? (
             <form method="post" action={`/search/${p.id}`}>
               {g && (

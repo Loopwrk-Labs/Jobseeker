@@ -84,7 +84,7 @@ export function ContactChip({ r }: { r: ContactRow }) {
   return (
     <a href={`/contacts/${r.id}`} class="contact-chip">
       <span class="avatar sm">{r.name.split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('')}</span>
-      <span><b>{r.name}</b><span class="faint">{r.role ? ` · ${r.role}` : ''}</span></span>
+      <span><b>{r.name}</b><span class="faint">{r.role ? `, ${r.role}` : ''}</span></span>
     </a>
   );
 }
@@ -107,24 +107,24 @@ contactRoutes.get('/contacts', async (c) => {
   return c.html(
     <Layout title="Kontakti" active="contacts" user={user}>
       <Topbar crumb={<><a href="/calendar">Kalendar</a> / <b>Kontakti</b></>} />
-      <div class="content" style="max-width:1100px">
+      <div class="content">
         {ok && <Flash>{ok === 'del' ? 'Kontakt je obrisan.' : 'Kontakt je sačuvan.'}</Flash>}
         <div class="page-head">
           <div>
             <h1>Kontakti</h1>
-            <div class="sub">{rows.length} kontakata. Agent dodaje ljude koji ti pišu u vezi sa prijavama i beleži komunikaciju.</div>
+            <div class="sub">{rows.length} {rows.length % 10 === 1 && rows.length % 100 !== 11 ? 'kontakt' : 'kontakata'}. Agent dodaje ljude koji ti pišu u vezi sa prijavama i beleži komunikaciju.</div>
           </div>
         </div>
-        <details class="panel">
-          <summary class="panel-sum">+ Novi kontakt</summary>
+        <details class="panel more-p">
+          <summary class="panel-sum">Novi kontakt</summary>
           <div style="margin-top:12px"><ContactForm back="/contacts" jobs={jobsRes.results ?? []} /></div>
         </details>
         <form method="get" action="/contacts" class="search-row">
-          <input name="q" value={q} placeholder="Traži po imenu, firmi, mejlu…" />
+          <input type="search" name="q" aria-label="Traži kontakt" value={q} placeholder="Traži po imenu, firmi, mejlu…" />
           <button class="btn btn-line btn-sm" type="submit">Traži</button>
         </form>
-        <div class="panel flush table-wrap">
-          <table class="compact wide">
+        <div class="panel table-wrap">
+          <div class="table-wrap"><table class="tb txt">
             <thead><tr><th>Ime</th><th>Firma</th><th>Posao</th><th>Kontakt</th><th>Poslednja komunikacija</th></tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colspan={5} class="faint">{q ? 'Ništa ne odgovara pretrazi.' : 'Još nema kontakata.'}</td></tr>}
@@ -133,12 +133,12 @@ contactRoutes.get('/contacts', async (c) => {
                   <td data-pii><a href={`/contacts/${r.id}`} class="job-title">{r.name}</a><div class="job-co">{r.role ?? ''}</div></td>
                   <td data-pii>{r.company ?? '—'}</td>
                   <td>{r.job_id ? <a href={`/jobs/${r.job_id}`}>{r.job_title}</a> : '—'}</td>
-                  <td class="mono" style="font-size:.76rem" data-pii>{r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : ''}{r.linkedin && safeUrl(r.linkedin) ? <> <a href={safeUrl(r.linkedin)!} target="_blank" rel="noopener noreferrer">in ↗</a></> : ''}</td>
-                  <td class="mono" style="font-size:.76rem">{r.last_at ? `${fmtDate(r.last_at)} · ${r.n_events}×` : '—'}</td>
+                  <td data-pii>{r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : ''}{r.linkedin && safeUrl(r.linkedin) ? <> <a href={safeUrl(r.linkedin)!} target="_blank" rel="noopener noreferrer" class="linkbtn">LinkedIn</a></> : ''}</td>
+                  <td>{r.last_at ? `${fmtDate(r.last_at)} (${r.n_events})` : '—'}</td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       </div>
     </Layout>,
@@ -159,13 +159,13 @@ contactRoutes.get('/contacts/:id', async (c) => {
   return c.html(
     <Layout title={r.name} active="contacts" user={user}>
       <Topbar crumb={<><a href="/calendar">Kalendar</a> / <a href="/contacts">Kontakti</a> / <b data-pii>{r.name}</b></>} />
-      <div class="content" style="max-width:1000px">
+      <div class="content job-page">
         {c.req.query('ok') && <Flash>Sačuvano.</Flash>}
         <div class="job-head">
           <div class="job-head-main">
             <div class="job-co-line">{r.company ?? 'Bez firme'}</div>
             <h1 data-pii>{r.name}</h1>
-            <div class="job-meta faint">{[r.role, r.job_id ? null : null].filter(Boolean).join(' · ')}{r.job_id && <> · <a href={`/jobs/${r.job_id}`}>{r.job_title}</a></>}</div>
+            <div class="job-meta faint">{r.role}{r.job_id && <> <a class="linkbtn" href={`/jobs/${r.job_id}`}>{r.job_title}</a></>}</div>
           </div>
           <div class="inline-actions">
             {r.email && <a href={`mailto:${r.email}`} class="btn btn-line btn-sm">Mejl</a>}
@@ -178,7 +178,7 @@ contactRoutes.get('/contacts/:id', async (c) => {
               <div class="panel-head"><h3>Istorija komunikacije</h3></div>
               <form method="post" action={`/contacts/${id}/events`} class="ce-form">
                 <select name="channel">{CHANNELS.map(([k, l]) => <option value={k}>{l}</option>)}</select>
-                <select name="direction"><option value="out">ja → njima</option><option value="in">oni → meni</option></select>
+                <select name="direction"><option value="out">ja njima</option><option value="in">oni meni</option></select>
                 <input type="date" name="at" />
                 <input name="summary" required placeholder="Šta je rečeno ili poslato…" />
                 <button class="btn btn-solid btn-sm" type="submit">Dodaj</button>
@@ -186,8 +186,8 @@ contactRoutes.get('/contacts/:id', async (c) => {
               {events.length === 0 && <div class="faint" style="font-size:.86rem;margin-top:10px">Još nema zapisa.</div>}
               {events.map((e) => (
                 <div class="ev">
-                  <div class="who">{fmtDateTime(e.at)}<br />{chLabel(e.channel)} {e.direction === 'in' ? '←' : e.direction === 'out' ? '→' : ''}</div>
-                  <div class="body" data-pii>{e.summary}<div class="faint mono" style="font-size:.66rem;margin-top:2px">{e.actor}</div></div>
+                  <div class="who">{fmtDateTime(e.at)}<br />{chLabel(e.channel)} {e.direction === 'in' ? 'od njih' : e.direction === 'out' ? 'od mene' : ''}</div>
+                  <div class="body" data-pii>{e.summary}<div class="faint">{e.actor}</div></div>
                 </div>
               ))}
             </div>
