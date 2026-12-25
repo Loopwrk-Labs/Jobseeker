@@ -122,6 +122,7 @@
     { "short": "Intervju", "title": "Test ili intervju",
       "desc": "Kalendar, priprema o firmi, vežbanje i snimak razgovora na jednom mestu.", "who": "Veliki Agent (priprema), tvoj AI (vežbanje)", "you": "Vežbaš, uradiš, zapišeš kako je bilo.",
       "subs": [
+        { "name": "Talk track", "desc": "STAR priče, karijera i brojke u kratkim buletima, na jednoj strani.", "use": ["tool:read_rules", "tool:update_profile", "data:cv_versions", "config:profile"] },
         { "name": "Kalendar i priprema", "desc": "Termini sa pripremom o firmi i sagovornicima.", "use": ["orchestrator:veliki-cloud", "orchestrator:veliki-macbook", "data:interviews", "data:job_events", "data:jobs", "worker:runNotifications"] },
         { "name": "Vežbaj intervju", "desc": "Claude glumi recruitera te firme i na kraju te oceni.", "use": ["data:interviews", "data:jobs"] },
         { "name": "Testovi", "desc": "Rokovi, rezultati i dokaz da je test urađen.", "use": ["data:jobs"] },

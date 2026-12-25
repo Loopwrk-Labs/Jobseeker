@@ -399,7 +399,7 @@ onboardingRoutes.get('/onboarding', async (c) => {
           </label>
           <details class="ob-more">
             <summary class="fold">Nemaš PDF? Nalepi tekst CV-a</summary>
-            <textarea name="cv_text" id="cvText" rows={10} placeholder="Tekst CV-a…"></textarea>
+            <textarea name="cv_text" id="cvText" data-no-mic rows={10} placeholder="Tekst CV-a…"></textarea>
           </details>
           <Nav next="Pročitaj CV" />
           <a href="/onboarding/skip-cv" class="ob-skip">Preskoči, popuniću ručno</a>

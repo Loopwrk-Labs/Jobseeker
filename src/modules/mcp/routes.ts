@@ -11,6 +11,7 @@
  * URL: POST /mcp/<token>, token = app_settings 'mcp_token' of that database.
  */
 import { normAgent, agentFromSummary } from '../../lib/agentStats';
+import { TALK_PART, loadTalk, saveTalk, setTalkSection, talkForAgent } from '../../lib/talkTrack';
 import { runPlanText, signedInOnly, type PlanPlatform } from '../../lib/runPlan';
 import { Hono } from 'hono';
 import type { Env } from '../../types';
@@ -50,11 +51,11 @@ const TOOLS = [
   {
     name: 'read_rules',
     description:
-      'Pravila iz aplikacije: criteria (zajednička pravila i tvrdi filteri), groups (korisnikove grupe pretrage, 1–5, svaka sa imenom, nivoom, ulogama i upitima), procedure (Postupak), profile (profil), lessons (lekcije iz ishoda prijava: šta je donelo odgovor, a šta nije). Za Postupak možeš tražiti samo neke odeljke (procedure_sections: delovi naslova odeljaka), da ne čitaš ceo. Bez argumenata vraća sve.',
+      'Pravila iz aplikacije: criteria (zajednička pravila i tvrdi filteri), groups (korisnikove grupe pretrage, 1–5, svaka sa imenom, nivoom, ulogama i upitima), procedure (Postupak), profile (profil), lessons (lekcije iz ishoda prijava: šta je donelo odgovor, a šta nije), talk_track (kratki buleti za razgovor: pravila, šta je upisano, priče i iskustvo; samo kad se traži). Za Postupak možeš tražiti samo neke odeljke (procedure_sections: delovi naslova odeljaka), da ne čitaš ceo. Bez argumenata vraća sve.',
     inputSchema: {
       type: 'object',
       properties: {
-        keys: { type: 'array', items: { type: 'string', enum: ['criteria', 'groups', 'procedure', 'profile', 'lessons'] } },
+        keys: { type: 'array', items: { type: 'string', enum: ['criteria', 'groups', 'procedure', 'profile', 'lessons', 'talk_track'] } },
         procedure_sections: { type: 'array', items: { type: 'string' }, description: 'Npr. ["Gmail", "Odbijenice", "Testovi"]. Vraća samo odeljke Postupka čiji naslov sadrži neku od reči.' },
         list_procedure_sections: { type: 'boolean', description: 'Vrati samo spisak naslova odeljaka Postupka.' },
       },
@@ -169,12 +170,12 @@ const TOOLS = [
   {
     name: 'update_profile',
     description:
-      'Menja JEDAN deo korisnikovog profila (stranica Profil), kad korisnik to traži, npr. posle dugmeta „Pričaj“. Prvo read_rules keys ["profile"] da vidiš trenutni tekst. Upiši samo ono što je korisnik rekao ili što već piše u profilu: ništa ne izmišljaj, rezultate prepiši tačno kako ih je rekao, i ne briši delove koje nije pomenuo. section: name, intro (red ispod imena: lokacija, kontakt), headline, summary, results (niz rezultata, svaki jedna rečenica sa brojem), competencies (niz kratkih oblasti), tools (tekst), facts (uslovi: location, timezone, work_auth, languages, years, salary_min, salary_currency, salary_period, contract, notice, relocation, work_modes = niz od remote, hybrid, onsite, relocation, visa) ili other (sekcija po naslovu: title + content, npr. Experience, Education). mode: replace (podrazumevano) ili append (dodaje na postojeće; za results i competencies dodaje nove stavke).',
+      'Menja JEDAN deo korisnikovog profila (stranica Profil), kad korisnik to traži, npr. posle dugmeta „Pričaj“. Prvo read_rules keys ["profile"] da vidiš trenutni tekst. Upiši samo ono što je korisnik rekao ili što već piše u profilu: ništa ne izmišljaj, rezultate prepiši tačno kako ih je rekao, i ne briši delove koje nije pomenuo. section: name, intro (red ispod imena: lokacija, kontakt), headline, summary, results (niz rezultata, svaki jedna rečenica sa brojem), competencies (niz kratkih oblasti), tools (tekst), facts (uslovi: location, timezone, work_auth, languages, years, salary_min, salary_currency, salary_period, contract, notice, relocation, work_modes = niz od remote, hybrid, onsite, relocation, visa) talk_track (buleti za razgovor: title = „Uvod“, „Karijera“, „Brojke“ ili „Priča <id>“, content = buleti; prvo read_rules keys ["talk_track"]) ili other (sekcija po naslovu: title + content, npr. Experience, Education). mode: replace (podrazumevano) ili append (dodaje na postojeće; za results i competencies dodaje nove stavke).',
     inputSchema: {
       type: 'object',
       required: ['section'],
       properties: {
-        section: { type: 'string', enum: ['name', 'intro', 'headline', 'summary', 'results', 'competencies', 'tools', 'facts', 'other'] },
+        section: { type: 'string', enum: ['name', 'intro', 'headline', 'summary', 'results', 'competencies', 'tools', 'facts', 'talk_track', 'other'] },
         content: { type: 'string', description: 'Tekst (Markdown: **podebljano**, liste sa „- “) za name, intro, headline, summary, tools i other.' },
         items: { type: 'array', items: { type: 'string' }, description: 'Za results i competencies.' },
         title: { type: 'string', description: 'Za other: naslov sekcije (postojeće ili nove).' },
@@ -326,6 +327,11 @@ async function readRules(db: D1Database, a: Args): Promise<string> {
   // Testers without their own Postupak get a generic one. Never the owner's: it holds his personal data (phone, career, CV).
   if (keys.includes('procedure') && !byKey.get('procedure')) byKey.set('procedure', testerProcedureMd);
   const out: string[] = [];
+  if (wanted.includes('talk_track')) {
+    const t = await loadTalk(db);
+    out.push(talkForAgent(t.md, t.profile, t.cv, t.stories));
+    if (!keys.length) return out[0];
+  }
   for (const k of keys) {
     let v = byKey.get(k) ?? '(prazno)';
     if (k === 'procedure') {
@@ -707,6 +713,16 @@ async function updateProfile(db: D1Database, a: Args) {
     return v as string[];
   };
   let changed = '';
+  if (section === 'talk_track') {
+    const title = String(a.title ?? '').replace(/^#+\s*/, '').trim();
+    if (!TALK_PART.test(title)) throw new ToolError('Za talk_track title mora biti „Uvod“, „Karijera“, „Brojke“ ili „Priča <id>“.');
+    const t = await loadTalk(db);
+    const id = Number(/\d+/.exec(title)?.[0] ?? 0);
+    if (/^pri/i.test(title) && !t.stories.some((x) => x.id === id)) throw new ToolError(`Priča ${id} ne postoji.`);
+    const md = setTalkSection(t.md, title, text(4000));
+    await saveTalk(db, md);
+    return { saved: true, section, title, note: 'Kad upišeš sve delove, reci korisniku da otvori Ja → Talk track.' };
+  }
   if (section === 'facts') {
     if (!a.facts || typeof a.facts !== 'object') throw new ToolError('Fali facts (objekat sa poljima koja menjaš).');
     const cur = await getFacts(db);

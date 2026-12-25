@@ -29,19 +29,6 @@ export interface CvRow {
   created_at: string;
   updated_at: string;
 }
-export interface StoryRow {
-  id: number;
-  title: string;
-  tags: string | null;
-  situation: string | null;
-  task: string | null;
-  action: string | null;
-  result: string | null;
-  source: string;
-  updated_at: string;
-  raw: string | null;
-  status: 'draft' | 'final';
-}
 // Answer library categories, matched from tags first, then from the question.
 const ANS_CATS = [
   ['pay', 'Plata i uslovi', /plat|salary|compens|rate|pay|fee|budget|expect/i],
@@ -78,7 +65,6 @@ const s = (v: unknown) => {
 
 const TABS = [
   ['cv', 'CV verzije'],
-  ['stories', 'STAR priče'],
   ['answers', 'Biblioteka odgovora'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -86,10 +72,6 @@ type Tab = (typeof TABS)[number][0];
 const OK: Record<string, string> = {
   cv: 'CV je sačuvan.',
   cvdel: 'CV verzija je obrisana.',
-  story: 'Priča je sačuvana.',
-  storydel: 'Priča je obrisana.',
-  dict: 'Beleška je sačuvana i čeka da je Claude sredi u STAR format.',
-  voice: 'Snimak je prepoznat i čeka da ga Claude sredi u STAR format.',
   ans: 'Odgovor je sačuvan.',
   ansdel: 'Odgovor je obrisan.',
   big: 'PDF je veći od 1,5 MB, nije sačuvan. Tekst jeste.',
@@ -124,6 +106,7 @@ materialsRoutes.get('/market/panel', async (c) => {
 });
 
 materialsRoutes.get('/materials', async (c) => {
+  if (c.req.query('tab') === 'stories') return c.redirect('/talk'); // od 25.12. priče su u Talk track-u
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
   const tab: Tab = (TABS.find(([k]) => k === c.req.query('tab'))?.[0] as Tab) ?? 'cv';
@@ -132,41 +115,29 @@ materialsRoutes.get('/materials', async (c) => {
   const isNew = c.req.query('new') === '1';
   const search = tab === 'answers' ? (c.req.query('q') ?? '').trim() : '';
 
-  const [cvs, storiesRes, ansRes] = await Promise.all([
+  const [cvs, ansRes] = await Promise.all([
     listCvs(db),
-    db.prepare('SELECT * FROM stories ORDER BY updated_at DESC, id DESC').all<StoryRow>(),
     db.prepare(search ? 'SELECT * FROM answers WHERE question LIKE ?1 OR answer LIKE ?1 OR tags LIKE ?1 OR company LIKE ?1 ORDER BY updated_at DESC LIMIT 300' : 'SELECT * FROM answers ORDER BY updated_at DESC LIMIT 300')
       .bind(...(search ? [`%${search}%`] : [])).all<AnswerRow>(),
   ]);
-  const allStories = storiesRes.results ?? [];
-  const stories = allStories.filter((x) => x.status !== 'draft');
-  const drafts = allStories.filter((x) => x.status === 'draft');
   const answers = ansRes.results ?? [];
   const ansTotal = search ? ((await db.prepare('SELECT COUNT(*) n FROM answers').first<{ n: number }>())?.n ?? answers.length) : answers.length;
   const def = cvs.find((x) => x.is_default) ?? cvs[0];
-  const storyGaps = stories.map((st) => ({ st, g: gaps(st.situation, st.task, st.action, st.result) }));
-  const ready = storyGaps.filter((x) => x.g === 0).length;
-  const withGaps = storyGaps.filter((x) => x.g > 0);
   const groups = ANS_CATS.map(([k, label]) => ({ k, label, items: answers.filter((r) => ansCat(r) === k) })).filter((g) => g.items.length);
 
   // "Prvo ovo": the single most useful thing to do here
   type Next = { kind: string; k: string; title: string; sub: string; cta: string; href?: string; ask?: string };
   const next: Next | null = !cvs.length
     ? { kind: 'cv', k: 'CV', title: 'Dodaj svoj CV', sub: 'Bez CV-a agent ne može da pravi prilagođene CV-eve ni pakete.', cta: 'Dodaj CV', href: '/materials?new=1#cvForm' }
-    : drafts.length
-      ? { kind: 'voice', k: 'Glasovne beleške', title: `${drafts.length} ${drafts.length === 1 ? 'beleška čeka' : 'beleške čekaju'} da postanu STAR priče`, sub: 'Sređuju se i same pri sledećem pokretanju agenta, ili odmah sa Claude-om.', cta: 'Sredi sa Claude-om', ask: PROMPTS.storyDrafts() }
-      : withGaps.length
-        ? { kind: 'gap', k: 'STAR priče', title: `${withGaps.length} ${withGaps.length === 1 ? 'priča ima' : 'priče imaju'} praznine u [zagradama]`, sub: `Popuni stvarne detalje, pa agent sme da ih koristi u odgovorima. Prva: „${withGaps[0].st.title}“.`, cta: 'Popuni', href: `/materials?tab=stories&edit=${withGaps[0].st.id}#storyForm` }
-        : null;
+    : null;
 
   const tiles: { k: Tab; title: string; big: string; sub: string }[] = [
     { k: 'cv', title: 'CV verzije', big: String(cvs.length), sub: def ? `Glavni: ${def.name}` : 'Još nema CV-a' },
-    { k: 'stories', title: 'STAR priče', big: String(stories.length), sub: stories.length ? `${ready} spremno${withGaps.length ? `, ${withGaps.length} sa prazninama` : ''}${drafts.length ? `, ${drafts.length} na čekanju` : ''}` : drafts.length ? `${drafts.length} beleški na čekanju` : 'Još nema priča' },
     { k: 'answers', title: 'Odgovori', big: String(ansTotal), sub: ansTotal ? `${groups.length} ${groups.length === 1 ? 'tema' : 'teme'}, za forme i intervjue` : 'Biblioteka je prazna' },
   ];
   const lede = !cvs.length
     ? 'Ovde je sve od čega agent pravi tvoje prijave. Kreni od CV-a.'
-    : `Agent iz ovoga pravi prilagođene CV-eve, pakete i odgovore. ${ready} ${ready === 1 ? 'priča je spremna' : 'priča je spremno'} za intervju, ${ansTotal} ${ansTotal === 1 ? 'odgovor' : 'odgovora'} je u biblioteci.`;
+    : `Agent iz ovoga pravi prilagođene CV-eve, pakete i odgovore. ${ansTotal} ${ansTotal === 1 ? 'odgovor' : 'odgovora'} je u biblioteci.`;
 
   // ---------------- CV
   const editingCv = tab === 'cv' ? cvs.find((x) => x.id === edit) : undefined;
@@ -236,109 +207,6 @@ materialsRoutes.get('/materials', async (c) => {
     </>
   );
 
-  // ---------------- STAR
-  const editingSt = tab === 'stories' ? allStories.find((x) => x.id === edit) : undefined;
-  const bodyStories = (
-    <>
-      <div class="mt-two">
-        <div class="panel voice" id="voice">
-          <div class="panel-head">
-            <h3>Ispričaj priču glasom</h3>
-            <select id="voiceLang" class="voice-lang" aria-label="Jezik"><option value="sr">Srpski</option><option value="en">English</option><option value="">Auto</option></select>
-          </div>
-          <div class="voice-row">
-            <button type="button" class="voice-btn" id="voiceBtn" aria-label="Počni snimanje"><span class="voice-dot"></span><span id="voiceLabel">Snimi</span></button>
-            <div class="voice-info">
-              <div class="mono voice-time" id="voiceTime">0:00</div>
-              <div class="faint" id="voiceStatus">Pričaj kao na intervjuu: situacija, šta si ti uradio, kako se završilo. Claude posle napravi STAR na engleskom.</div>
-            </div>
-          </div>
-          <details class="mt-dict">
-            <summary class="fold">Ili izdiktiraj ili nalepi tekst</summary>
-            <form method="post" action="/materials/stories/dictate" class="voice-dictate">
-              <textarea id="dictateText" name="raw" rows={4} placeholder="Klikni ovde, pa pritisni prečicu za FluidVoice i pričaj…" required></textarea>
-              <div class="form-actions"><button type="submit" class="btn btn-solid btn-sm">Sačuvaj za sređivanje</button></div>
-            </form>
-          </details>
-        </div>
-        <div class="panel voice-drafts">
-          <div class="panel-head">
-            <h3>Čeka sređivanje{drafts.length ? `, ${drafts.length}` : ''}</h3>
-            {drafts.length > 0 && <AskClaude prompt={PROMPTS.storyDrafts()} label="Sredi sa Claude-om" />}
-          </div>
-          {drafts.length === 0 && <div class="faint" style="font-size:.88rem">Nema beleški na čekanju. Snimi priču levo, pa je Claude pretvori u STAR.</div>}
-          {drafts.map((d) => (
-            <div class="voice-draft">
-              <div class="mat-top">
-                <div class="mat-title">{d.title}</div>
-                <div class="mat-actions">
-                  <a href={`/materials?tab=stories&edit=${d.id}#storyForm`} class="btn btn-line btn-sm">Uredi</a>
-                  <form method="post" action={`/materials/stories/${d.id}/delete`} data-full><button class="btn btn-line btn-sm" type="submit" data-confirm="Obriši?"><Mi n="obrisi" />Obriši</button></form>
-                </div>
-              </div>
-              <div class="voice-raw">{d.raw}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-      <script src="/voice.js" defer></script>
-      <div class="ch mt-sec"><h2>Tvoje priče</h2><span class="faint">{stories.length ? `${ready} od ${stories.length} spremno za intervju` : ''}</span><span style="margin-left:auto;display:flex;gap:8px"><AskClaude prompt={PROMPTS.stories()} label="Neka Claude predloži priče" /><a href="/materials?tab=stories&new=1#storyForm" class="btn btn-go btn-sm">Nova priča</a></span></div>
-      {stories.length === 0 && <div class="panel faint">Još nema priča. Snimi jednu glasom ili pusti Claude da predloži iz tvog profila.</div>}
-      <div class="mt-stories">
-        {storyGaps.map(({ st, g }) => {
-          const text = `${st.title}\n\nSituation: ${st.situation ?? ''}\nTask: ${st.task ?? ''}\nAction: ${st.action ?? ''}\nResult: ${st.result ?? ''}`;
-          return (
-            <article class={`mt-story${g ? ' gap' : ''}`}>
-              <div class="mt-story-top">
-                <span class="tag">{g ? <span class="reddot"></span> : <Icon n="ok" />}{g ? `${g} ${g === 1 ? 'praznina' : 'praznine'}` : 'Spremna'}</span>
-                <span class="mt-tags">{[...tagList(st.tags), st.source === 'agent' ? 'Claude' : ''].filter(Boolean).join(', ')}</span>
-              </div>
-              <h3>{st.title}</h3>
-              <div class="mt-result"><span class="k">Rezultat</span>{st.result ?? <span class="faint">—</span>}</div>
-              <details class="mt-star">
-                <summary class="fold">Cela priča</summary>
-                <div class="star">
-                  {(['situation', 'task', 'action', 'result'] as const).map((k, i) => (
-                    <div><div class="k">{['Situacija', 'Zadatak', 'Akcija', 'Rezultat'][i]}</div><div class="v">{st[k] ?? <span class="faint">—</span>}</div></div>
-                  ))}
-                </div>
-              </details>
-              <div class="mt-acts">
-                <button type="button" class="btn btn-line btn-sm" data-copy-text={text}><Mi n="kopiraj" />Kopiraj</button>
-                <a href={`/materials?tab=stories&edit=${st.id}#storyForm`} class="btn btn-line btn-sm">{g ? 'Popuni' : 'Izmeni'}</a>
-                <form method="post" action={`/materials/stories/${st.id}/delete`} data-full><button class="btn btn-line btn-sm " type="submit" data-confirm="Obriši priču?"><Mi n="obrisi" />Obriši</button></form>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-      {(editingSt || isNew) && (
-        <div class="panel mt-form" id="storyForm">
-          <div class="panel-head"><h3>{editingSt ? (editingSt.status === 'draft' ? 'Sredi belešku u STAR' : 'Izmeni priču') : 'Nova STAR priča'}</h3></div>
-          <form method="post" action={editingSt ? `/materials/stories/${editingSt.id}` : '/materials/stories'}>
-            <div class="form-grid">
-              <div class="field"><label>Naslov *</label><input name="title" required placeholder="npr. Go-live pod pritiskom za US lanac" value={editingSt?.title ?? ''} /></div>
-              <div class="field"><label>Tagovi (zarezom)</label><input name="tags" placeholder="liderstvo, konflikt, isporuka" value={editingSt?.tags ?? ''} /></div>
-            </div>
-            <div class="form-grid">
-              <div class="field"><label>S – Situacija</label><textarea name="situation" rows={3}>{editingSt?.situation ?? ''}</textarea></div>
-              <div class="field"><label>T – Zadatak</label><textarea name="task" rows={3}>{editingSt?.task ?? ''}</textarea></div>
-            </div>
-            <div class="form-grid">
-              <div class="field"><label>A – Akcija</label><textarea name="action" rows={5}>{editingSt?.action ?? ''}</textarea></div>
-              <div class="field"><label>R – Rezultat</label><textarea name="result" rows={5}>{editingSt?.result ?? ''}</textarea></div>
-            </div>
-            {editingSt?.raw && <div class="field"><label>Transkript glasovne beleške</label><textarea name="raw" rows={4}>{editingSt.raw}</textarea></div>}
-            <div class="form-actions">
-              <a href="/materials?tab=stories" class="btn btn-line btn-sm">Otkaži</a>
-              <button type="submit" class="btn btn-go btn-sm">Sačuvaj</button>
-            </div>
-          </form>
-        </div>
-      )}
-    </>
-  );
-
   // ---------------- Odgovori
   const editingAns = tab === 'answers' && edit ? answers.find((x) => x.id === edit) ?? (await db.prepare('SELECT * FROM answers WHERE id = ?').bind(edit).first<AnswerRow>()) : null;
   const showAnsForm = !!editingAns || (tab === 'answers' && isNew);
@@ -400,12 +268,12 @@ materialsRoutes.get('/materials', async (c) => {
         <nav class="mt-tiles" aria-label="Delovi">
           {tiles.map((t) => (
             <a href={`/materials?tab=${t.k}`} class={`mt-tile${tab === t.k ? ' on' : ''}`} aria-current={tab === t.k ? 'page' : undefined}>
-              <span class="ric"><Icon n={t.k === 'cv' ? 'cv' : t.k === 'stories' ? 'mikrofon' : 'zad'} /></span>
+              <span class="ric"><Icon n={t.k === 'cv' ? 'cv' : 'zad'} /></span>
               <span class="rt"><b>{t.title}</b><span>{t.sub}</span></span><b class="mt-n">{t.big}</b>
             </a>
           ))}
         </nav>
-        <section class="mt-body">{tab === 'cv' ? bodyCv : tab === 'stories' ? bodyStories : bodyAnswers}</section>
+        <section class="mt-body">{tab === 'cv' ? bodyCv : bodyAnswers}</section>
       </div>
     </Layout>,
   );
@@ -461,70 +329,6 @@ materialsRoutes.get('/materials/cv/:id/file', async (c) => {
   return new Response(bytes, {
     headers: { 'content-type': row.file_type || 'application/pdf', 'content-disposition': `inline; filename="${name}"`, 'cache-control': 'private, no-store' },
   });
-});
-
-// ------------------------------------------------------------------ stories
-
-async function saveStory(c: any, id: number | null) {
-  const b = await c.req.parseBody();
-  const title = s(b.title);
-  if (!title) return c.redirect('/materials?tab=stories');
-  const star = [s(b.situation), s(b.task), s(b.action), s(b.result)];
-  const status = star.some(Boolean) || !s(b.raw) ? 'final' : 'draft';
-  const vals = [title, s(b.tags), ...star, s(b.raw), status];
-  if (id) await c.env.DB.prepare(`UPDATE stories SET title=?, tags=?, situation=?, task=?, action=?, result=?, raw=?, status=?, updated_at=datetime('now') WHERE id=?`).bind(...vals, id).run();
-  else await c.env.DB.prepare('INSERT INTO stories (title, tags, situation, task, action, result, raw, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(...vals).run();
-  return c.redirect('/materials?tab=stories&ok=story');
-}
-
-// Voice note → Whisper (Workers AI, free allocation) → draft story with the raw transcript.
-// The browser sends the recording in ~2-minute segments so each stays small.
-const VOICE_MAX_BYTES = 12 * 1024 * 1024;
-function toB64(buf: ArrayBuffer): string {
-  const u = new Uint8Array(buf);
-  let bin = '';
-  for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
-// Dictated or pasted text (e.g. FluidVoice on the Mac): same draft as a voice note.
-materialsRoutes.post('/materials/stories/dictate', async (c) => {
-  const b = await c.req.parseBody();
-  const raw = s(b.raw);
-  if (!raw) return c.redirect('/materials?tab=stories');
-  const now = new Intl.DateTimeFormat('sr-RS', { timeZone: 'Europe/Belgrade', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date());
-  await c.env.DB.prepare("INSERT INTO stories (title, raw, status) VALUES (?, ?, 'draft')").bind(`Diktirana beleška ${now}`, raw).run();
-  return c.redirect('/materials?tab=stories&ok=dict');
-});
-
-materialsRoutes.post('/materials/stories/voice', async (c) => {
-  if (!c.env.AI) return c.json({ error: 'Prepoznavanje govora nije uključeno (Workers AI).' }, 503);
-  const b = await c.req.parseBody({ all: true });
-  const files = ([] as unknown[]).concat(b.audio ?? []).filter((f): f is File => f instanceof File && f.size > 0);
-  if (!files.length) return c.json({ error: 'Snimak je prazan.' }, 400);
-  if (files.reduce((n, f) => n + f.size, 0) > VOICE_MAX_BYTES) return c.json({ error: 'Snimak je predugačak (najviše oko 20 minuta).' }, 413);
-  const lang = ['sr', 'en'].includes(String(b.lang)) ? String(b.lang) : undefined;
-  const parts: string[] = [];
-  try {
-    for (const f of files) {
-      const out = (await c.env.AI.run('@cf/openai/whisper-large-v3-turbo' as any, { audio: toB64(await f.arrayBuffer()), ...(lang ? { language: lang } : {}) } as any)) as { text?: string };
-      if (out?.text?.trim()) parts.push(out.text.trim());
-    }
-  } catch (e) {
-    console.error('whisper failed', e);
-    return c.json({ error: 'Prepoznavanje govora nije uspelo (možda je dnevna besplatna kvota potrošena). Pokušaj kasnije.' }, 502);
-  }
-  const raw = parts.join(' ').trim();
-  if (!raw) return c.json({ error: 'Nisam prepoznao govor. Probaj ponovo, bliže mikrofonu.' }, 422);
-  const now = new Intl.DateTimeFormat('sr-RS', { timeZone: 'Europe/Belgrade', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date());
-  const r = await c.env.DB.prepare("INSERT INTO stories (title, raw, status) VALUES (?, ?, 'draft')").bind(`Glasovna beleška ${now}`, raw).run();
-  return c.json({ ok: true, id: r.meta.last_row_id });
-});
-
-materialsRoutes.post('/materials/stories', (c) => saveStory(c, null));
-materialsRoutes.post('/materials/stories/:id', (c) => saveStory(c, Number(c.req.param('id'))));
-materialsRoutes.post('/materials/stories/:id/delete', async (c) => {
-  await c.env.DB.prepare('DELETE FROM stories WHERE id = ?').bind(Number(c.req.param('id'))).run();
-  return c.redirect('/materials?tab=stories&ok=storydel');
 });
 
 // ------------------------------------------------------------------ answers

@@ -10,7 +10,7 @@ import { invalidateGaps, getFacts, saveFacts } from '../../lib/gapsStore';
 import { parseProfile } from '../../lib/profileDoc';
 import { FACT_FIELDS, missingFacts, type ProfileFacts } from '../../lib/gaps';
 import { modesLabel } from '../../lib/workmode';
-import { ProfileForm, readProfileForm, checkProfile } from './form';
+import { ProfileForm, TalkButton, readProfileForm, checkProfile } from './form';
 
 type Vars = { user: SessionUser | null };
 export const profileRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -126,6 +126,7 @@ profileRoutes.get('/profile', async (c) => {
     c.env.DB.prepare('SELECT name, updated_at FROM cv_versions ORDER BY is_default DESC, updated_at DESC LIMIT 1').first<{ name: string; updated_at: string }>(),
     getFacts(c.env.DB),
   ]);
+  const aiApp = await c.env.DB.prepare("SELECT value FROM app_settings WHERE key = 'ai_app'").first<{ value: string }>();
   const factGaps = missingFacts(facts);
   const ok = c.req.query('ok');
   const md = data?.value ?? '';
@@ -143,7 +144,7 @@ profileRoutes.get('/profile', async (c) => {
     <Layout title="Profil" active="profile" user={user}>
       <Topbar right={<a href="/profile?edit=profile" class="btn btn-go btn-sm"><Mi n="izmeni" />Izmeni profil</a>} />
       {raw(`<script>if(location.hash==='#procedure')location.replace('/procedure')</script>`)}
-      <div class="content pf">
+      <div class="content pf" data-talk-root data-ai={/chatgpt/i.test(aiApp?.value ?? '') ? 'chatgpt' : 'claude'}>
         {ok && <Flash>Sačuvano. Agent koristi novu verziju od sledećeg pokretanja.</Flash>}
         <header class="pf-top">
           <h1 data-pii>{name || user.name}</h1>
@@ -160,29 +161,29 @@ profileRoutes.get('/profile', async (c) => {
             })}
           </section>
         )}
-        {summary && <div class="panel pf-sum"><h2>Ukratko</h2><p>{summary}</p></div>}
+        {summary && <div class="panel pf-sum"><div class="ch"><h2>Ukratko</h2><TalkButton section="summary" label="Ukratko o tebi" /></div><p>{summary}</p></div>}
         <div class="pf-grid">
           {rest.map((x) => (
             <div class="panel pf-card">
-              <h2>{x.title}</h2>
+              <div class="ch"><h2>{x.title}</h2><TalkButton section={`sec:${x.title}`} label={x.title} /></div>
               <div class="prose" style="padding:0">{raw(renderMarkdown(x.body))}</div>
             </div>
           ))}
           {comps.length > 0 && (
             <div class="panel pf-card">
-              <h2>Ključne kompetencije</h2>
+              <div class="ch"><h2>Ključne kompetencije</h2><TalkButton section="competencies" label="Ključne kompetencije" /></div>
               <div class="pf-chips">{comps.map((t) => <span>{t}</span>)}</div>
             </div>
           )}
           {FACT_FIELDS.some((x) => facts[x.key] != null && facts[x.key] !== '') && (
             <div class="panel pf-card" id="uslovi">
-              <h2>Uslovi</h2>
+              <div class="ch"><h2>Uslovi</h2><TalkButton section="uslovi" label="Uslovi" /></div>
               <dl class="pf-facts"><dt>Način rada</dt><dd>{modesLabel(facts.work_modes)}</dd>{FACT_FIELDS.filter((x) => facts[x.key] != null && facts[x.key] !== '').map((x) => <><dt>{x.label}</dt><dd>{String(facts[x.key])}</dd></>)}</dl>
             </div>
           )}
           {tools.length > 0 && (
             <div class="panel pf-card">
-              <h2>Alati</h2>
+              <div class="ch"><h2>Alati</h2><TalkButton section="tools" label="Alati i veštine" /></div>
               <div class="pf-chips sm">{tools.map((t) => <span>{t}</span>)}</div>
             </div>
           )}
@@ -190,6 +191,7 @@ profileRoutes.get('/profile', async (c) => {
         {!md && <div class="panel faint">Profil je prazan. Klikni „Izmeni profil“ ili ga popuni iz CV-a na stranici CV i materijali.</div>}
         <p class="faint" style="font-size:.9rem;margin:0">Agent pre svakog rada čita ovaj profil i iz njega piše cover lettere, odgovore i prilagođene CV-eve. Ništa što ovde ne piše ne sme da izmisli.</p>
       </div>
+      <script src="/talk.js" defer></script>
     </Layout>,
   );
 });
@@ -197,7 +199,7 @@ profileRoutes.get('/procedure', settingPage('procedure'));
 
 // „Pričaj“ (#2): stranica proverava da li je korisnikov AI upisao izmenu u profil.
 profileRoutes.get('/profile/updated', async (c) => {
-  const r = await c.env.DB.prepare("SELECT MAX(updated_at) AS at FROM app_settings WHERE key IN ('profile', 'profile_facts')").first<{ at: string | null }>();
+  const r = await c.env.DB.prepare("SELECT MAX(updated_at) AS at FROM app_settings WHERE key IN ('profile', 'profile_facts', 'talk_track')").first<{ at: string | null }>();
   return c.json({ at: r?.at ?? null });
 });
 

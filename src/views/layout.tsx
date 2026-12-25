@@ -21,8 +21,8 @@ const NAV: NavItem[] = [
   },
   { href: '/calendar', key: 'calendar', label: 'Kalendar', icon: 'kal', also: ['contacts'], sub: () => [['/calendar', 'Kalendar'], ['/contacts', 'Kontakti']] },
   {
-    href: '/profile', key: 'me', label: 'Ja', icon: 'ja', also: ['profile', 'materials', 'tests', 'calculator', 'stats'],
-    sub: (_u, owner) => [['/profile', 'Profil'], ['/materials', 'CV i materijali'], ['/tests', 'Testovi'], ['/calculator', 'Kalkulator'], ['/stats', 'Statistika'], ...(owner ? [['/users', 'Korisnici'] as Sub] : [])],
+    href: '/talk', key: 'me', label: 'Ja', icon: 'ja', also: ['talk', 'profile', 'materials', 'tests', 'calculator', 'stats'],
+    sub: (_u, owner) => [['/talk', 'Talk track'], ['/profile', 'Profil'], ['/materials', 'CV i materijali'], ['/tests', 'Testovi'], ['/calculator', 'Kalkulator'], ['/stats', 'Statistika'], ...(owner ? [['/users', 'Korisnici'] as Sub] : [])],
   },
   {
     href: '/agent', key: 'agent', label: 'Agent', icon: 'agent', also: ['search', 'procedure', 'ml', 'platforms', 'gmail'],
@@ -68,6 +68,7 @@ export const Head: FC<{ title: string }> = ({ title }) => (
     <script src="/pwa.js" defer></script>
     <script src="/mikro.js" defer></script>
     <script src="/haptika.js" defer></script>
+    <script src="/govor.js" defer></script>
     <script src="/dock.js" defer></script>
     <script src="/ponuda.js" defer></script>
     <script src="/seamless.js" defer></script>
@@ -101,7 +102,7 @@ export const Layout: FC<{ title: string; active: string; user: SessionUser; chil
   return (
     <html lang="sr" data-theme={user.theme === 'light' || user.theme === 'dark' ? user.theme : undefined}>
       <Head title={title} />
-      <body class={user.imp ? 'imp' : undefined}>
+      <body class={user.imp ? 'imp' : undefined} data-govor={(user.db ?? 'DB') === 'DB' ? 'srv' : undefined}>
         <ImpBar user={user} />
         <a href="#main" class="skip-link">Preskoči na sadržaj</a>
         <div class="app">
