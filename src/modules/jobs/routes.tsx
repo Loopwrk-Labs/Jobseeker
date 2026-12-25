@@ -1,3 +1,4 @@
+import { OfferMoment, markOfferSeen, unseenOffer } from '../../lib/offer';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { FOLLOW_UP_DAYS } from '../../types';
@@ -31,7 +32,7 @@ import { scamSignals } from '../trust/signals';
 import { StageDots, TodoChip, NextIvChip, StagePanel, STAGE_KEYS } from './stage';
 import { ReadyHero, ReviewHero, DetailCards, CvRequest, NextSteps } from './overview';
 import { GapChip, GapPanel } from './gapsView';
-import { KCard } from './card';
+import { KCard, cardNext } from './card';
 import { FitRing, Icon, StageMark, Mi } from '../../views/icon';
 import { jobEmails } from '../emails/routes';
 import { lastStep } from '../../lib/mailfmt';
@@ -220,6 +221,9 @@ export function calcLink(j: JobRow): string {
 
 /** Kartica po koloni pre „Prikaži još“ (isto i u CSS-u: .col .kc:nth-child). */
 const SHOWN = 8;
+/** Redosled na tabli; SIDE su uvek skupljene uz desnu ivicu. */
+const BOARD: JobStatus[] = ['review', 'ready', 'interview', 'applied', 'rejected'];
+const SIDE: JobStatus[] = ['applied', 'rejected'];
 const SHORT_STATUS: Record<JobStatus, string> = { review: 'Pregled', ready: 'Spremno', applied: 'Poslato', interview: 'Intervju', offer: 'Ponuda', rejected: 'Odbijeno' };
 const plural = (n: number, one: string, few: string, many: string) => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many; };
 const SORT_LABEL = { fit: 'Po oceni', found: 'Najnoviji', updated: 'Izmenjeni', company: 'Firma A–Z' } as const;
@@ -342,6 +346,10 @@ jobRoutes.get('/jobs', async (c) => {
     for (const r of pl.results ?? []) platName.set(r.id, r.name);
     gaps = await cardGaps(c.env.DB);
   }
+  const columns = focus ? [focus] : statusSel.length ? active : BOARD;
+  // Animacija ponude: jednom, čim se nova ponuda pojavi. ?ponuda=proba je samo za gledanje.
+  const trial = c.req.query('ponuda') === 'proba';
+  const offer = user.imp ? null : await unseenOffer(c.env.DB, jobs.filter((j) => j.status === 'offer'));
   const ok = c.req.query('ok');
 
   const link = (over: Record<string, string | string[] | undefined>) => {
@@ -386,6 +394,7 @@ jobRoutes.get('/jobs', async (c) => {
       </>} />
       <div class="content">
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
+        {trial ? <OfferMoment trial j={{ id: 0, company: 'Ime firme', title: 'Naziv pozicije', applied_at: null }} /> : offer && <OfferMoment j={offer} />}
         <h1 class="vh">{grpObj ? grpObj.name : 'Svi oglasi'}</h1>
         {(q || statusSel.length > 0) && <p class="found">{jobs.length} {plural(jobs.length, 'oglas', 'oglasa', 'oglasa')}{statusSel.length ? ' u izabranim statusima' : ''}{q ? ` za „${q}“` : ''}. <a href="/jobs">Prikaži sve</a></p>}
 
@@ -401,13 +410,15 @@ jobRoutes.get('/jobs', async (c) => {
           </div>
         ) : view === 'board' ? (
           <div class={`board${focus ? ' board-focus' : ''}`}>
-            {(focus ? [focus] : active).map((s) => {
-              const col = jobs.filter((j) => j.status === s);
-              // Odbijeno je uska kolona: prima karticu prevlačenjem, a lista se otvara klikom.
-              if (s === 'rejected' && !focus && active.length > 1) {
+            {columns.map((s) => {
+              // Ponuda nema svoju kolonu: takav oglas stoji na vrhu Intervjua (a kad stigne, javi se animacijom).
+              const col = s === 'interview' && !statusSel.length ? [...jobs.filter((j) => j.status === 'offer'), ...jobs.filter((j) => j.status === s)] : jobs.filter((j) => j.status === s);
+              // Poslato i Odbijeno su uske kolone uz ivicu: primaju karticu prevlačenjem, a lista se otvara klikom.
+              if (!focus && !statusSel.length && SIDE.includes(s)) {
+                const waits = s === 'applied' ? col.filter((j) => cardNext(j, { mail: mailInfo.get(j.id), pkg: hasPkg.has(j.id) })?.waits).length : 0;
                 return (
                   <div class="col colx" data-status={s}>
-                    <a href={link({ col: s })} class="col-head" data-tip="Otvori odbijene"><StageMark s={s} /><span class="t">{STATUS_LABEL[s]}</span><span class="n">{col.length}</span></a>
+                    <a href={link({ col: s })} class="col-head" data-tip={`Otvori: ${STATUS_LABEL[s]}${waits ? `. Čeka tebe: ${waits}` : ''}`}>{waits > 0 && <span class="reddot"></span>}<StageMark s={s} /><span class="t">{STATUS_LABEL[s]}</span><span class="n">{col.length}</span></a>
                     <div class="col-body" hidden></div>
                   </div>
                 );
@@ -807,11 +818,13 @@ jobRoutes.get('/jobs/:id', async (c) => {
   const hasPkg = !!(pkg && (pkg.cover_letter || pkg.cv_bullets || pkg.answers));
   const tabHref = (t: Tab) => (t === 'pregled' ? `/jobs/${id}` : `/jobs/${id}?tab=${t}`);
   const due = job.follow_up_on && job.status === 'applied' && job.follow_up_on <= todayISO();
+  const offer = job.status === 'offer' && !user.imp ? await unseenOffer(c.env.DB, [job]) : null;
 
   return c.html(
     <Layout title={`${job.title} · ${job.company}`} active="jobs" user={user}>
       <Topbar crumb={<><a href="/jobs">Oglasi</a> / <b data-pii>{job.company}</b></>} />
       <div class="content job-page">
+        {offer && <OfferMoment j={offer} />}
         {ok && OK_MSG[ok] && <Flash>{OK_MSG[ok]}</Flash>}
         {repost && (job.status === 'review' || job.status === 'ready') && (
           <div class="ghost-warn"><Icon n="upozorenje" /><span><b>Ponovo objavljen oglas.</b> Isti oglas si već izbacio {fmtDate(repost.created_at.slice(0, 10))}{repost.reason ? ` (razlog: ${repost.reason})` : ''}. Oglasi koji se stalno vraćaju često su „večiti“ ili se ne popunjavaju.</span></div>
@@ -1344,6 +1357,14 @@ jobRoutes.post('/jobs/:id/status', async (c) => {
   const body = await c.req.parseBody();
   if (isStatus(body.status)) await setStatus(c.env.DB, id, body.status, user.name);
   return c.redirect(`/jobs/${id}?ok=status`);
+});
+
+/** Animacija ponude je puštena: ne ponavlja se. */
+jobRoutes.post('/jobs/:id/ponuda', async (c) => {
+  const id = Number(c.req.param('id'));
+  const job = await c.env.DB.prepare("SELECT id FROM jobs WHERE id = ? AND status = 'offer'").bind(id).first();
+  if (job) await markOfferSeen(c.env.DB, id);
+  return c.json({ ok: !!job });
 });
 
 jobRoutes.post('/jobs/:id/followup', async (c) => {

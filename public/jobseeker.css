@@ -139,6 +139,7 @@ a.chip-s:hover,.ref-chip:hover,.ml-score:hover{color:var(--ink)}
 .colx .col-head{flex:1;flex-direction:column;height:auto;gap:14px;padding:18px 0;border-radius:30px}
 .colx .t{writing-mode:vertical-rl;color:var(--ink-dim)}
 .colx .n{margin:0}
+.colx .reddot{margin-bottom:-4px}
 .col-more{height:44px;border:0;border-radius:22px;background:none;color:var(--ink-dim);font-weight:500;font-size:.95rem}
 .col-more:hover{background:var(--surface-2);color:var(--ink)}
 .board:not(.board-focus) .col:not(.all) .card-mini:nth-of-type(n+9){display:none}
@@ -338,7 +339,7 @@ a.chip-s:hover,.ref-chip:hover,.ml-score:hover{color:var(--ink)}
 
 @media (max-width:1080px){
   .board:not(.board-focus){overflow-x:auto;margin:0 -24px;padding:0 24px 26px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:0 24px}
-  .board:not(.board-focus) .col{flex:0 0 280px;scroll-snap-align:start}
+  .board:not(.board-focus) .col{flex:1 0 236px;scroll-snap-align:start}
   .board:not(.board-focus) .colx{flex:0 0 58px}
 }
 @media (max-width:760px){
@@ -1432,3 +1433,47 @@ html[data-private] :is([data-pii],.co,.jt-co,.job-co-line,.rs-co,.salary-offer,.
   .as-co,.as-res,.cv-doc,.cv-tailor,.cvl-url,.mt-paper-in,.voice-raw){filter:blur(6px);user-select:none}
 html[data-private] :is([data-pii],.co,.jt-co,.job-co-line,.salary-offer,.mr-body) *{user-select:none}
 html[data-private] .content :is(input:not([type=hidden],[type=checkbox],[type=radio],[type=submit],[type=button],[type=search]),textarea){filter:blur(5px)}
+
+/* Ponuda: jednokratna animacija preko ekrana (src/lib/offer.tsx, public/ponuda.js). */
+.pon{position:fixed;inset:0;z-index:400;display:grid;place-items:center;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px calc(env(safe-area-inset-bottom,0px) + 24px);background:var(--tus);color:var(--on-tus);text-align:center;transition:opacity .3s}
+.pon[hidden]{display:none}
+.pon.out{opacity:0;pointer-events:none}
+.pon-on{overflow:hidden}
+.pon canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.pon-in{position:relative;max-width:min(1100px,100%)}
+.pon-m{position:relative;width:112px;margin:0 auto 30px}
+.pon-m svg{display:block;width:100%}
+.pon-r,.pon-p{stroke-dasharray:1 1}
+.pon-f{position:absolute;left:50%;top:calc(100% + 12px);translate:-50% 0;font:500 1.05rem/1 var(--disp);color:var(--tus-dim)}
+.pon-f span{position:absolute;translate:-50% 0;white-space:nowrap;opacity:0}
+.pon-k{font-size:1.12rem;color:var(--tus-dim);margin:0 0 10px}
+.pon h2{color:inherit;font:500 clamp(2.7rem,9.5vw,7.4rem)/.98 var(--disp);letter-spacing:-.045em;margin:0;overflow-wrap:anywhere}
+.pon-t{display:inline-block;width:.17em;height:.17em;margin-left:.05em;border-radius:50%;background:var(--accent)}
+.pon-u{font-size:clamp(1.15rem,2.4vw,1.55rem);margin:20px 0 0}
+.pon-d{color:var(--tus-dim);margin:8px 0 0}
+.pon-a{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:34px}
+.pon .btn{background:var(--on-tus);color:var(--tus);box-shadow:none;min-height:50px;padding:0 26px}
+.pon .btn-line{background:transparent;color:var(--on-tus);box-shadow:inset 0 0 0 1.5px var(--tus-line)}
+.pon :focus-visible{outline-color:var(--on-tus)}
+.pon.go{animation:pon-otvori .85s cubic-bezier(.6,0,.2,1) backwards}
+.pon.go .pon-m{animation:pon-podigni .75s 2.55s cubic-bezier(.5,0,.1,1) backwards}
+.pon.go .pon-m svg{animation:pon-udar .62s 2.08s cubic-bezier(.4,0,.2,1)}
+.pon.go .pon-r{animation:pon-crta .7s .45s cubic-bezier(.5,0,.2,1) backwards}
+.pon.go .pon-p{animation:pon-puni 1.5s .75s cubic-bezier(.6,0,.2,1) backwards}
+.pon.go .pon-f span{animation:pon-rec .5s .8s both}
+.pon.go .pon-f span:nth-child(2){animation-delay:1.24s}
+.pon.go .pon-f span:nth-child(3){animation-delay:1.68s;animation-duration:.72s}
+.pon.go :is(.pon-k,h2,.pon-u,.pon-d,.pon-a){animation:pon-stigni .7s 2.75s cubic-bezier(.2,.7,.2,1) backwards}
+.pon.go .pon-in>h2{animation-delay:2.82s}
+.pon.go .pon-u{animation-delay:2.95s}
+.pon.go .pon-d{animation-delay:3.02s}
+.pon.go .pon-a{animation-delay:3.5s}
+.pon.go .pon-t{animation:pon-padni .95s 3.15s backwards}
+@keyframes pon-otvori{from{clip-path:circle(0 at 50% 50%)}to{clip-path:circle(75vmax at 50% 50%)}}
+@keyframes pon-podigni{from{transform:translateY(min(21vh,170px)) scale(1.5)}to{transform:none}}
+@keyframes pon-udar{0%,100%{transform:none}35%{transform:scale(.84)}58%{transform:scale(1.22)}}
+@keyframes pon-crta{from{stroke-dasharray:0 1}}
+@keyframes pon-puni{0%{stroke-dasharray:0 1}22%,30%{stroke-dasharray:.333 1}52%,60%{stroke-dasharray:.666 1}88%,100%{stroke-dasharray:1 1}}
+@keyframes pon-rec{0%{opacity:0;transform:translateY(6px)}25%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-6px)}}
+@keyframes pon-stigni{from{opacity:0;transform:translateY(26px)}}
+@keyframes pon-padni{0%{transform:translateY(-75vh);animation-timing-function:cubic-bezier(.5,0,.9,.5)}48%{transform:translateY(0) scale(1.25,.75);animation-timing-function:cubic-bezier(.1,.5,.4,1)}66%{transform:translateY(-.62em);animation-timing-function:cubic-bezier(.6,0,.9,.5)}82%{transform:translateY(0) scale(1.12,.88);animation-timing-function:ease-out}91%{transform:translateY(-.12em)}100%{transform:none}}

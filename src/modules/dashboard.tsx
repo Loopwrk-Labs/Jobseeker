@@ -4,6 +4,7 @@ import { Layout } from '../views/layout';
 import { fmtDate, Flash } from '../views/helpers';
 import { Icon, Mi } from '../views/icon';
 import { agentLive, liveText } from '../lib/agentLive';
+import { OfferMoment, unseenOffer } from '../lib/offer';
 import { First, Row, Loop, Flow, Agenda, type Action, type Ahead } from './dashboardView';
 import { statusCounts, followUpsDue, listJobs, setStatus, addEvent } from './jobs/service';
 import { upcomingInterviews } from './calendar/service';
@@ -214,6 +215,7 @@ dashboardRoutes.get('/', async (c) => {
   const hot = actions.find((a) => a.waits);
   if (hot) hot.hot = true;
   const [next, ...rest] = actions;
+  const offer = counts.offer && !user.imp ? await unseenOffer(db, (await db.prepare("SELECT id, company, title, applied_at FROM jobs WHERE status = 'offer' ORDER BY updated_at DESC LIMIT 20").all<Pick<JobRow, 'id' | 'company' | 'title' | 'applied_at'>>()).results ?? []) : null;
   const lede = (() => {
     const parts: string[] = [];
     const ivToday = soon.filter((r) => new Date(r.starts_at).getTime() < Date.now() + 86400e3).length;
@@ -251,6 +253,7 @@ dashboardRoutes.get('/', async (c) => {
   return c.html(
     <Layout title="Danas" active="dashboard" user={user}>
       <div class="content danas" data-novo={actions.filter((a) => a.waits && a.key).map((a) => a.key).join(' ')}>
+        {offer && <OfferMoment j={offer} />}
         {firedMsg && <Flash>{firedMsg}</Flash>}
         {doneMsg && <Flash>{doneMsg}</Flash>}
         {welcome && <Flash>{welcome}</Flash>}

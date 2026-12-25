@@ -67,6 +67,7 @@ export const Head: FC<{ title: string }> = ({ title }) => (
     <script src="/copy.js" defer></script>
     <script src="/pwa.js" defer></script>
     <script src="/mikro.js" defer></script>
+    <script src="/ponuda.js" defer></script>
     <script src="/seamless.js" defer></script>
   </head>
 );
