@@ -32,8 +32,8 @@ import { scamSignals } from '../trust/signals';
 import { StageDots, TodoChip, NextIvChip, StagePanel, STAGE_KEYS } from './stage';
 import { ReadyHero, ReviewHero, DetailCards, CvRequest, NextSteps } from './overview';
 import { GapChip, GapPanel } from './gapsView';
-import { KCard, cardNext } from './card';
-import { FitRing, Icon, StageMark, Mi } from '../../views/icon';
+import { KCard, SIGNAL_ICONS, cardNext } from './card';
+import { FitRing, Icon, IconSprite, StageMark, Mi } from '../../views/icon';
 import { jobEmails } from '../emails/routes';
 import { lastStep } from '../../lib/mailfmt';
 import { invalidateGaps, reportFor, cardGaps, type CardGap } from '../../lib/gapsStore';
@@ -410,6 +410,7 @@ jobRoutes.get('/jobs', async (c) => {
           </div>
         ) : view === 'board' ? (
           <div class={`board${focus ? ' board-focus' : ''}`}>
+            {!focus && <IconSprite names={SIGNAL_ICONS} />}
             {columns.map((s) => {
               // Ponuda nema svoju kolonu: takav oglas stoji na vrhu Intervjua (a kad stigne, javi se animacijom).
               const col = s === 'interview' && !statusSel.length ? [...jobs.filter((j) => j.status === 'offer'), ...jobs.filter((j) => j.status === s)] : jobs.filter((j) => j.status === s);

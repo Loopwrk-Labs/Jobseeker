@@ -1,6 +1,6 @@
 // Delovi strane Danas (izgled od 25.12.2026): „prvo ovo“, dva kruga za nedelju, tok prijava, red zadatka i raspored.
 import { raw } from 'hono/html';
-import { Icon, StageMark, type IconName } from '../views/icon';
+import { Icon, StageMark, ToneDot, type IconName, type Tone } from '../views/icon';
 import { STATUS_LABEL, type JobStatus } from '../types';
 
 export type Kind = 'apply' | 'iv' | 'follow' | 'todo' | 'rej' | 'review';
@@ -17,6 +17,8 @@ export interface Action {
   primary?: boolean;
   /** Red dot: this one waits for the user now. */
   waits?: boolean;
+  /** Small dot when it does not wait for the user: green for good news, amber for a deadline that is close. */
+  tone?: Exclude<Tone, 'wait'>;
   /** The most urgent of them: its dot pulses. Set for one card only. */
   hot?: boolean;
   /** Interview start (ISO, UTC): the first card counts down to it. */
@@ -73,7 +75,7 @@ export function First({ a }: { a: Action }) {
     <section class="tus first s8" aria-label="Prvo ovo">
       <div class="first-m">
         <div class="first-t">
-          <span class="tag">{a.hot && <span class="reddot puls"></span>}<Icon n={icon} />{label}</span>
+          <span class="tag">{a.hot ? <ToneDot t="wait" puls /> : a.tone && <ToneDot t={a.tone} />}<Icon n={icon} />{label}</span>
           <div><h2 data-pii>{a.title}</h2>{a.sub && <p data-pii>{a.sub}</p>}</div>
           <div class="first-a"><a href={a.href} class="btn" {...peek(a.href, a.title)}>{a.cta}</a><Done a={a} /></div>
         </div>
@@ -86,7 +88,7 @@ export function First({ a }: { a: Action }) {
 
 export const Row = ({ a }: { a: Action }) => (
   <div class="row">
-    <span class="ric"><Icon n={KIND[a.kind][1]} />{a.waits && <span class={a.hot ? 'reddot puls' : 'reddot'}></span>}</span>
+    <span class="ric"><Icon n={KIND[a.kind][1]} />{a.waits ? <ToneDot t="wait" puls={a.hot} /> : a.tone && <ToneDot t={a.tone} />}</span>
     <span class="rt"><b data-pii>{a.title}</b>{a.sub && <span data-pii>{a.sub}</span>}</span>
     <a href={a.href} class={`btn btn-sm${a.primary ? ' btn-go' : ''}`} aria-label={`${a.cta}: ${a.title}`} {...peek(a.href, a.title)}><span class="lb">{a.cta}</span><span class="ar"><Icon n="desno" /></span></a>
     <Done a={a} />

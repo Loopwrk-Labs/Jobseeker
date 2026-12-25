@@ -2,12 +2,14 @@
 // Kartica se crta iz iste definicije (CARD_LEGEND), pa legenda ne može da zastari kad se oznaka promeni.
 import { CARD_LEGEND } from '../modules/jobs/card';
 import { STATUS_DESC, STATUS_LABEL, type JobStatus } from '../types';
-import { FitRing, Icon, StageMark, type IconName } from './icon';
+import { FitRing, Icon, StageMark, ToneDot, type IconName } from './icon';
 
-type Mark = IconName | 'dot' | 'ring' | 'pill' | 'ink' | 'hatch' | 'hollow' | `key:${string}` | `stage:${JobStatus}`;
+type Mark = IconName | 'dot' | 'dotw' | 'dotg' | 'ring' | 'pill' | 'ink' | 'hatch' | 'hollow' | `key:${string}` | `stage:${JobStatus}`;
 type Row = readonly [Mark, string, string];
 const M = ({ m }: { m: Mark }) =>
-  m === 'dot' ? <span class="reddot"></span>
+  m === 'dot' ? <ToneDot t="wait" />
+  : m === 'dotw' ? <ToneDot t="warn" />
+  : m === 'dotg' ? <ToneDot t="good" />
   : m === 'ring' ? <FitRing fit={9} />
   : m === 'pill' ? <span class="lg-pill"></span>
   : m === 'ink' || m === 'hatch' || m === 'hollow' ? <i class={`sw ${m}`}></i>

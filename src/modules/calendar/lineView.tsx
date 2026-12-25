@@ -2,7 +2,7 @@
 // Traka ide od slanja do sledećeg koraka. Šrafirana = podsetnik kasni, crvena tačka = čeka tebe,
 // tamna pilula = zakazan razgovor. Ko nema pilulu, za njega se samo čeka odgovor.
 import type { JobRow } from '../../types';
-import { Icon } from '../../views/icon';
+import { Icon, ToneDot, type Tone } from '../../views/icon';
 import { cardNext } from '../jobs/card';
 import type { InterviewRow } from './service';
 
@@ -28,7 +28,7 @@ function local(iso: string): [day: string, frac: number, time: string] {
 }
 
 export type LineJob = JobRow;
-interface Pill { x: number; text: string; dark?: boolean; waits?: boolean; own?: boolean }
+interface Pill { x: number; text: string; dark?: boolean; tone?: Tone; own?: boolean }
 interface Row { j: LineJob; a: number; b: number; late: boolean; text: string; pill?: Pill; rank: number; key: number }
 
 function toRow(j: LineJob, from: string, now: number, today: string, iv: InterviewRow | undefined, mailWaits: boolean): Row | null {
@@ -41,14 +41,14 @@ function toRow(j: LineJob, from: string, now: number, today: string, iv: Intervi
   let pill: Pill | undefined, rank = 3, key = -a, late = false;
   if (iv) {
     const [d, f, time] = local(iv.starts_at), x = at(d) + f;
-    pill = { x, dark: true, own: !!iv.title, text: `${x > SPAN ? `${short(d)} u ` : ''}${time}${iv.title ? `, ${iv.title}` : ''}` };
+    pill = { x, dark: true, tone: 'good', own: !!iv.title, text: `${x > SPAN ? `${short(d)} u ` : ''}${time}${iv.title ? `, ${iv.title}` : ''}` };
     rank = 0; key = x;
   } else if (n?.waits && !(j.todo && j.todo_due && j.todo_due > today)) {
     late = j.status === 'applied' && !j.todo && !!j.follow_up_on && j.follow_up_on < today && !mailWaits;
-    pill = { x: now, waits: true, text: late ? 'Podsetnik kasni' : n.text, own: !late && n.own };
+    pill = { x: now, tone: j.status === 'offer' ? 'good' : 'wait', text: late ? 'Podsetnik kasni' : n.text, own: !late && n.own };
     rank = 1; key = late ? at(j.follow_up_on!) : j.status === 'offer' ? -99 : -50;
   } else if (j.todo && j.todo_due) {
-    pill = { x: at(j.todo_due) + 0.6, waits: true, text: j.todo, own: true };
+    pill = { x: at(j.todo_due) + 0.6, tone: ms(j.todo_due) - ms(today) <= 2 * DAY ? 'warn' : 'wait', text: j.todo, own: true };
     rank = 2; key = pill.x;
   } else if (j.follow_up_on && j.follow_up_on > today) {
     pill = { x: at(j.follow_up_on) + 0.5, text: 'Podsetnik' };
@@ -96,7 +96,7 @@ export function Line({ jobs, ivs, mail, runs, today, from }: { jobs: LineJob[]; 
                     <span class={`w${r.a >= 0 ? ' st' : ''}${r.late ? ' late' : ''}`} style={`left:${w(r.a)};width:calc(${w(r.b)} - ${w(r.a)})`}>{Math.min(r.b, SPAN) - Math.max(r.a, 0) > 1.7 && <em>{r.text}</em>}</span>
                     {r.pill && r.pill.x > -0.2 && (
                       <a href={`/jobs/${r.j.id}`} data-panel=".job-page" data-panel-wide data-panel-title={`${r.j.company} · ${r.j.title}`} class={`p${r.pill.dark ? ' k' : ''}`} style={r.pill.x > SPAN - 2.4 ? `right:calc(100% - ${w(r.pill.x + 0.3)})` : `left:calc(${w(r.pill.x)} - 14px)`}>
-                        {r.pill.waits && <span class="reddot"></span>}<span data-pii={r.pill.own || undefined}>{r.pill.text}</span>
+                        {r.pill.tone && <ToneDot t={r.pill.tone} />}<span data-pii={r.pill.own || undefined}>{r.pill.text}</span>
                       </a>
                     )}
                   </div>

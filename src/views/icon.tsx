@@ -58,6 +58,8 @@ const P = {
   izmeni: 'M4.5 17l.9-3.6L13 5.8l2.7 2.7L8.1 16.1zM5 20.3h13',
   otvori: 'M9 6.5H6V18h11.5v-3M13 5h6v6M19 5l-8.5 8.5',
   obrisi: 'M7 9l.9 10.5h8.2L17 9M10.3 12v4.5M13.7 12v4.5M5 7h14M10 7V5h4v2',
+  pehar: 'M8 5h8v5a4 4 0 0 1-8 0zM8 6.5H5c0 3 1.2 4.4 3.3 4.8M16 6.5h3c0 3-1.2 4.4-3.3 4.8M12 14v3.2M9 19.5h6',
+  napred: 'M6.5 17.5l5.5-5.5 5.5 5.5M6.5 11.5 12 6l5.5 5.5',
   istorija: 'M5 12a7 7 0 1 0 2.2-5.1M5 5v3.5h3.5M12 8.5V12l2.5 1.5',
 } as const;
 export type IconName = keyof typeof P;
@@ -65,6 +67,15 @@ export type IconName = keyof typeof P;
 export const iconSvg = (n: IconName, w = 1.7) =>
   `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 export const Icon = ({ n, w }: { n: IconName; w?: number }) => raw(iconSvg(n, w));
+
+/** Male boje (25.12.): samo veličine tačke, svaka sa jednim značenjem. wait = čeka tebe, warn = pazi, good = dobra vest. */
+export type Tone = 'wait' | 'warn' | 'good';
+export const TONE_CLASS: Record<Tone, string> = { wait: 'reddot', warn: 'reddot dw', good: 'reddot dg' };
+export const ToneDot = ({ t, puls }: { t: Tone; puls?: boolean }) => <span class={`${TONE_CLASS[t]}${puls ? ' puls' : ''}`}></span>;
+
+/** Ikonice koje se na strani ponavljaju mnogo puta: crtež stoji jednom, a na mestu upotrebe je samo pozivanje na njega. */
+export const IconSprite = ({ names }: { names: readonly IconName[] }) => raw(`<svg width="0" height="0" style="position:absolute" aria-hidden="true">${names.map((n) => `<symbol id="i-${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n]}"/></symbol>`).join('')}</svg>`);
+export const IconUse = ({ n }: { n: IconName }) => raw(`<svg aria-hidden="true"><use href="#i-${n}"/></svg>`);
 
 /** Ikonice koje umeju da se pomere (pokret je u public/mikro.js, pod istim nazivom). */
 export type MovingIcon = 'posalji' | 'download' | 'izmeni' | 'kopiraj' | 'obrisi' | 'otvori' | 'izlaz' | 'zvono' | 'agent';

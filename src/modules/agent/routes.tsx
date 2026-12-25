@@ -10,7 +10,7 @@ import { renderMarkdown } from '../../lib/markdown';
 import { TASKS } from '../../lib/claude';
 import { getFire, saveFire, fire, validUrl, type Which } from './fire';
 import { safeBack } from '../../lib/safe';
-import { Icon, type IconName, Mi } from '../../views/icon';
+import { Icon, type IconName, Mi, ToneDot } from '../../views/icon';
 import { saidWhen } from '../../lib/tz';
 import { langOf } from '../../lib/i18n';
 import { agentLive, liveText, doneText } from '../../lib/agentLive';
@@ -174,8 +174,8 @@ agentRoutes.get('/agent', async (c) => {
           <section class="panel s5 ag-att">
             <div class="ch"><h2>Traži tvoju pažnju</h2></div>
             <div class="rows">
-              {stale && <a href="/veze" class="row"><span class="ric"><Icon n="agent" /><span class="reddot"></span></span><span class="rt"><b>Agent dugo nije radio</b><span>Pokreni ga ručno ili proveri raspored u Claude-u.</span></span></a>}
-              {(stuck ?? []).map((p) => <a href="/platforms" class="row"><span class="ric"><Icon n="link" /><span class="reddot"></span></span><span class="rt"><b>{p.name}</b><span>{p.last_result === 'login' ? 'Traži da se ponovo prijaviš.' : 'Poslednja provera je javila grešku.'}</span></span></a>)}
+              {stale && <a href="/veze" class="row"><span class="ric"><Icon n="agent" /><ToneDot t="wait" /></span><span class="rt"><b>Agent dugo nije radio</b><span>Pokreni ga ručno ili proveri raspored u Claude-u.</span></span></a>}
+              {(stuck ?? []).map((p) => <a href="/platforms" class="row"><span class="ric"><Icon n="link" /><ToneDot t={p.last_result === 'login' ? 'wait' : 'warn'} /></span><span class="rt"><b>{p.name}</b><span>{p.last_result === 'login' ? 'Traži da se ponovo prijaviš.' : 'Poslednja provera je javila grešku.'}</span></span></a>)}
               {!stale && !(stuck ?? []).length && <p class="quiet">Ništa. Sve platforme i veze rade.</p>}
             </div>
             <p class="ag-never">Agent nikad ne šalje mejlove, ne klikće Apply i ne popunjava formulare. To uvek radiš ti.</p>

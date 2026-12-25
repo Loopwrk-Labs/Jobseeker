@@ -5,7 +5,7 @@ import { runHealth, type Health, type HealthMap } from '../health/service';
 import { Flash } from '../../views/helpers';
 import type { Env, SessionUser, Theme } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
-import { Icon, type IconName } from '../../views/icon';
+import { Icon, ToneDot, type IconName } from '../../views/icon';
 
 type Vars = { user: SessionUser | null };
 export const settingsRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
@@ -69,6 +69,10 @@ settingsRoutes.get('/settings', async (c) => {
             </div>
           </section>
         ))}
+        <section class="set-g">
+          <h2>Ovaj uređaj</h2>
+          <label class="row hp"><span class="rt"><b>Vibracija na dodir</b><span data-haptika-info></span></span><input type="checkbox" data-haptika /></label>
+        </section>
       </div>
     </Layout>,
   );
@@ -95,7 +99,7 @@ function HealthBadge({ h }: { h?: Health }) {
   if (!h) return null;
   return (
     <span class="tag" data-tip={h.msg}>
-      {h.state === 'ok' ? <Icon n="ok" /> : h.state === 'off' ? null : <span class="reddot"></span>}
+      {h.state === 'ok' ? <Icon n="ok" /> : h.state === 'off' ? null : <ToneDot t={h.state === 'warn' ? 'warn' : 'wait'} />}
       {H_LABEL[h.state]}
     </span>
   );

@@ -1,4 +1,4 @@
-import { Mi } from '../../views/icon';
+import { Mi, ToneDot } from '../../views/icon';
 import { Hono } from 'hono';
 import type { Env, SessionUser, PlatformRow } from '../../types';
 import { Layout, Topbar } from '../../views/layout';
@@ -136,7 +136,7 @@ platformRoutes.get('/platforms', async (c) => {
                             {p.priority === 1 && <span class="pf-prio">glavni</span>}
                             {href && <a class="host" href={href} target="_blank" rel="noopener noreferrer">{hostOf(href)}</a>}
                             {p.notes && <div class="faint pf-note">{p.notes}</div>}
-                            {warn.map((w) => <div class="pf-alert"><span class="reddot"></span>{w}</div>)}
+                            {warn.map((w) => <div class="pf-alert"><ToneDot t={/ulog|Potvrdi/i.test(w) ? 'wait' : 'warn'} />{w}</div>)}
                           </td>
                           <td><Dot tone={ACCOUNT_TONE[p.account]}>{ACCOUNT_LABEL[p.account]}</Dot></td>
                           <td>
@@ -300,7 +300,7 @@ platformRoutes.get('/platforms/:id', async (c) => {
             </div>
           </div>
         </div>
-        {warn.length > 0 && <div class="panel pf-attn">{warn.map((w) => <div class="pf-alert"><span class="reddot"></span>{w}</div>)}</div>}
+        {warn.length > 0 && <div class="panel pf-attn">{warn.map((w) => <div class="pf-alert"><ToneDot t={/ulog|Potvrdi/i.test(w) ? 'wait' : 'warn'} />{w}</div>)}</div>}
         <div class="panel">
           <div class="panel-head"><h3>Podešavanja</h3></div>
           <PlatformForm p={p} action={`/platforms/${p.id}`} submit="Sačuvaj" />

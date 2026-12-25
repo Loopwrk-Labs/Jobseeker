@@ -172,6 +172,7 @@ dashboardRoutes.get('/', async (c) => {
       cta: r.brief_status === 'ready' ? 'Otvori pripremu' : 'Otvori',
       primary: true,
       waits: r.brief_status !== 'ready' && new Date(r.starts_at).getTime() < Date.now() + 86400e3,
+      tone: 'good',
     });
   }
   if (ready.length) {
@@ -189,7 +190,7 @@ dashboardRoutes.get('/', async (c) => {
   }
   for (const t of todos.results ?? []) {
     const late = t.todo_due && t.todo_due < new Date().toISOString().slice(0, 10);
-    actions.push({ kind: 'todo', title: t.todo, sub: `${t.company}${t.todo_due ? `, ${late ? 'kasni, rok je bio' : 'rok je'} ${fmtDate(t.todo_due)}` : ''}`, href: `/jobs/${t.id}`, cta: 'Otvori', waits: !!late, key: `todo:${t.id}` });
+    actions.push({ kind: 'todo', title: t.todo, sub: `${t.company}${t.todo_due ? `, ${late ? 'kasni, rok je bio' : 'rok je'} ${fmtDate(t.todo_due)}` : ''}`, href: `/jobs/${t.id}`, cta: 'Otvori', waits: !!late, tone: t.todo_due && t.todo_due <= addDaysISO(todayB, 2) ? 'warn' : undefined, key: `todo:${t.id}` });
   }
   for (const j of due.slice(0, 3)) {
     const d = daysSince(j.applied_at);

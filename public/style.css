@@ -1,6 +1,6 @@
 /* Jobseeker, izgled od 25.12.2026.
    Boje su samo ovde: svetla tema je osnovna, tamna menja promenljive.
-   Crvena znači „čeka tebe“ (i opasne radnje). Status se čita po krugu koji se puni (StageMark), ne po boji. */
+   Crvena znači „čeka tebe“ (i opasne radnje), žuta „pazi“, zelena „dobra vest“; žuta i zelena postoje samo kao tačka. Status se čita po krugu koji se puni (StageMark), ne po boji. */
 :root{
   color-scheme:light;
   --void:#e3e3e0; --surface:#f2f2f0; --surface-2:#fdfdfc; --surface-3:#d9d9d5;
@@ -9,7 +9,7 @@
   --ink:#0b0b0c; --on-ink:#f8f8f6; --ink-dim:#4f4f4a; --ink-faint:#5b5b55; --ink-soft:#4f4f4a;
   --t1:#d2d2cd; --t2:#8f8f89; --t3:#5b5b55;
   --tus:#0b0b0c; --on-tus:#f8f8f6; --tus-dim:#aeaea8; --tus-raise:#202022; --tus-line:rgba(255,255,255,.18);
-  --accent:#ff1f00; --red:#b31500; --red-bg:#f8ddd8; --bad:var(--red); --focus:#0b0b0c;
+  --accent:#ff1f00; --dot-warn:#e59a00; --dot-good:#12984a; --red:#b31500; --red-bg:#f8ddd8; --bad:var(--red); --focus:#0b0b0c;
   --go:var(--ink); --go-ink:var(--on-ink); --go-text:var(--ink); --green:var(--ink); --amber:var(--ink-dim); --blue:var(--ink-dim);
   --stage-new:var(--t1); --stage-proposal:var(--t3); --stage-contacted:var(--t2); --stage-qualified:var(--ink-dim); --stage-won:var(--ink); --stage-lost:var(--red);
   --viz-1:var(--ink); --viz-2:var(--t2); --viz-3:var(--t1); --viz-4:var(--t3); --viz-5:var(--ink-dim); --viz-6:var(--hairline-strong);
@@ -27,7 +27,7 @@
   --ink:#ecebe6; --on-ink:#0b0b0c; --ink-dim:#b7b6b0; --ink-faint:#9b9a93; --ink-soft:#b7b6b0;
   --t1:#37373a; --t2:#77766f; --t3:#9b9a93;
   --tus:#e6e5df; --on-tus:#0b0b0c; --tus-dim:#53534d; --tus-raise:#fbfbf8; --tus-line:rgba(11,11,12,.18);
-  --accent:#ff4326; --red:#ff8069; --red-bg:#3a1813; --focus:#ecebe6;
+  --accent:#ff4326; --dot-warn:#ffb72b; --dot-good:#34cf74; --red:#ff8069; --red-bg:#3a1813; --focus:#ecebe6;
   --sh:0 1px 0 rgba(255,255,255,.03) inset,0 14px 30px -18px #000;
   --sh-up:0 1px 0 rgba(255,255,255,.05) inset,0 22px 44px -16px #000;
 }
@@ -41,7 +41,7 @@
     --ink:#ecebe6; --on-ink:#0b0b0c; --ink-dim:#b7b6b0; --ink-faint:#9b9a93; --ink-soft:#b7b6b0;
     --t1:#37373a; --t2:#77766f; --t3:#9b9a93;
     --tus:#e6e5df; --on-tus:#0b0b0c; --tus-dim:#53534d; --tus-raise:#fbfbf8; --tus-line:rgba(11,11,12,.18);
-    --accent:#ff4326; --red:#ff8069; --red-bg:#3a1813; --focus:#ecebe6;
+    --accent:#ff4326; --dot-warn:#ffb72b; --dot-good:#34cf74; --red:#ff8069; --red-bg:#3a1813; --focus:#ecebe6;
     --sh:0 1px 0 rgba(255,255,255,.03) inset,0 14px 30px -18px #000;
     --sh-up:0 1px 0 rgba(255,255,255,.05) inset,0 22px 44px -16px #000;
   }
@@ -176,7 +176,9 @@ button.armed{background:var(--accent)!important;color:#fff!important}
 .tag{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 13px;border-radius:99px;background:var(--glass);font-weight:550;font-size:.9rem;white-space:nowrap}
 .tag svg{width:17px;height:17px}
 .tus .tag{background:var(--tus-raise)}
-.reddot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;display:inline-block}
+.reddot{width:8px;height:8px;border-radius:50%;background:var(--dot,var(--accent));flex:none;display:inline-block}
+.reddot.dw{--dot:var(--dot-warn)}
+.reddot.dg{--dot:var(--dot-good)}
 .smk{display:inline-block;width:1.05em;height:1.05em;flex:none;vertical-align:-.14em}
 .smk svg{display:block;width:100%;height:100%}
 .pill,.badge{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 12px;border-radius:99px;background:var(--glass);color:var(--ink-dim);font-weight:550;font-size:.88rem;white-space:nowrap}

@@ -156,6 +156,32 @@ a.chip-s:hover,.ref-chip:hover,.ml-score:hover{color:var(--ink)}
 .kc-warn{color:var(--ink-dim);display:inline-flex;margin-left:auto}
 .kc-warn.bad{color:var(--red)}
 .kc-warn svg{width:18px;height:18px}
+/* Kartica na tabli: levo naziv, firma i sledeći korak; desno ocena i ispod nje slot, uvek na istom mestu */
+.kc2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.kl{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:0;min-width:0}
+.kl .kn{margin-top:10px}
+.kr{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;gap:5px}
+/* Slot: jedno mesto za ikonicu na kartici; mini Dock sa svim oznakama crta public/dock.js */
+.slot{position:relative;display:inline-flex;align-items:center;gap:4px;height:28px;margin:0 -4px -5px auto;padding:0 6px;border-radius:99px;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .16s}
+.slot svg{width:19px;height:19px}
+.slot .reddot{position:absolute;top:2px;left:19px;width:9px;height:9px;box-shadow:0 0 0 2.5px var(--surface-2)}
+.slot small{font:550 .78rem/1 var(--text);color:var(--ink-faint);margin-left:3px}
+.hp input{width:26px;height:26px;margin-right:8px;accent-color:var(--ink);flex:none}
+.hx{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.slot.q{color:var(--ink-faint)}
+.slot:hover,.slot.on{background:var(--glass)}
+.slot::before{content:"";position:absolute;inset:-7px -8px}
+.dock{position:fixed;z-index:9998;display:flex;align-items:flex-end;gap:5px;padding:7px;border-radius:99px;background:var(--surface-2);box-shadow:var(--sh-up),0 0 0 1px var(--hairline);touch-action:none;user-select:none;-webkit-user-select:none;opacity:0;transform:translateY(6px) scale(.94);transform-origin:var(--ox,50%) 100%;transition:opacity .13s,transform .16s cubic-bezier(.2,.9,.3,1.2)}
+.dock.dn{align-items:flex-start;transform-origin:var(--ox,50%) 0;transform:translateY(-6px) scale(.94)}
+.dock.on{opacity:1;transform:none}
+.dock i.di{position:relative;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--glass);color:var(--ink);cursor:pointer;transform:scale(var(--s,1));transform-origin:50% 100%;transition:transform .09s linear,background .12s}
+.dock.dn i.di{transform-origin:50% 0}
+.dock i.di svg{width:20px;height:20px}
+.dock i.di.on{background:var(--ink);color:var(--on-ink);z-index:1}
+.dock i.di .reddot{position:absolute;top:1px;right:1px;width:10px;height:10px;box-shadow:0 0 0 2.5px var(--surface-2)}
+.dock-l{position:fixed;z-index:9999;max-width:260px;padding:8px 14px;border-radius:16px;pointer-events:none;background:var(--tus);color:var(--on-tus);box-shadow:var(--sh-up);font:550 .92rem/1.35 var(--text);text-align:center}
+.dock-l span{display:block;color:var(--tus-dim);font-weight:450;font-size:.86rem}
+@media (prefers-reduced-motion:reduce){.dock,.dock i.di{transition:none;transform:none}}
 .board-focus .col-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
 .board-focus .col-head{height:50px}
 .board-focus .col-head .n{margin-left:0}
