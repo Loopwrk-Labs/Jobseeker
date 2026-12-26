@@ -96,7 +96,7 @@ const STEPS: Step[] = [
     where: [['Kalendar', '/calendar'], ['Testovi', '/tests'], ['Kontakti', '/contacts'], ['Veze', '/veze']] },
   { k: 'iv', t: 'Test ili intervju', when: 'Kad te pozovu',
     agent: [['brief', 'Pravi pripremu o firmi i ljudima sa kojima pričaš.'], ['clock', 'Podseća te na rokove za testove.'], ['video', 'Ako koristiš Fathom, snimak razgovora se sam veže za intervju.']],
-    you: [['mic', 'Vežbaš intervju: dugme „Vežbaj intervju“ otvara Claude koji glumi recruitera te firme, pitanje po pitanje, pa te oceni.'], ['flask', 'Uradiš test ili intervju.'], ['chat', 'Posle intervjua zapišeš kako je bilo: to ide u statistiku.'], ['cal', 'Kalendar možeš da pretplatiš u svom telefonu (.ics link).']],
+    you: [['mic', 'U Talk track-u pritisneš crveno dugme i pričaš o sebi. Tvoj AI predloži gde šta ide, a ti potvrdiš.'], ['mic', 'Vežbaš intervju: dugme „Vežbaj intervju“ otvara Claude koji glumi recruitera te firme, pitanje po pitanje, pa te oceni.'], ['flask', 'Uradiš test ili intervju.'], ['chat', 'Posle intervjua zapišeš kako je bilo: to ide u statistiku.'], ['cal', 'Kalendar možeš da pretplatiš u svom telefonu (.ics link).']],
     where: [['Kalendar', '/calendar'], ['Talk track', '/talk']] },
   { k: 'follow', t: 'Podsetnik', when: '~10 dana bez odgovora',
     agent: [['pen', 'Napiše podsetnik na oglasu, sa kanalom i naslovom.'], ['reply', 'Za odbijenice pripremi nacrt odgovora u Gmailu, direktan i pristojan.']],

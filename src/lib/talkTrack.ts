@@ -12,9 +12,12 @@ export type StarBullets = Record<StarKey, string[]>;
 export interface TalkRole { title: string; company: string; period: string; wins: string[] }
 export interface TalkNumber { n: string; l: string }
 export interface TalkDoc { intro: string[]; roles: TalkRole[]; numbers: TalkNumber[]; stories: Map<number, StarBullets> }
+export interface Note { id: number; title: string; raw: string }
 export interface StoryText { id: number; title: string; tags: string | null; situation: string | null; task: string | null; action: string | null; result: string | null }
 
 const bullet = (l: string) => /^\s*[-*•]\s+(.+)$/.exec(l)?.[1].trim() ?? null;
+/** Bulet čuva podebljano i kurziv (korisnik ih stavlja olovčicom na strani), ostalo oblikovanje otpada. */
+const keep = (x: string) => x.replace(/`/g, '').replace(/\[([^\]]+)\]\((?:https?:|mailto:)[^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 const plain = (x: string) => x.replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\((?:https?:|mailto:)[^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 
 function sections(md: string): { h: string; lines: string[] }[] {
@@ -35,20 +38,20 @@ export function parseTalk(md: string): TalkDoc {
       const st: StarBullets = { s: [], t: [], a: [], r: [] };
       for (const l of lines) {
         const m = /^([STAR])\s*[:–-]\s*(.+)$/i.exec(bullet(l) ?? '');
-        if (m) st[m[1].toLowerCase() as StarKey].push(plain(m[2]));
+        if (m) st[m[1].toLowerCase() as StarKey].push(keep(m[2]));
       }
       if (st.s.length + st.t.length + st.a.length + st.r.length) d.stories.set(Number(story[1]), st);
-    } else if (/^uvod/i.test(h)) d.intro = lines.map(bullet).filter((x): x is string => !!x).map(plain);
+    } else if (/^uvod/i.test(h)) d.intro = lines.map(bullet).filter((x): x is string => !!x).map(keep);
     else if (/^brojke/i.test(h)) {
       for (const l of lines) {
-        const [n, ...rest] = (bullet(l) ?? '').split('|').map((x) => plain(x));
+        const [n, ...rest] = (bullet(l) ?? '').split('|').map((x, i) => (i ? keep(x) : plain(x)));
         if (n && rest.join(' ').trim()) d.numbers.push({ n: n.slice(0, 12), l: rest.join(' ').trim() });
       }
     } else if (/^karijera/i.test(h)) {
       for (const l of lines) {
         const r = /^###\s+(.+)$/.exec(l);
         if (r) { const [title, company = '', period = ''] = r[1].split('|').map((x) => x.trim()); d.roles.push({ title, company, period, wins: [] }); }
-        else { const b = bullet(l); if (b && d.roles.length) d.roles[d.roles.length - 1].wins.push(plain(b)); }
+        else { const b = bullet(l); if (b && d.roles.length) d.roles[d.roles.length - 1].wins.push(keep(b)); }
       }
     }
   }
@@ -128,22 +131,29 @@ export function talkView(md: string, profile: string, cv: string, stories: Story
     stories: stories.map((s) => {
       const own = d.stories.get(s.id), b = own ?? starFallback(s);
       const all = [...b.s, ...b.t, ...b.a, ...b.r].join(' ');
-      return { id: s.id, title: s.title, b, big: bigNumber(b.r.join(' ').replace(/\[[^\]]*\]/g, '')), gaps: (all.match(/\[[^\]]{3,}\]/g) ?? []).length, own: !!own };
+      return { id: s.id, title: s.title, b, big: bigNumber(b.r.join(' ').replace(/\[[^\]]*\]|\*/g, '')), gaps: (all.match(/\[[^\]]{3,}\]/g) ?? []).length, own: !!own };
     }),
     written: d.intro.length > 0 || d.roles.length > 0 || d.stories.size > 0,
   };
 }
 
+const NOTE_RULES = `RASPORED SNIMAKA: korisnik je pričao slobodno, često na srpskom. Ti odlučuješ gde šta ide: „Uvod“, „Karijera“, „Brojke“, postojeća „Priča <id>“ ili „Nova priča“. Jedan snimak može na više mesta; ono što nije za talk track preskoči.
+Za svako mesto jedan poziv update_profile sa: section "talk_track", note_id = broj snimka, title = deo, content = CEO taj deo posle izmene (postojeći buleti i ono što je korisnik dodao ili ispravio), po pravilima iznad.
+Za „Nova priča“ dodaj i story = { title, tags, situation, task, action, result }, a za postojeću priču story samo ako se menja njen ceo tekst (samo polja koja menjaš, svako celo). story je na engleskom, prvo lice: situation i task 1–2 rečenice, action 3–5, result 1–2; tags 2–4, zarezom.
+Sve sa note_id je PREDLOG: na strani se ništa ne menja dok ga korisnik ne potvrdi. Snimke nikad ne upisuj kroz sql.`;
+
 /** Sve što AI treba da napiše ili dopuni talk track, u jednom pozivu (read_rules, keys ["talk_track"]). */
-export function talkForAgent(md: string, profile: string, cv: string, stories: StoryText[]): string {
+export function talkForAgent(md: string, profile: string, cv: string, stories: StoryText[], notes: Note[] = []): string {
   return [
     `PRAVILA: Talk track korisnik čita TOKOM razgovora za posao. Piši na engleskom, samo bulete, nikad rečenice u pasusu. Jedan bulet = jedna misao, najviše 8 reči, glagol na početku. Uvod 3–4 buleta. Karijera: za svaku poziciju „### Naziv | Firma | Od – Do“ i najviše 3 najjača rezultata. Brojke: „- 50% | šta znači“, najviše 5. Priča: najviše 2 S, 1 T, 3 A, 2 R; bar jedan R sa brojem.
 Ništa ne izmišljaj: samo ono što piše u profilu, CV-u i pričama ispod, brojevi tačno kako su napisani. Gde fali podatak stavi [zagradu], npr. „[broj lokacija]“. Poverljiva imena klijenata zameni opisom.
 UPIS: update_profile sa section "talk_track", title = deo („Uvod“, „Karijera“, „Brojke“ ili „Priča <id>“) i content = buleti tog dela. Jedan poziv po delu. Buleti priče počinju sa „S: “, „T: “, „A: “ ili „R: “.`,
+    ...(notes.length ? [NOTE_RULES] : []),
     `===== Sada upisano =====\n${md.trim() || '(prazno)'}`,
     `===== Profil =====\n${profile.trim() || '(prazno)'}`,
     `===== Iskustvo iz CV-a =====\n${/##\s+[^\n]*(experience|iskustvo)[\s\S]*/i.exec(cv ?? '')?.[0].slice(0, 7000) ?? '(nema)'}`,
     ...stories.map((s) => `===== Priča ${s.id}: ${s.title} =====\nS: ${s.situation ?? ''}\nT: ${s.task ?? ''}\nA: ${s.action ?? ''}\nR: ${s.result ?? ''}`),
+    ...(notes.length ? [`===== Snimci koji čekaju =====`, ...notes.map((n) => `--- Snimak ${n.id} (note_id ${n.id}) ---\n${n.raw.slice(0, 12000)}`)] : []),
   ].join('\n\n');
 }
 
@@ -167,4 +177,96 @@ export async function saveTalkPart(db: D1Database, title: string, body: string):
     if (r.meta.changes || md === row?.value) return true;
   }
   return false;
+}
+
+// ------------------------------------------------------------------ snimci i predlozi (26.12.2026)
+// Crveno dugme snima, a tekst odmah ide u bazu (tabela stories, status 'draft'), da ništa ne propadne.
+// Korisnikov AI ga rasporedi i pošalje PREDLOGE (update_profile sa note_id). Tek kad ih korisnik potvrdi, menja se Talk track.
+
+export type StoryFields = Partial<Record<'title' | 'tags' | 'situation' | 'task' | 'action' | 'result', string>>;
+export interface Proposal { id: number; note: number; part: string; body: string; story?: StoryFields; at: string; partial?: boolean }
+const PENDING = 'talk_predlozi';
+export const NEW_STORY = /^nova\s+pri[cč]a$/i;
+const STORY_KEYS = ['title', 'tags', 'situation', 'task', 'action', 'result'] as const;
+export const storyFields = (v: unknown): StoryFields => {
+  const o: StoryFields = {};
+  if (v && typeof v === 'object') for (const k of STORY_KEYS) { const t = String((v as Record<string, unknown>)[k] ?? '').replace(/\r/g, '').trim(); if (t) o[k] = t.slice(0, k === 'title' || k === 'tags' ? 200 : 4000); }
+  return o;
+};
+const readList = (v: string | null | undefined): Proposal[] => { try { const x = JSON.parse(v ?? '[]'); return Array.isArray(x) ? x : []; } catch { return []; } };
+export const loadProposals = async (db: D1Database) => readList((await db.prepare('SELECT value FROM app_settings WHERE key = ?').bind(PENDING).first<{ value: string }>())?.value);
+
+/** Izmena spiska predloga; prolazi samo ako ga u međuvremenu niko nije menjao, inače ponovo. */
+async function changeProposals(db: D1Database, fn: (l: Proposal[]) => Proposal[]): Promise<void> {
+  for (let i = 0; i < 12; i++) {
+    const row = await db.prepare('SELECT value FROM app_settings WHERE key = ?').bind(PENDING).first<{ value: string }>();
+    const next = JSON.stringify(fn(readList(row?.value)));
+    const r = row
+      ? await db.prepare("UPDATE app_settings SET value = ?, updated_at = datetime('now') WHERE key = ? AND value = ?").bind(next, PENDING, row.value).run()
+      : await db.prepare("INSERT OR IGNORE INTO app_settings (key, value, updated_at) VALUES (?, ?, datetime('now'))").bind(PENDING, next).run();
+    if (r.meta.changes || next === row?.value) return;
+  }
+  throw new Error('Predlog nije upisan, pokušaj ponovo.');
+}
+/** Novi predlog. Isti deo iz istog snimka zamenjuje prethodni predlog; novih priča može biti više. */
+export async function addProposal(db: D1Database, p: Omit<Proposal, 'id' | 'at'>): Promise<number> {
+  let id = 0;
+  await changeProposals(db, (l) => {
+    id = l.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+    const same = (x: Proposal) => x.note === p.note && x.part.toLowerCase() === p.part.toLowerCase() && (!NEW_STORY.test(p.part) || x.story?.title === p.story?.title);
+    return [...l.filter((x) => !same(x)), { ...p, id, at: new Date().toISOString() }].slice(-40);
+  });
+  return id;
+}
+/** Snimci koji još nisu raspoređeni (nemaju predlog koji čeka potvrdu). */
+export async function waitingNotes(db: D1Database): Promise<Note[]> {
+  const [list, rows] = await Promise.all([loadProposals(db), db.prepare("SELECT id, title, raw FROM stories WHERE status = 'draft' AND trim(COALESCE(raw, '')) <> '' ORDER BY id").all<Note>()]);
+  const busy = new Set(list.map((p) => p.note));
+  return (rows.results ?? []).filter((n) => !busy.has(n.id));
+}
+/** Kad je snimak ceo raspoređen, njegov red više ne treba (nova priča preuzima taj red). */
+const dropNote = (db: D1Database, note: number, left: Proposal[]) =>
+  left.some((p) => p.note === note) ? Promise.resolve() : db.prepare("DELETE FROM stories WHERE id = ? AND status = 'draft'").bind(note).run().then(() => undefined);
+
+export async function acceptProposal(db: D1Database, id: number): Promise<{ ok: boolean; story?: number }> {
+  const list = await loadProposals(db), p = list.find((x) => x.id === id);
+  if (!p) return { ok: false };
+  let story = Number(/^pri[cč]a\s+#?(\d+)$/i.exec(p.part)?.[1] ?? 0) || undefined;
+  if (NEW_STORY.test(p.part)) {
+    const f = p.story ?? {}, vals = [f.title ?? 'Nova priča', f.tags ?? null, f.situation ?? null, f.task ?? null, f.action ?? null, f.result ?? null];
+    const own = await db.prepare(`UPDATE stories SET title = ?, tags = ?, situation = ?, task = ?, action = ?, result = ?, status = 'final', updated_at = datetime('now') WHERE id = ? AND status = 'draft'`).bind(...vals, p.note).run();
+    story = own.meta.changes ? p.note : Number((await db.prepare("INSERT INTO stories (title, tags, situation, task, action, result, status) VALUES (?, ?, ?, ?, ?, ?, 'final')").bind(...vals).run()).meta.last_row_id);
+  } else if (story && p.story) {
+    const k = STORY_KEYS.filter((x) => p.story![x]);
+    if (k.length) await db.prepare(`UPDATE stories SET ${k.map((x) => `${x} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`).bind(...k.map((x) => p.story![x]!), story).run();
+  }
+  if (p.body.trim()) await saveTalkPart(db, story ? `Priča ${story}` : p.part, p.body);
+  let left: Proposal[] = [];
+  await changeProposals(db, (l) => (left = l.filter((x) => x.id !== id).map((x) => (x.note === p.note ? { ...x, partial: true } : x))));
+  await dropNote(db, p.note, left);
+  return { ok: true, story };
+}
+/** Odbijen predlog nestaje. Snimak ostaje da čeka, osim ako je neki njegov deo već prihvaćen. */
+export async function rejectProposal(db: D1Database, id: number): Promise<void> {
+  const p = (await loadProposals(db)).find((x) => x.id === id);
+  let left: Proposal[] = [];
+  await changeProposals(db, (l) => (left = l.filter((x) => x.id !== id)));
+  if (p?.partial) await dropNote(db, p.note, left);
+}
+
+/** Deo kakav je sada na strani, kao redovi, za poređenje sa predlogom. */
+export function partLines(v: TalkView, part: string): string[] {
+  const id = Number(/(\d+)/.exec(part)?.[1] ?? 0);
+  if (/^uvod/i.test(part)) return v.intro;
+  if (/^brojke/i.test(part)) return v.numbers.map((x) => `${x.n} | ${x.l}`);
+  if (/^karijera/i.test(part)) return v.roles.flatMap((r) => [[r.title, r.company, r.period].join(' | '), ...r.wins]);
+  const st = v.stories.find((x) => x.id === id);
+  return st ? (['s', 't', 'a', 'r'] as const).flatMap((k) => st.b[k].map((t) => `${k.toUpperCase()}: ${t}`)) : [];
+}
+/** Šta predlog menja: novi redovi, oni koji ostaju i oni koji nestaju. */
+export function diffLines(before: string[], body: string): { t: string; k: 'new' | 'same' | 'gone' }[] {
+  const after = body.replace(/\r/g, '').split('\n').map((l) => (bullet(l) ?? l.replace(/^#+\s*/, '')).trim()).filter(Boolean).map(keep);
+  const n = (t: string) => plain(t).toLowerCase().replace(/\s*\|\s*/g, '|');
+  const had = new Set(before.map(n)), has = new Set(after.map(n));
+  return [...after.map((t) => ({ t, k: had.has(n(t)) ? ('same' as const) : ('new' as const) })), ...before.filter((t) => !has.has(n(t))).map((t) => ({ t, k: 'gone' as const }))];
 }

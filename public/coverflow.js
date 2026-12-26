@@ -57,7 +57,7 @@
     }
 
     stage.addEventListener('pointerdown', function (e) {
-      if (e.button > 0 || (e.target.closest && e.target.closest('footer a'))) return;
+      if (e.button > 0 || (e.target.closest && e.target.closest('footer button'))) return;
       drag = { x: e.clientX, y: e.clientY, p: pos, moved: false, id: e.pointerId, t: Date.now() };
       cancelAnimationFrame(raf);
     });
@@ -93,13 +93,13 @@
       if (i) { go(Number(i.getAttribute('data-cf-i'))); return; }
       if (Date.now() - (root._skip || 0) < 250) { e.preventDefault(); return; }
       if (c && cards.indexOf(c) !== at) { e.preventDefault(); go(cards.indexOf(c)); return; }
-      var f = e.target.closest && e.target.closest('[data-cf-full]');
-      if (f) { var all = document.getElementById('price'); if (all) all.open = true; }
+      if (c) c.dispatchEvent(new CustomEvent('cf:open', { bubbles: true, detail: { x: e.clientX, y: e.clientY } }));
     });
     root.addEventListener('keydown', function (e) {
       if (e.target.closest && e.target.closest('input,textarea')) return;
       if (e.key === 'ArrowRight') { e.preventDefault(); go(at + 1); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); go(at - 1); }
+      else if (e.key === 'Enter' && e.target === root) { e.preventDefault(); cards[at].dispatchEvent(new CustomEvent('cf:open', { bubbles: true, detail: {} })); }
       else if (e.key === 'Home') { e.preventDefault(); go(0); }
       else if (e.key === 'End') { e.preventDefault(); go(N - 1); }
     });
@@ -118,6 +118,8 @@
 
     if (window.jsHx) root.querySelectorAll('[data-cf-go]').forEach(function (b) { window.jsHx(b, function () { go(at + Number(b.getAttribute('data-cf-go'))); }); });
     window.addEventListener('resize', size);
+    var first = cards.findIndex(function (c) { return c.getAttribute('data-prica') === root.getAttribute('data-cf-at'); });
+    if (first > 0) { pos = first; mark(first); }
     size();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(size);
   }

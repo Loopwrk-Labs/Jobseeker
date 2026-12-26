@@ -1,8 +1,8 @@
 {
- "generatedAt": "2026-12-25T18:26:45.639Z",
+ "generatedAt": "2026-12-26T14:45:12.310Z",
  "repo": {
   "name": "Loopwrk-Labs/Jobseeker",
-  "commit": "1ca636a"
+  "commit": "47633f2"
  },
  "types": [
   "orchestrator",
@@ -80,25 +80,25 @@
    "type": "data",
    "label": "Podaci (D1)",
    "x": 290,
-   "count": 15,
-   "top": 349,
-   "bottom": -349,
+   "count": 16,
+   "top": 369,
+   "bottom": -369,
    "groups": [
     {
      "label": "Oglasi",
-     "y": 349
+     "y": 369
     },
     {
      "label": "Prepiska i procesi",
-     "y": 63
+     "y": 83
     },
     {
      "label": "Agenti",
-     "y": -183
+     "y": -163
     },
     {
      "label": "Ostalo",
-     "y": -349
+     "y": -329
     }
    ]
   },
@@ -341,7 +341,7 @@
     "handler": "addJob",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.518,
+   "importance": 0.565,
    "group": "Oglasi",
    "x": -290,
    "y": 389,
@@ -426,7 +426,7 @@
     "handler": "closeJob",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.329,
+   "importance": 0.376,
    "group": "Oglasi",
    "x": -290,
    "y": 269,
@@ -489,7 +489,7 @@
    "type": "tool",
    "filePath": "src/modules/mcp/routes.ts",
    "description": "Brza provera kandidata pre otvaranja oglasa: da li je link ili firma+pozicija već u trackeru, na listi Izbačenih ili je firma izbačena cela.",
-   "instructions": "Brza provera kandidata pre otvaranja oglasa: da li je link ili firma+pozicija već u trackeru, na listi Izbačenih ili je firma izbačena cela. Pošalji sve kandidate odjednom (do 100). Zamena za učitavanje celih tabela jobs i excluded.",
+   "instructions": "Brza provera kandidata pre otvaranja oglasa: da li je link ili firma+pozicija već u trackeru, na listi Izbačenih ili je firma izbačena cela. Prepoznaje i ponovo objavljen oglas (nov link, malo drugačiji naziv). known „similar“ znači da u istoj firmi postoji slična pozicija: otvori oglas i uporedi pre upisa. Pošalji sve kandidate odjednom (do 100). Zamena za učitavanje celih tabela jobs i excluded.",
    "metadata": {
     "handler": "isKnown",
     "transport": "MCP (Worker)"
@@ -579,7 +579,7 @@
     "handler": "readRules",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.706,
+   "importance": 0.753,
    "group": "Pravila i profil",
    "x": -290,
    "y": -183,
@@ -613,7 +613,7 @@
     "handler": "runSql",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.424,
+   "importance": 0.471,
    "group": "Evidencija",
    "x": -290,
    "y": -349,
@@ -642,12 +642,12 @@
    "type": "tool",
    "filePath": "src/modules/mcp/routes.ts",
    "description": "Menja JEDAN deo korisnikovog profila (stranica Profil), kad korisnik to traži, npr.",
-   "instructions": "Menja JEDAN deo korisnikovog profila (stranica Profil), kad korisnik to traži, npr. posle dugmeta „Pričaj“. Prvo read_rules keys [\"profile\"] da vidiš trenutni tekst. Upiši samo ono što je korisnik rekao ili što već piše u profilu: ništa ne izmišljaj, rezultate prepiši tačno kako ih je rekao, i ne briši delove koje nije pomenuo. section: name, intro (red ispod imena: lokacija, kontakt), headline, summary, results (niz rezultata, svaki jedna rečenica sa brojem), competencies (niz kratkih oblasti), tools (tekst), facts (uslovi: location, timezone, work_auth, languages, years, salary_min, salary_currency, salary_period, contract, notice, relocation, work_modes = niz od remote, hybrid, onsite, relocation, visa) talk_track (buleti za razgovor: title = „Uvod“, „Karijera“, „Brojke“ ili „Priča <id>“, content = buleti; prvo read_rules keys [\"talk_track\"]) ili other (sekcija po naslovu: title + …",
+   "instructions": "Menja JEDAN deo korisnikovog profila (stranica Profil), kad korisnik to traži, npr. posle dugmeta „Pričaj“. Prvo read_rules keys [\"profile\"] da vidiš trenutni tekst. Upiši samo ono što je korisnik rekao ili što već piše u profilu: ništa ne izmišljaj, rezultate prepiši tačno kako ih je rekao, i ne briši delove koje nije pomenuo. section: name, intro (red ispod imena: lokacija, kontakt), headline, summary, results (niz rezultata, svaki jedna rečenica sa brojem), competencies (niz kratkih oblasti), tools (tekst), facts (uslovi: location, timezone, work_auth, languages, years, salary_min, salary_currency, salary_period, contract, notice, relocation, work_modes = niz od remote, hybrid, onsite, relocation, visa) talk_track (buleti za razgovor: title = „Uvod“, „Karijera“, „Brojke“ ili „Priča <id>“, content = buleti; prvo read_rules keys [\"talk_track\"]; kad raspoređuješ snimak OBAVEZNO i …",
    "metadata": {
     "handler": "updateProfile",
     "transport": "MCP (Worker)"
    },
-   "importance": 0.188,
+   "importance": 0.235,
    "group": "Pravila i profil",
    "x": -290,
    "y": -143,
@@ -920,7 +920,7 @@
    "importance": 0.094,
    "group": "Agenti",
    "x": 290,
-   "y": -223,
+   "y": -203,
    "z": 0
   },
   {
@@ -934,7 +934,7 @@
    "importance": 0.047,
    "group": "Prepiska i procesi",
    "x": 290,
-   "y": 23,
+   "y": 43,
    "z": 0
   },
   {
@@ -948,7 +948,7 @@
    "importance": 0.047,
    "group": "Oglasi",
    "x": 290,
-   "y": 349,
+   "y": 369,
    "z": 0
   },
   {
@@ -962,7 +962,7 @@
    "importance": 0.141,
    "group": "Prepiska i procesi",
    "x": 290,
-   "y": 63,
+   "y": 83,
    "z": 0
   },
   {
@@ -976,7 +976,7 @@
    "importance": 0.188,
    "group": "Oglasi",
    "x": 290,
-   "y": 309,
+   "y": 329,
    "z": 0
   },
   {
@@ -990,7 +990,7 @@
    "importance": 0.047,
    "group": "Prepiska i procesi",
    "x": 290,
-   "y": -57,
+   "y": -37,
    "z": 0
   },
   {
@@ -1004,7 +1004,7 @@
    "importance": 0.047,
    "group": "Prepiska i procesi",
    "x": 290,
-   "y": -97,
+   "y": -77,
    "z": 0
   },
   {
@@ -1018,7 +1018,7 @@
    "importance": 0.235,
    "group": "Oglasi",
    "x": 290,
-   "y": 189,
+   "y": 209,
    "z": 0
   },
   {
@@ -1032,7 +1032,7 @@
    "importance": 0.329,
    "group": "Oglasi",
    "x": 290,
-   "y": 229,
+   "y": 249,
    "z": 0
   },
   {
@@ -1046,7 +1046,7 @@
    "importance": 0.8,
    "group": "Oglasi",
    "x": 290,
-   "y": 269,
+   "y": 289,
    "z": 0
   },
   {
@@ -1060,7 +1060,7 @@
    "importance": 0.047,
    "group": "Oglasi",
    "x": 290,
-   "y": 149,
+   "y": 169,
    "z": 0
   },
   {
@@ -1074,7 +1074,7 @@
    "importance": 0.047,
    "group": "Agenti",
    "x": 290,
-   "y": -263,
+   "y": -243,
    "z": 0
   },
   {
@@ -1088,7 +1088,7 @@
    "importance": 0.141,
    "group": "Agenti",
    "x": 290,
-   "y": -183,
+   "y": -163,
    "z": 0
   },
   {
@@ -1102,7 +1102,7 @@
    "importance": 0.047,
    "group": "Ostalo",
    "x": 290,
-   "y": -349,
+   "y": -369,
    "z": 0
   },
   {
@@ -1116,7 +1116,21 @@
    "importance": 0.094,
    "group": "Prepiska i procesi",
    "x": 290,
-   "y": -17,
+   "y": 3,
+   "z": 0
+  },
+  {
+   "id": "data:stories",
+   "name": "stories",
+   "type": "data",
+   "filePath": "migrations/0003_workspace.sql",
+   "description": "Jobseeker v2: CV versions, STAR stories, answer library, interviews, contacts, salary negotiation, push subscriptions.",
+   "instructions": "",
+   "metadata": {},
+   "importance": 0.141,
+   "group": "Ostalo",
+   "x": 290,
+   "y": -329,
    "z": 0
   },
   {
@@ -1184,6 +1198,12 @@
    "target": "data:platforms",
    "relationType": "reads_from",
    "label": "čita platforms"
+  },
+  {
+   "source": "tool:read_rules",
+   "target": "data:stories",
+   "relationType": "reads_from",
+   "label": "čita stories"
   },
   {
    "source": "tool:read_rules",
@@ -1288,6 +1308,12 @@
    "label": "traži analyze_job"
   },
   {
+   "source": "tool:add_job",
+   "target": "tool:close_job",
+   "relationType": "triggers",
+   "label": "traži close_job"
+  },
+  {
    "source": "tool:analyze_job",
    "target": "data:job_analysis",
    "relationType": "writes_to",
@@ -1304,6 +1330,12 @@
    "target": "data:job_analysis",
    "relationType": "writes_to",
    "label": "upisuje u job_analysis"
+  },
+  {
+   "source": "tool:update_profile",
+   "target": "data:stories",
+   "relationType": "reads_from",
+   "label": "čita stories"
   },
   {
    "source": "tool:update_profile",
@@ -1496,6 +1528,12 @@
    "target": "data:job_analysis",
    "relationType": "writes_to",
    "label": "upisuje u job_analysis"
+  },
+  {
+   "source": "tool:sql",
+   "target": "data:stories",
+   "relationType": "reads_from",
+   "label": "čita stories"
   },
   {
    "source": "tool:sql",

@@ -311,6 +311,19 @@ export function normCompany(name: string | null | undefined): string | null {
   const n = s.replace(/\(.*?\)/g, ' ').replace(LEGAL, ' ').replace(/[^a-z0-9čćšđž]+/gi, ' ').trim();
   return n.length >= 2 ? n : null;
 }
+/** Naziv pozicije bez onoga što ne menja posao: „(all genders)“, „m/w/d“, „remote“, „full-time“, interpunkcija. */
+const TITLE_NOISE = /\(?\b(?:all genders|f\s*\/\s*m\s*\/\s*[dxn]|m\s*\/\s*[wf]\s*\/\s*[dxn]|w\s*\/\s*m\s*\/\s*[dxn]|h\s*\/\s*f|m\s*\/\s*[fwz])\b\)?|\b(?:fully|100%)?\s*remote(?:ly)?\b|\bworldwide\b|\b(?:full|part)[\s-]?time\b/giu;
+export const normTitle = (title: unknown): string =>
+  String(title ?? '').toLowerCase().replace(TITLE_NOISE, ' ').replace(/&/g, ' and ').replace(/(\p{L}{3,})\+/gu, '$1').replace(/[^\p{L}\p{N}+#]+/gu, ' ').trim();
+/** Ista osnova: sve reči kraćeg naziva stoje u dužem, a razlika nije u nivou („Project Manager“ i „Senior Project Manager“ su dva posla). */
+const LEVEL_WORD = /^(senior|sr|junior|jr|lead|head|principal|staff|intern|director|vp|chief|associate|assistant|mid|middle)$/;
+export function similarTitle(a: string, b: string): boolean {
+  const [s, l] = [a.split(' '), b.split(' ')].sort((x, y) => x.length - y.length);
+  if (s.length < 2) return false;
+  const rest = [...l];
+  for (const w of s) { const i = rest.indexOf(w); if (i < 0) return false; rest.splice(i, 1); }
+  return !rest.some((w) => LEVEL_WORD.test(w));
+}
 /** Head/Senior 3, Mid 2, Junior 1. With the user's groups, a job's „Grupa: …“ line decides (custom names). */
 export function levelRank(level: string | null | undefined, groupOrRisks?: string | null, groups: SearchGroup[] = []): number {
   if (level === 'head') return 3;

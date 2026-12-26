@@ -63,6 +63,17 @@
     var t = root.getAttribute('data-theme') || 'auto';
     document.querySelectorAll('.theme-tg button').forEach(function (b) { b.classList.toggle('on', b.value === t); b.setAttribute('aria-pressed', b.value === t ? 'true' : 'false'); });
   }
+  /** Promena koja se otvara kao krug iz dugmeta (ili tačke {x, y}); back = krug se vraća u nju. Gde browser to ne ume, promena je odmah. */
+  window.jsKrug = function (at, change, back) {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { change(); return; }
+    var r = at.getBoundingClientRect ? at.getBoundingClientRect() : null, x = r ? r.left + r.width / 2 : at.x, y = r ? r.top + r.height / 2 : at.y;
+    root.style.setProperty('--vx', x + 'px');
+    root.style.setProperty('--vy', y + 'px');
+    root.style.setProperty('--vr', Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 'px');
+    root.classList.toggle('krug-n', !!back);
+    var done = function () { root.classList.remove('krug-n'); };
+    document.startViewTransition(change).finished.then(done, done);
+  };
   function apply(v) {
     if (v === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', v);
     mark();
@@ -71,13 +82,7 @@
     var b = e.target.closest && e.target.closest('.theme-tg button, .theme-one button');
     if (!b) return;
     e.preventDefault();
-    var r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      root.style.setProperty('--vx', x + 'px');
-      root.style.setProperty('--vy', y + 'px');
-      root.style.setProperty('--vr', Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 'px');
-      document.startViewTransition(function () { apply(b.value); });
-    } else apply(b.value);
+    window.jsKrug(b, function () { apply(b.value); });
     var fd = new FormData(); fd.append('theme', b.value);
     fetch('/me/theme', { method: 'POST', body: fd, credentials: 'same-origin', redirect: 'manual' }).catch(function () {});
   });
@@ -108,7 +113,7 @@
     var left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
     g.style.left = left + 'px'; g.style.top = top + 'px';
     if (below) g.classList.add('below');
-    requestAnimationFrame(function () { g.classList.add('on'); });
+    requestAnimationFrame(function () { if (cur === t) g.classList.add('on'); });
   }
   function hide() { cur = null; if (tip) tip.classList.remove('on'); }
   document.addEventListener('pointerover', function (e) {
@@ -118,11 +123,12 @@
     if (t) show(t); else hide();
   });
   document.addEventListener('pointerleave', hide);
-  document.addEventListener('focusin', function (e) { var t = e.target.closest && e.target.closest('[data-tip]'); if (t) show(t); });
+  document.addEventListener('focusin', function (e) { var t = e.target.closest && e.target.closest('[data-tip]'); if (t && e.target.matches(':focus-visible')) show(t); }); // klik mišem ne otvara oblačić, Tab otvara
   document.addEventListener('focusout', hide);
   window.addEventListener('scroll', hide, true);
   document.addEventListener('pointerdown', hide);
   document.addEventListener('js:swapped', hide);
+  window.jsTipHide = hide;
 })();
 
 // Two-step destructive buttons: first click arms ("Sigurno? Klikni ponovo"), second click within 4s submits.

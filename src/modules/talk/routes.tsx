@@ -1,46 +1,47 @@
-// Talk track (Ja → Talk track, 25.12.2026): sve za razgovor na jednom mestu, samo u buletima.
-// Uvod, karijera po pozicijama, brojke i STAR priče kao Cover Flow (public/coverflow.js). Podaci i pravila: src/lib/talkTrack.ts.
-// Ispod stoji „Priče, ceo tekst“: glasovne beleške, puna STAR verzija i izmena (ranije u CV i materijali).
+// Talk track (Ja → Talk track): sve za razgovor na jednom mestu, samo u buletima.
+// Red (26.12.2026): Uvod, Karijera, Brojke, STAR priče kao Cover Flow (public/coverflow.js). Podaci i pravila: src/lib/talkTrack.ts.
+// Svaki deo se menja na licu mesta (olovčica), ceo tekst priče je u pop-upu, a crveno dugme snima bilo šta:
+// AI rasporedi snimak i pošalje predloge, koji se ovde potvrđuju. Ponašanje strane: public/talktrack.js.
 import { Hono } from 'hono';
 import { raw } from 'hono/html';
 import type { Env, SessionUser } from '../../types';
 import { Layout } from '../../views/layout';
-import { Flash, InkNote } from '../../views/helpers';
+import { InkNote } from '../../views/helpers';
 import { Icon, Mi, ToneDot } from '../../views/icon';
 import { AskClaude, PROMPTS } from '../../lib/claude';
-import { TalkButton } from '../profile/form';
-import { loadTalk, talkView, type StarKey, type TalkView } from '../../lib/talkTrack';
+import { renderMarkdown } from '../../lib/markdown';
+import { NEW_STORY, TALK_PART, acceptProposal, diffLines, loadProposals, loadTalk, partLines, rejectProposal, saveTalkPart, storyFields, talkView, waitingNotes, type Note, type Proposal, type StarKey, type StoryText, type TalkView } from '../../lib/talkTrack';
 import { toLatin } from '../../lib/latin';
 
 type Vars = { user: SessionUser | null };
 export const talkRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
-interface StoryRow { id: number; title: string; tags: string | null; situation: string | null; task: string | null; action: string | null; result: string | null; source: string; raw: string | null; status: 'draft' | 'final'; updated_at: string }
-const s = (v: unknown) => { const t = String(v ?? '').trim(); return t ? t : null; };
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** Bulet: [praznina] je podvučena, da se odmah vidi šta fali. */
-const B = ({ t }: { t: string }) => raw(esc(t).replace(/\[([^\]]{3,})\]/g, '<mark class="gap">$1</mark>'));
-const gapsOf = (r: StoryRow) => ([r.situation, r.task, r.action, r.result].join(' ').match(/\[[^\]]{3,}\]/g) ?? []).length;
+/** [praznina] je podvučena, da se odmah vidi šta fali. */
+const gaps = (html: string) => html.replace(/\[([^\]<>]{3,})\]/g, '<mark class="gap">[$1]</mark>');
+const B = ({ t }: { t: string }) => raw(gaps(esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<i>$2</i>')));
+const Rich = ({ t }: { t: string | null }) => raw(t ? gaps(renderMarkdown(t, { breaks: true })) : '');
 const plural = (n: number, a: string, b: string, c: string) => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c; };
 
-const OK: Record<string, string> = {
-  story: 'Priča je sačuvana.', storydel: 'Priča je obrisana.', dict: 'Priča je sačuvana i čeka da je AI sredi u STAR i bulete.', talk: 'Talk track je sačuvan.',
-};
-const STAR: [StarKey, string][] = [['s', 'Situation'], ['t', 'Task'], ['a', 'Action'], ['r', 'Result']];
+const STAR: [StarKey, string, 'situation' | 'task' | 'action' | 'result'][] = [['s', 'Situation', 'situation'], ['t', 'Task', 'task'], ['a', 'Action', 'action'], ['r', 'Result', 'result']];
+
+/** U pop-upu nema data-tip: oblačić bi ostao iza prozora, pa tamo stoji title. */
+const Pen = ({ what, tip }: { what: string; tip?: boolean }) => <button type="button" class="tt-pen" data-edit aria-label={`Izmeni: ${what}`} data-tip={tip ? 'Izmeni' : undefined} title={tip ? undefined : 'Izmeni'}><Icon n="olovka" /></button>;
+const Bullets = ({ list, cls = 'tt-b' }: { list: string[]; cls?: string }) => <ul class={cls}>{list.map((t) => <li><B t={t} /></li>)}</ul>;
 
 function CoverFlow({ list }: { list: TalkView['stories'] }) {
   return (
     <section class="cf" data-cf tabindex={0} role="group" aria-roledescription="karusel" aria-label="STAR priče">
       <div class="cf-s">
         {list.map((x, i) => (
-          <article class={`cf-c${i === 0 ? ' on' : ''}`} data-cf-c aria-label={`${i + 1} od ${list.length}: ${x.title}`}>
+          <article class={`cf-c${i === 0 ? ' on' : ''}`} data-cf-c data-prica={String(x.id)} aria-label={`${i + 1} od ${list.length}: ${x.title}`}>
             <header><h3>{x.title}</h3>{x.big && <b>{x.big}</b>}</header>
             <dl>
               {STAR.filter(([k]) => x.b[k].length).map(([k, name]) => (
-                <div><dt title={name}>{k.toUpperCase()}</dt><dd><ul>{x.b[k].map((t) => <li><B t={t} /></li>)}</ul></dd></div>
+                <div><dt title={name}>{k.toUpperCase()}</dt><dd><Bullets list={x.b[k]} cls="" /></dd></div>
               ))}
             </dl>
-            <footer>{x.gaps > 0 && <span class="cf-g"><ToneDot t="warn" />{x.gaps === 1 ? 'Fali 1 podatak' : `Fali ${x.gaps} ${plural(x.gaps, 'podatak', 'podatka', 'podataka')}`}</span>}<a href={`#prica-${x.id}`} data-cf-full={String(x.id)}>Ceo tekst</a></footer>
+            <footer>{x.gaps > 0 && <span class="cf-g"><ToneDot t="warn" />{x.gaps === 1 ? 'Fali 1 podatak' : `Fali ${x.gaps} ${plural(x.gaps, 'podatak', 'podatka', 'podataka')}`}</span>}<button type="button" data-open-prica={String(x.id)}>Cela priča</button></footer>
           </article>
         ))}
       </div>
@@ -55,148 +56,194 @@ function CoverFlow({ list }: { list: TalkView['stories'] }) {
   );
 }
 
+/** Sadržaj pop-upa: ceo tekst priče. Isti oblik služi i za izmenu, samo se polja otključaju. */
+function StorySheet({ st, v }: { st?: StoryText; v?: TalkView['stories'][number] }) {
+  return (
+    <article class="st" data-st={st ? String(st.id) : 'nova'} data-own={v?.own ? '1' : undefined}>
+      <header>
+        <h2 data-f="title" data-ph="Naslov priče">{st?.title ?? ''}</h2>
+        {v?.big && <b class="st-n">{v.big}</b>}
+        <div class="st-a">
+          {st && <button type="button" class="tt-pen" data-copy-text={[st.title, ...STAR.map(([, n, k]) => `${n}: ${(st[k] ?? '').replace(/\*\*/g, '')}`)].join('\n\n')} aria-label="Kopiraj" title="Kopiraj"><Mi n="kopiraj" /></button>}
+          {st && <Pen what={st.title} />}
+          <button type="button" class="tt-pen" data-close aria-label="Zatvori"><Icon n="x" /></button>
+        </div>
+      </header>
+      <div class="st-b">
+        {STAR.map(([k, name, col]) => (
+          <section>
+            <span class="st-k" title={name}>{k.toUpperCase()}</span>
+            <div>
+              <div class="st-t" data-f={col} data-ph={name}><Rich t={st?.[col] ?? null} /></div>
+              <div class="st-l"><small>Na kartici</small><div data-l={k} data-ph="Kratki buleti"><Bullets list={v?.b[k] ?? []} /></div></div>
+            </div>
+          </section>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+/** Predlozi AI-ja: šta je novo, šta nestaje, i jedan klik za svaki. */
+function Proposals({ list, v, stories }: { list: Proposal[]; v: TalkView; stories: StoryText[] }) {
+  return (
+    <section class="panel tt-pr" data-predlozi={String(list.length)}>
+      <div class="ch"><h2>AI predlaže</h2>{list.length > 1 && <button type="button" class="btn btn-go btn-sm" data-pr-all>Prihvati sve ({list.length})</button>}</div>
+      {list.map((p) => {
+        const id = Number(/(\d+)/.exec(p.part)?.[1] ?? 0), fresh = NEW_STORY.test(p.part);
+        const name = fresh ? `Nova priča: ${p.story?.title ?? ''}` : id ? stories.find((x) => x.id === id)?.title ?? p.part : p.part;
+        const d = diffLines(fresh ? [] : partLines(v, p.part), p.body);
+        return (
+          <article data-pr={String(p.id)} data-pr-novi={fresh ? '1' : undefined}>
+            <h3>{name}</h3>
+            <ul class="tt-b">{d.map((x) => <li class={x.k === 'same' ? 'is-same' : x.k === 'gone' ? 'is-gone' : 'is-new'}>{x.k === 'gone' ? <s><B t={x.t} /></s> : <B t={x.t} />}</li>)}</ul>
+            {p.story && <details><summary>{fresh ? 'Ceo tekst' : 'Menja se i ceo tekst'}</summary>{STAR.filter(([, , k]) => p.story![k]).map(([l, , k]) => <p><b>{l.toUpperCase()}</b> <B t={p.story![k]!} /></p>)}</details>}
+            <div class="tt-pr-a"><button type="button" class="btn btn-go btn-sm" data-pr-da>Prihvati</button><button type="button" class="btn btn-line btn-sm" data-pr-ne>Odbaci</button></div>
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+
 talkRoutes.get('/talk', async (c) => {
   const user = c.get('user') as SessionUser;
   const db = c.env.DB;
-  const edit = Number(c.req.query('edit') || 0), isNew = c.req.query('new') === '1', ok = c.req.query('ok');
-  const [src, all] = await Promise.all([loadTalk(db), db.prepare('SELECT * FROM stories ORDER BY id').all<StoryRow>()]);
-  const rows = all.results ?? [], finals = rows.filter((r) => r.status !== 'draft'), drafts = rows.filter((r) => r.status === 'draft');
+  const [src, notes, proposals, ai] = await Promise.all([
+    loadTalk(db), waitingNotes(db), loadProposals(db),
+    db.prepare("SELECT value FROM app_settings WHERE key = 'ai_app'").first<{ value: string }>(),
+  ]);
   const v = talkView(src.md, src.profile, src.cv, src.stories);
   const missing = v.stories.filter((x) => !x.own).length;
-  const ai = await db.prepare("SELECT value FROM app_settings WHERE key = 'ai_app'").first<{ value: string }>();
-  const editing = rows.find((r) => r.id === edit);
   return c.html(
     <Layout title="Talk track" active="talk" user={user}>
-      <div class="content tt" data-talk-root data-ai={/chatgpt/i.test(ai?.value ?? '') ? 'chatgpt' : 'claude'}>
+      <div class="content tt" data-tt data-ai={/chatgpt/i.test(ai?.value ?? '') ? 'chatgpt' : 'claude'} data-msg={PROMPTS.talkNotes()}>
         <h1 class="vh">Talk track</h1>
-        {ok && OK[ok] && <Flash>{OK[ok]}</Flash>}
-        {(!v.written || missing > 0) && (v.stories.length > 0 || v.roles.length > 0) && (
-          <InkNote title={v.written ? `${missing} ${plural(missing, 'priča nema', 'priče nemaju', 'priča nema')} svoje bulete` : 'Ovo je skraćeno iz tvog CV-a i priča'} sub="Tvoj AI može da napiše prave kratke bulete. Ništa ne kucaš, samo pritisneš Enter.">
-            <AskClaude prompt={PROMPTS.talkTrack()} label="Napravi bulete" />
-          </InkNote>
-        )}
-
-        {v.stories.length > 0 ? <CoverFlow list={v.stories} /> : <div class="panel faint">Još nema STAR priča. Ispričaj jednu ispod, a AI je sredi u bulete.</div>}
-
-        <div class="tt-g">
-          {v.numbers.length > 0 && (
-            <section class="tus tt-num" aria-label="Brojke">
-              <div class="ch"><h2>Brojke</h2><TalkButton section="talk:Brojke" label="Brojke" /></div>
-              <ul>{v.numbers.map((x) => <li><b>{x.n}</b><span><B t={x.l} /></span></li>)}</ul>
-            </section>
+        <div class="tt-live" data-tt-live data-at={src.at ?? ''}>
+          {proposals.length > 0 && <Proposals list={proposals} v={v} stories={src.stories} />}
+          {notes.length > 0 && <Waiting notes={notes} />}
+          {(!v.written || missing > 0) && (v.stories.length > 0 || v.roles.length > 0) && (
+            <InkNote title={v.written ? `${missing} ${plural(missing, 'priča nema', 'priče nemaju', 'priča nema')} svoje bulete` : 'Ovo je skraćeno iz tvog CV-a i priča'} sub="Tvoj AI može da napiše prave kratke bulete. Ništa ne kucaš, samo pritisneš Enter.">
+              <AskClaude prompt={PROMPTS.talkTrack()} label="Napravi bulete" />
+            </InkNote>
           )}
-          <section class="panel tt-intro">
-            <div class="ch"><h2>Uvod</h2><TalkButton section="talk:Uvod" label="Uvod" /></div>
-            <p class="faint">Tell me about yourself</p>
-            {v.intro.length ? <ul class="tt-b">{v.intro.map((t) => <li><B t={t} /></li>)}</ul> : <p class="faint">Popuni „Ukratko“ u profilu ili pritisni „Pričaj“.</p>}
+
+          <section class="panel tt-intro" data-part="Uvod">
+            <div class="ch"><h2>Uvod</h2><Pen what="Uvod" tip /></div>
+            <div data-e="list" data-ph="Tell me about yourself: 3–4 kratka buleta"><Bullets list={v.intro} /></div>
           </section>
+
+          <section class="panel tt-car" data-part="Karijera">
+            <div class="ch"><h2>Karijera</h2><Pen what="Karijera" tip /></div>
+            <ol data-e="roles">
+              {v.roles.map((r, i) => (
+                <li>
+                  <span class="tt-p" data-r="period" data-ph="Od – Do">{r.period}</span>
+                  <div><h3 data-r="title" data-ph="Pozicija">{r.title}</h3><span class={`faint tt-co${!r.company || r.company === v.roles[i - 1]?.company ? ' rep' : ''}`} data-r="company" data-ph="Firma" data-pii>{r.company}</span><div data-r="wins" data-ph="Najviše 3 rezultata"><Bullets list={r.wins} /></div></div>
+                </li>
+              ))}
+            </ol>
+            {v.roles.length === 0 && <p class="faint">Nisam našao pozicije u CV-u. Dodaj ih olovčicom ili ih ispričaj.</p>}
+          </section>
+
+          <section class="tus tt-num" aria-label="Brojke" data-part="Brojke">
+            <div class="ch"><h2>Brojke</h2><Pen what="Brojke" tip /></div>
+            <ul data-e="numbers">{v.numbers.map((x) => <li><b data-n data-ph="50%">{x.n}</b><span data-l data-ph="Šta znači"><B t={x.l} /></span></li>)}</ul>
+          </section>
+
+          <section class="tt-star">
+            <div class="ch"><h2>STAR priče</h2><button type="button" class="tt-pen" data-new-prica aria-label="Nova priča" data-tip="Nova priča"><Icon n="plus" /></button></div>
+            {v.stories.length > 0 ? <CoverFlow list={v.stories} /> : <div class="panel tt-none"><p class="faint">Još nema priča. Pritisni crveno dugme i ispričaj jednu, ili neka AI predloži iz profila.</p><AskClaude prompt={PROMPTS.stories()} label="Predloži priče" /></div>}
+          </section>
+          {src.stories.map((st) => <template data-prica-tpl={String(st.id)}><StorySheet st={st} v={v.stories.find((x) => x.id === st.id)} /></template>)}
+          <template data-prica-tpl="nova"><StorySheet /></template>
         </div>
 
-        <section class="panel tt-car">
-          <div class="ch"><h2>Karijera</h2><TalkButton section="talk:Karijera" label="Karijera" /></div>
-          {v.roles.length === 0 && <p class="faint">Nisam našao pozicije u CV-u. Dodaj CV ili pritisni „Pričaj“.</p>}
-          <ol>
-            {v.roles.map((r, i) => (
-              <li>
-                <span class="tt-p">{r.period}</span>
-                <div><h3>{r.title}</h3>{r.company && r.company !== v.roles[i - 1]?.company && <span class="faint" data-pii>{r.company}</span>}<ul class="tt-b">{r.wins.map((t) => <li><B t={t} /></li>)}</ul></div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section class="panel" id="snimi">
-          <div class="ch"><h2>Ispričaj novu priču</h2></div>
-          <form method="post" action="/materials/stories/dictate" class="tt-rec" data-full>
-            <textarea name="raw" rows={4} required data-govor-big placeholder="Pritisni mikrofon i pričaj kao na intervjuu: šta se desilo, šta si ti uradio, kako se završilo i koliko."></textarea>
-            <div class="form-actions"><button type="submit" class="btn btn-go btn-sm">Sačuvaj priču</button></div>
-          </form>
-          {drafts.length > 0 && (
-            <div class="voice-drafts">
-              <div class="ch"><h3>Čeka da postane STAR, {drafts.length}</h3><AskClaude prompt={PROMPTS.storyDrafts()} label="Sredi sad" /></div>
-              {drafts.map((d) => (
-                <div class="voice-draft">
-                  <div class="mat-top"><div class="mat-title">{d.title}</div>
-                    <div class="mat-actions"><a href={`/talk?edit=${d.id}#storyForm`} class="btn btn-line btn-sm">Uredi</a><form method="post" action={`/materials/stories/${d.id}/delete`} data-full><button class="btn btn-line btn-sm" type="submit" data-confirm="Obriši?"><Mi n="obrisi" />Obriši</button></form></div>
-                  </div>
-                  <div class="voice-raw">{d.raw}</div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <details class="panel tt-all" id="price" open={!!editing || isNew}>
-          <summary class="fold">Priče, ceo tekst ({finals.length})</summary>
-          <div class="mt-acts" style="margin:12px 0"><a href="/talk?new=1#storyForm" class="btn btn-line btn-sm">Nova priča ručno</a><AskClaude prompt={PROMPTS.stories()} label="Predloži priče iz profila" /></div>
-          {finals.map((st) => {
-            const g = gapsOf(st);
-            return (
-              <article class="tt-full" id={`prica-${st.id}`}>
-                <div class="ch"><h3>{st.title}</h3>{g > 0 && <span class="tag"><ToneDot t="warn" />{g} {plural(g, 'praznina', 'praznine', 'praznina')}</span>}</div>
-                <div class="star">{(['situation', 'task', 'action', 'result'] as const).map((k, i) => <div><div class="k">{['Situacija', 'Zadatak', 'Akcija', 'Rezultat'][i]}</div><div class="v">{st[k] ? <B t={st[k]!} /> : <span class="faint">—</span>}</div></div>)}</div>
-                <div class="mt-acts">
-                  <a href={`/talk?edit=${st.id}#storyForm`} class="btn btn-line btn-sm">{g ? 'Popuni' : 'Izmeni'}</a>
-                  <button type="button" class="btn btn-line btn-sm" data-copy-text={`${st.title}\n\nSituation: ${st.situation ?? ''}\nTask: ${st.task ?? ''}\nAction: ${st.action ?? ''}\nResult: ${st.result ?? ''}`}><Mi n="kopiraj" />Kopiraj</button>
-                  <form method="post" action={`/materials/stories/${st.id}/delete`} data-full><button class="btn btn-line btn-sm" type="submit" data-confirm="Obriši priču?"><Mi n="obrisi" />Obriši</button></form>
-                </div>
-              </article>
-            );
-          })}
-        </details>
-        {(editing || isNew) && (
-          <div class="panel mt-form" id="storyForm">
-            <div class="panel-head"><h3>{editing ? (editing.status === 'draft' ? 'Sredi belešku u STAR' : 'Izmeni priču') : 'Nova STAR priča'}</h3></div>
-            <form method="post" action={editing ? `/materials/stories/${editing.id}` : '/materials/stories'}>
-              <div class="form-grid">
-                <div class="field"><label>Naslov *</label><input name="title" required placeholder="npr. Go-live pod pritiskom za US lanac" value={editing?.title ?? ''} /></div>
-                <div class="field"><label>Tagovi (zarezom)</label><input name="tags" placeholder="liderstvo, konflikt, isporuka" value={editing?.tags ?? ''} /></div>
-              </div>
-              <div class="form-grid">
-                <div class="field"><label>S, situacija</label><textarea name="situation" rows={3}>{editing?.situation ?? ''}</textarea></div>
-                <div class="field"><label>T, zadatak</label><textarea name="task" rows={3}>{editing?.task ?? ''}</textarea></div>
-              </div>
-              <div class="form-grid">
-                <div class="field"><label>A, akcija</label><textarea name="action" rows={5}>{editing?.action ?? ''}</textarea></div>
-                <div class="field"><label>R, rezultat</label><textarea name="result" rows={5}>{editing?.result ?? ''}</textarea></div>
-              </div>
-              {editing?.raw && <div class="field"><label>Šta si ispričao</label><textarea name="raw" rows={4}>{editing.raw}</textarea></div>}
-              <div class="form-actions"><a href="/talk" class="btn btn-line btn-sm">Otkaži</a><button type="submit" class="btn btn-go btn-sm">Sačuvaj</button></div>
-            </form>
+        <button type="button" class="rec-b" data-rec aria-label="Snimi" data-tip="Ispričaj bilo šta, AI ga stavi gde treba"><i></i></button>
+        <dialog class="tt-dlg" data-dlg="prica" tabindex={-1} aria-label="Cela priča"></dialog>
+        <dialog class="tt-dlg rec-d" data-dlg="snimi" tabindex={-1} aria-label="Snimanje">
+          <button type="button" class="tt-pen" data-close aria-label="Zatvori"><Icon n="x" /></button>
+          <div class="rec-1">
+            <button type="button" class="rec-go" data-rec-go aria-label="Snimaj"><i></i></button>
+            <p class="rec-s" data-rec-s aria-live="polite">Pritisni i pričaj</p>
+            <p class="faint">Uvod, karijera, brojke ili priča. AI sam nađe gde šta ide.</p>
+            <button type="button" class="rec-l" data-rec-l aria-label="Jezik na kom pričaš">SR</button>
           </div>
-        )}
+          <div class="rec-2">
+            <h2>Šta si rekao</h2>
+            <textarea data-no-mic rows={7} data-rec-t aria-label="Tekst snimka"></textarea>
+            <div class="form-actions"><button type="button" class="btn btn-line btn-sm" data-rec-more>Snimi još</button><button type="button" class="btn btn-go btn-sm" data-rec-send>Rasporedi</button></div>
+          </div>
+          <div class="rec-3">
+            <h2 data-rec-h>Pritisni Enter u svom AI-ju</h2>
+            <p class="faint" data-rec-p>Otvorio se u novom tabu sa spremnom porukom. Kad završi, predlozi se pojave na ovoj strani. Snimak je već sačuvan.</p>
+            <div class="form-actions"><a class="btn btn-line btn-sm" data-rec-again target="_blank" rel="noopener">Otvori ponovo</a><button type="button" class="btn btn-go btn-sm" data-close>U redu</button></div>
+          </div>
+        </dialog>
       </div>
       <script src="/coverflow.js" defer></script>
-      <script src="/talk.js" defer></script>
+      <script src="/profile-edit.js" defer></script>
+      <script src="/talktrack.js" defer></script>
     </Layout>,
   );
 });
 
-// ------------------------------------------------------------------ priče (adrese su ostale iste)
-
-async function saveStory(c: any, id: number | null) {
-  const b = await c.req.parseBody();
-  const title = s(b.title);
-  if (!title) return c.redirect('/talk');
-  const star = [s(b.situation), s(b.task), s(b.action), s(b.result)];
-  const status = star.some(Boolean) || !s(b.raw) ? 'final' : 'draft';
-  const vals = [title, s(b.tags), ...star, s(b.raw), status];
-  if (id) await c.env.DB.prepare(`UPDATE stories SET title=?, tags=?, situation=?, task=?, action=?, result=?, raw=?, status=?, updated_at=datetime('now') WHERE id=?`).bind(...vals, id).run();
-  else await c.env.DB.prepare('INSERT INTO stories (title, tags, situation, task, action, result, raw, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(...vals).run();
-  return c.redirect('/talk?ok=story');
+function Waiting({ notes }: { notes: Note[] }) {
+  return (
+    <details class="panel tt-wait">
+      <summary><ToneDot t="wait" /><span>{notes.length} {plural(notes.length, 'snimak čeka', 'snimka čekaju', 'snimaka čeka')} da ga AI rasporedi</span></summary>
+      <AskClaude prompt={PROMPTS.talkNotes()} label="Rasporedi" />
+      {notes.map((n) => <div class="voice-draft"><div class="voice-raw">{n.raw}</div><button type="button" class="btn btn-line btn-sm" data-note-x={String(n.id)} data-confirm="Obriši snimak?"><Mi n="obrisi" />Obriši</button></div>)}
+    </details>
+  );
 }
-talkRoutes.post('/materials/stories/dictate', async (c) => {
-  const text = s((await c.req.parseBody()).raw);
-  if (!text) return c.redirect('/talk#snimi');
-  const now = new Intl.DateTimeFormat('sr-RS', { timeZone: 'Europe/Belgrade', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date());
-  await c.env.DB.prepare("INSERT INTO stories (title, raw, status) VALUES (?, ?, 'draft')").bind(`Glasovna beleška ${now}`, text).run();
-  return c.redirect('/talk?ok=dict#snimi');
+
+// ------------------------------------------------------------------ izmene (šalje ih public/talktrack.js, odgovor je JSON)
+
+const body = async (c: any): Promise<Record<string, any>> => { try { const j = await c.req.json(); return j && typeof j === 'object' ? j : {}; } catch { return {}; } };
+
+/** Jedan deo: Uvod, Karijera ili Brojke. */
+talkRoutes.post('/talk/deo', async (c) => {
+  const b = await body(c), part = String(b.part ?? '');
+  if (!TALK_PART.test(part) || /^pri/i.test(part)) return c.json({ error: 'Nepoznat deo.' }, 400);
+  if (!(await saveTalkPart(c.env.DB, part, String(b.body ?? '').slice(0, 8000)))) return c.json({ error: 'Nije sačuvano, probaj ponovo.' }, 409);
+  return c.json({ ok: true });
 });
-talkRoutes.post('/materials/stories', (c) => saveStory(c, null));
-talkRoutes.post('/materials/stories/:id', (c) => saveStory(c, Number(c.req.param('id'))));
-talkRoutes.post('/materials/stories/:id/delete', async (c) => {
+/** Priča: ceo tekst i, ako su menjani, buleti sa kartice. Bez id pravi novu. */
+talkRoutes.post('/talk/prica', async (c) => {
+  const b = await body(c), db = c.env.DB, f = storyFields(b);
+  if (!f.title) return c.json({ error: 'Priči treba naslov.' }, 400);
+  const vals = [f.title, f.situation ?? null, f.task ?? null, f.action ?? null, f.result ?? null];
+  let id = Number(b.id) || 0;
+  if (id) {
+    const r = await db.prepare("UPDATE stories SET title = ?, situation = ?, task = ?, action = ?, result = ?, status = 'final', updated_at = datetime('now') WHERE id = ?").bind(...vals, id).run();
+    if (!r.meta.changes) return c.json({ error: 'Ova priča više ne postoji.' }, 404);
+  } else id = Number((await db.prepare("INSERT INTO stories (title, situation, task, action, result, status) VALUES (?, ?, ?, ?, ?, 'final')").bind(...vals).run()).meta.last_row_id);
+  if (typeof b.bullets === 'string') await saveTalkPart(db, `Priča ${id}`, b.bullets.slice(0, 4000));
+  return c.json({ ok: true, id });
+});
+talkRoutes.post('/talk/prica/:id/obrisi', async (c) => {
   await c.env.DB.prepare('DELETE FROM stories WHERE id = ?').bind(Number(c.req.param('id'))).run();
-  return c.redirect('/talk?ok=storydel');
+  return c.json({ ok: true });
+});
+/** Snimak se čuva odmah, pre nego što ga AI rasporedi. */
+talkRoutes.post('/talk/snimak', async (c) => {
+  const text = String((await body(c)).raw ?? '').trim().slice(0, 20000);
+  if (text.length < 3) return c.json({ error: 'Snimak je prazan.' }, 400);
+  const now = new Intl.DateTimeFormat('sr-RS', { timeZone: 'Europe/Belgrade', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date());
+  const r = await c.env.DB.prepare("INSERT INTO stories (title, raw, status) VALUES (?, ?, 'draft')").bind(`Glasovna beleška ${now}`, text).run();
+  return c.json({ ok: true, id: r.meta.last_row_id });
+});
+/** Strana pita dok čeka AI: koji predlozi postoje. */
+talkRoutes.get('/talk/predlozi', async (c) => {
+  const [list, t] = await Promise.all([loadProposals(c.env.DB), c.env.DB.prepare("SELECT updated_at AS at FROM app_settings WHERE key = 'talk_track'").first<{ at: string }>()]);
+  return c.json({ ids: list.map((p) => p.id), at: t?.at ?? '' });
+});
+talkRoutes.post('/talk/predlog/:id', async (c) => {
+  const id = Number(c.req.param('id'));
+  if ((await body(c)).da) return c.json(await acceptProposal(c.env.DB, id));
+  await rejectProposal(c.env.DB, id);
+  return c.json({ ok: true });
 });
 
 // ------------------------------------------------------------------ govor → tekst (public/govor.js, mikrofon uz svako polje)

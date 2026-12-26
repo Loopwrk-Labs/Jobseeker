@@ -11,7 +11,7 @@
  * URL: POST /mcp/<token>, token = app_settings 'mcp_token' of that database.
  */
 import { normAgent, agentFromSummary } from '../../lib/agentStats';
-import { TALK_PART, loadTalk, saveTalkPart, talkForAgent } from '../../lib/talkTrack';
+import { NEW_STORY, TALK_PART, addProposal, loadTalk, saveTalkPart, storyFields, talkForAgent, waitingNotes } from '../../lib/talkTrack';
 import { runPlanText, signedInOnly, type PlanPlatform } from '../../lib/runPlan';
 import { Hono } from 'hono';
 import type { Env } from '../../types';
@@ -27,7 +27,7 @@ import { getFacts, saveFacts, invalidateGaps, refreshReport } from '../../lib/ga
 import { parseProfile, buildProfileMd, resultItems, tagItems } from '../../lib/profileDoc';
 import { ensureMigrated } from '../../lib/migrate';
 import { workFilter } from '../../lib/workmode';
-import { KINDS_IN, KINDS_OUT, MailError, checkJobs, cvStats, gmailChecked, gmailQuery, higherActive, levelRank, matchEmail, normProcess, recordEmail } from './mail';
+import { KINDS_IN, KINDS_OUT, MailError, checkJobs, cvStats, gmailChecked, gmailQuery, higherActive, levelRank, matchEmail, normCompany, normProcess, normTitle, recordEmail, similarTitle } from './mail';
 
 type Json = Record<string, unknown>;
 type Args = Record<string, any>;
@@ -78,7 +78,7 @@ const TOOLS = [
   {
     name: 'is_known',
     description:
-      'Brza provera kandidata pre otvaranja oglasa: da li je link ili firma+pozicija već u trackeru, na listi Izbačenih ili je firma izbačena cela. Pošalji sve kandidate odjednom (do 100). Zamena za učitavanje celih tabela jobs i excluded.',
+      'Brza provera kandidata pre otvaranja oglasa: da li je link ili firma+pozicija već u trackeru, na listi Izbačenih ili je firma izbačena cela. Prepoznaje i ponovo objavljen oglas (nov link, malo drugačiji naziv). known „similar“ znači da u istoj firmi postoji slična pozicija: otvori oglas i uporedi pre upisa. Pošalji sve kandidate odjednom (do 100). Zamena za učitavanje celih tabela jobs i excluded.',
     inputSchema: {
       type: 'object',
       required: ['items'],
@@ -170,7 +170,7 @@ const TOOLS = [
   {
     name: 'update_profile',
     description:
-      'Menja JEDAN deo korisnikovog profila (stranica Profil), kad korisnik to traži, npr. posle dugmeta „Pričaj“. Prvo read_rules keys ["profile"] da vidiš trenutni tekst. Upiši samo ono što je korisnik rekao ili što već piše u profilu: ništa ne izmišljaj, rezultate prepiši tačno kako ih je rekao, i ne briši delove koje nije pomenuo. section: name, intro (red ispod imena: lokacija, kontakt), headline, summary, results (niz rezultata, svaki jedna rečenica sa brojem), competencies (niz kratkih oblasti), tools (tekst), facts (uslovi: location, timezone, work_auth, languages, years, salary_min, salary_currency, salary_period, contract, notice, relocation, work_modes = niz od remote, hybrid, onsite, relocation, visa) talk_track (buleti za razgovor: title = „Uvod“, „Karijera“, „Brojke“ ili „Priča <id>“, content = buleti; prvo read_rules keys ["talk_track"]) ili other (sekcija po naslovu: title + content, npr. Experience, Education). mode: replace (podrazumevano) ili append (dodaje na postojeće; za results i competencies dodaje nove stavke).',
+      'Menja JEDAN deo korisnikovog profila (stranica Profil), kad korisnik to traži, npr. posle dugmeta „Pričaj“. Prvo read_rules keys ["profile"] da vidiš trenutni tekst. Upiši samo ono što je korisnik rekao ili što već piše u profilu: ništa ne izmišljaj, rezultate prepiši tačno kako ih je rekao, i ne briši delove koje nije pomenuo. section: name, intro (red ispod imena: lokacija, kontakt), headline, summary, results (niz rezultata, svaki jedna rečenica sa brojem), competencies (niz kratkih oblasti), tools (tekst), facts (uslovi: location, timezone, work_auth, languages, years, salary_min, salary_currency, salary_period, contract, notice, relocation, work_modes = niz od remote, hybrid, onsite, relocation, visa) talk_track (buleti za razgovor: title = „Uvod“, „Karijera“, „Brojke“ ili „Priča <id>“, content = buleti; prvo read_rules keys ["talk_track"]; kad raspoređuješ snimak OBAVEZNO i note_id, tada je to predlog koji korisnik potvrđuje, a title može biti i „Nova priča“ uz story) ili other (sekcija po naslovu: title + content, npr. Experience, Education). mode: replace (podrazumevano) ili append (dodaje na postojeće; za results i competencies dodaje nove stavke).',
     inputSchema: {
       type: 'object',
       required: ['section'],
@@ -181,6 +181,8 @@ const TOOLS = [
         title: { type: 'string', description: 'Za other: naslov sekcije (postojeće ili nove).' },
         facts: { type: 'object', description: 'Za facts: samo polja koja menjaš.' },
         mode: { type: 'string', enum: ['replace', 'append'] },
+        note_id: { type: 'number', description: 'Za talk_track: broj snimka koji raspoređuješ. Upis je tada predlog i čeka potvrdu korisnika.' },
+        story: { type: 'object', description: 'Za talk_track sa note_id: ceo tekst priče { title, tags, situation, task, action, result }.' },
       },
     },
   },
@@ -329,8 +331,8 @@ async function readRules(db: D1Database, a: Args): Promise<string> {
   if (keys.includes('procedure') && !byKey.get('procedure')) byKey.set('procedure', testerProcedureMd);
   const out: string[] = [];
   if (wanted.includes('talk_track')) {
-    const t = await loadTalk(db);
-    out.push(talkForAgent(t.md, t.profile, t.cv, t.stories));
+    const [t, notes] = await Promise.all([loadTalk(db), waitingNotes(db)]);
+    out.push(talkForAgent(t.md, t.profile, t.cv, t.stories, notes));
     if (!keys.length) return out[0];
   }
   for (const k of keys) {
@@ -377,35 +379,43 @@ async function listJobs(db: D1Database, a: Args) {
   return { count: results?.length ?? 0, jobs: results ?? [] };
 }
 
+interface KnownRow { id?: number; company: string; title: string | null; url: string | null; status?: string; reason?: string | null }
+/**
+ * Da li je oglas već viđen. Isti link ili ista firma i pozicija = već viđen, i kad je oglas ponovo objavljen pod novim linkom
+ * ili je naziv malo drugačiji („Vexcash AG“ / „Vexcash“, „… (all genders)“). Slična pozicija u istoj firmi = 'similar': agent uporedi.
+ */
 async function isKnown(db: D1Database, a: Args): Promise<Args[]> {
   const items: Args[] = (Array.isArray(a.items) ? a.items : []).slice(0, 100);
   const [jobs, exc] = await Promise.all([
-    db.prepare('SELECT id, company, title, url, status FROM jobs').all<{ id: number; company: string; title: string; url: string | null; status: string }>(),
-    db.prepare('SELECT company, title, url, reason FROM excluded').all<{ company: string; title: string | null; url: string | null; reason: string | null }>(),
+    db.prepare('SELECT id, company, title, url, status FROM jobs').all<KnownRow>(),
+    db.prepare('SELECT company, title, url, reason FROM excluded').all<KnownRow>(),
   ]);
-  const jByUrl = new Map<string, { id: number; status: string }>();
-  const jByCT = new Map<string, { id: number; status: string }>();
-  for (const j of jobs.results ?? []) {
-    if (j.url) jByUrl.set(normUrl(j.url), { id: j.id, status: j.status });
-    jByCT.set(`${norm(j.company)}|${norm(j.title)}`, { id: j.id, status: j.status });
-  }
-  const eByUrl = new Map<string, string>();
-  const eByCT = new Map<string, string>();
-  const eCompany = new Map<string, string>();
-  for (const e of exc.results ?? []) {
-    const r = e.reason ?? 'bez razloga';
-    if (e.url) eByUrl.set(normUrl(e.url), r);
-    if (e.title) eByCT.set(`${norm(e.company)}|${norm(e.title)}`, r);
-    else eCompany.set(norm(e.company), r);
-  }
+  const index = (rows: KnownRow[]) => {
+    const url = new Map<string, KnownRow>(), exact = new Map<string, KnownRow>(), same = new Map<string, KnownRow>(), firm = new Map<string, { t: string; r: KnownRow }[]>();
+    for (const r of rows) {
+      if (r.url) url.set(normUrl(r.url), r);
+      if (!r.title) continue;
+      exact.set(`${norm(r.company)}|${norm(r.title)}`, r);
+      const f = normCompany(r.company), t = normTitle(r.title);
+      if (f && t) { same.set(`${f}|${t}`, r); firm.set(f, [...(firm.get(f) ?? []), { t, r }]); }
+    }
+    return { url, exact, same, firm };
+  };
+  const J = index(jobs.results ?? []), E = index(exc.results ?? []);
+  const eCompany = new Map((exc.results ?? []).filter((e) => !e.title).map((e) => [norm(e.company), e]));
   return items.map((it) => {
     const u = it.url ? normUrl(it.url) : '';
-    const ct = `${norm(it.company)}|${norm(it.title)}`;
     if (u && /toptal\.com/.test(u)) return { ...it, known: 'blocked', why: 'Toptal se ne koristi' };
-    const j = (u && jByUrl.get(u)) || (it.company && it.title ? jByCT.get(ct) : undefined);
+    const named = !!(it.company && it.title), f = named ? normCompany(it.company) : null, t = named ? normTitle(it.title) : '';
+    const hit = (x: ReturnType<typeof index>) => (u && x.url.get(u)) || (named && x.exact.get(`${norm(it.company)}|${norm(it.title)}`)) || (f && t && x.same.get(`${f}|${t}`)) || undefined;
+    const j = hit(J);
     if (j) return { ...it, known: 'tracker', job_id: j.id, status: j.status };
-    const ex = (u && eByUrl.get(u)) || (it.company && it.title ? eByCT.get(ct) : undefined) || (it.company ? eCompany.get(norm(it.company)) : undefined);
-    if (ex) return { ...it, known: 'excluded', why: ex };
+    const e = hit(E) || (it.company ? eCompany.get(norm(it.company)) : undefined);
+    if (e) return { ...it, known: 'excluded', why: e.reason ?? 'bez razloga' };
+    if (f && t) {
+      const near = [...(J.firm.get(f) ?? []), ...(E.firm.get(f) ?? [])].find((x) => similarTitle(x.t, t))?.r;
+      if (near) return { ...it, known: 'similar', ...(near.id ? { job_id: near.id, status: near.status } : { excluded: true }), why: `U istoj firmi već postoji „${near.title}“${near.id ? ` (#${near.id}, ${near.status})` : ` u Izbačenima (${near.reason ?? 'bez razloga'})`}. Otvori oglas i uporedi; ako je isti, ne upisuj ga.` };
+    }
     return { ...it, known: 'new' };
   });
 }
@@ -441,7 +451,7 @@ async function addJob(db: D1Database, a: Args) {
   const rejected = hardFilter(a, facts.work_modes);
   if (rejected) return { added: false, reason: rejected };
   const [known] = await isKnown(db, { items: [{ url: a.url, company: a.company, title: a.title }] });
-  if (known.known !== 'new') return { added: false, reason: known.known === 'tracker' ? `Već u trackeru (job_id ${known.job_id}, ${known.status}).` : `Na listi Izbačenih: ${known.why}.` };
+  if (!['new', 'similar'].includes(known.known)) return { added: false, reason: known.known === 'tracker' ? `Već u trackeru (job_id ${known.job_id}, ${known.status}).` : `Na listi Izbačenih: ${known.why}.` };
 
   // Never a lower position in a company where Alex already applied higher.
   const hi = await higherActive(db, String(a.company), LEVEL_RANK[grp.level]);
@@ -473,7 +483,7 @@ async function addJob(db: D1Database, a: Args) {
     .run();
   const id = r.meta.last_row_id as number;
   await db.prepare("INSERT INTO job_events (job_id, actor, body) VALUES (?, 'agent', ?)").bind(id, `Agent je našao oglas (${a.group}, fit ${fit}).`).run();
-  return { added: true, job_id: id, fit, note: fit !== Math.round(Number(a.fit)) ? 'Fit spušten na 6: Srbija nije potvrđena.' : undefined, next: `Sada pozovi analyze_job za job_id ${id} (obavezno/poželjno, knockout).` };
+  return { added: true, job_id: id, fit, note: fit !== Math.round(Number(a.fit)) ? 'Fit spušten na 6: Srbija nije potvrđena.' : undefined, similar: known.known === 'similar' ? `${known.why} Ako jeste isti, odmah close_job sa razlogom „Duplikat, zatvoren“.` : undefined, next: `Sada pozovi analyze_job za job_id ${id} (obavezno/poželjno, knockout).` };
 }
 
 const UPDATABLE = new Set([
@@ -727,10 +737,19 @@ async function updateProfile(db: D1Database, a: Args) {
   let changed = '';
   if (section === 'talk_track') {
     const title = String(a.title ?? '').replace(/^#+\s*/, '').trim();
-    if (!TALK_PART.test(title)) throw new ToolError('Za talk_track title mora biti „Uvod“, „Karijera“, „Brojke“ ili „Priča <id>“.');
+    const note = Number(a.note_id ?? 0), fresh = NEW_STORY.test(title);
+    if (fresh && !note) throw new ToolError('„Nova priča“ ide samo uz note_id (broj snimka).');
+    if (!fresh && !TALK_PART.test(title)) throw new ToolError('Za talk_track title mora biti „Uvod“, „Karijera“, „Brojke“, „Priča <id>“ ili, uz note_id, „Nova priča“.');
     const t = await loadTalk(db);
     const id = Number(/\d+/.exec(title)?.[0] ?? 0);
     if (/^pri/i.test(title) && !t.stories.some((x) => x.id === id)) throw new ToolError(`Priča ${id} ne postoji.`);
+    if (note) {
+      if (!(await db.prepare("SELECT 1 AS x FROM stories WHERE id = ? AND status = 'draft'").bind(note).first())) throw new ToolError(`Snimak ${note} ne postoji ili je već raspoređen.`);
+      const story = storyFields(a.story);
+      if (fresh && (!story.title || !(story.situation || story.task || story.action || story.result))) throw new ToolError('Za „Nova priča“ treba story sa title i tekstom (situation, task, action, result).');
+      await addProposal(db, { note, part: title, body: text(6000), ...(Object.keys(story).length ? { story } : {}) });
+      return { saved: true, proposal: true, section, title, note: 'Ovo je predlog. Kad pošalješ sve delove, reci korisniku da ga potvrdi u Jobseeker-u (Ja → Talk track).' };
+    }
     if (!(await saveTalkPart(db, title, text(4000)))) throw new ToolError('Upis nije prošao, pokušaj ponovo samo za ovaj deo.');
     return { saved: true, section, title, note: 'Kad upišeš sve delove, reci korisniku da otvori Ja → Talk track.' };
   }

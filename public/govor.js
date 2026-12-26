@@ -17,6 +17,7 @@
     ta.dispatchEvent(new Event('change', { bubbles: true }));
   }
   function look(btn, state, text) {
+    if (btn._ta) btn._ta.dispatchEvent(new CustomEvent('govor', { detail: { state: state || '', text: text || '' } }));
     btn.classList.toggle('rec', state === 'rec');
     btn.classList.toggle('busy', state === 'busy');
     btn.innerHTML = (state === 'rec' && window.jsMi ? window.jsMi.svg('slusa') : MIC) + (text ? '<span>' + text + '</span>' : btn._big && !state ? '<span>Pričaj</span>' : '');
@@ -104,7 +105,7 @@
     var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'gv-m';
     btn._big = ta.hasAttribute('data-govor-big');
     bar.appendChild(btn); box.appendChild(bar);
-    ta._gv = btn; look(btn);
+    ta._gv = btn; btn._ta = ta; look(btn);
     btn.addEventListener('click', function (e) { e.preventDefault(); start(ta); });
   }
   function all() {
@@ -113,7 +114,7 @@
       attach(t);
     });
   }
-  window.jsGovor = { start: start, stop: function () { if (on) on.stop(); }, attach: attach, all: all, works: !!(srv || SR) };
+  window.jsGovor = { start: start, stop: function () { if (on) on.stop(); }, attach: attach, all: all, lang: function (n) { if (n) try { localStorage.setItem(KEY, n === 'en' ? 'en' : 'sr'); } catch (e) { /* bez pamćenja */ } return lang(); }, works: !!(srv || SR) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all); else all();
   document.addEventListener('js:swapped', all);
   document.addEventListener('submit', function () { if (on && !srv) on.stop(); }, true);

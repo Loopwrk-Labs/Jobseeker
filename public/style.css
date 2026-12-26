@@ -246,6 +246,9 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ink);width:18px;height
 /* ---------- tema: krug koji se širi ---------- */
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 ::view-transition-new(root){animation:reveal .72s cubic-bezier(.65,0,.25,1) both}
+/* nazad: stara slika se skuplja u dugme iz kog je izašla */
+.krug-n::view-transition-old(root){z-index:1;animation:reveal .46s cubic-bezier(.65,0,.25,1) reverse both}
+.krug-n::view-transition-new(root){animation:none}
 @keyframes reveal{from{clip-path:circle(0 at var(--vx,90%) var(--vy,40px))}to{clip-path:circle(var(--vr,150vmax) at var(--vx,90%) var(--vy,40px))}}
 
 @media (max-width:1260px){
@@ -295,7 +298,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ink);width:18px;height
   .row .ric svg,.row .ric:not(:has(.reddot)){display:none}
   .row .ric .reddot{position:static;box-shadow:none;width:8px;height:8px}
 }
-@media (prefers-reduced-motion: reduce){*,*::before,*::after,::view-transition-new(root){transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after,::view-transition-new(root),::view-transition-old(root){transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 /* ---------- raspored i tekst ---------- */
 form{margin:0}

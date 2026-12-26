@@ -58,6 +58,7 @@
     "data:emails": ["emails", "Mejlovi o prijavama."],
     "data:contacts": ["contacts", "Recruiteri i ljudi iz firmi."],
     "data:rejections": ["rejections", "Odbijenice i odgovori na njih."],
+    "data:stories": ["stories", "STAR priče i snimci koji čekaju raspored."],
     "data:interviews": ["interviews", "Intervjui."],
     "data:interview_feedback": ["interview_feedback", "Utisci i snimci sa intervjua."],
     "data:cv_versions": ["cv_versions", "Verzije CV-a."],
