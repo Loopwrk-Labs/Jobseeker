@@ -71,7 +71,7 @@ function StorySheet({ st, v }: { st?: StoryText; v?: TalkView['stories'][number]
           <section>
             <span class="st-k" title={name}>{k.toUpperCase()}</span>
             <div>
-              <div class="st-t rt" data-f={col} data-ph={name}><Rich t={st?.[col] ?? null} /></div>
+              <div class="st-t tt-rt" data-f={col} data-ph={name}><Rich t={st?.[col] ?? null} /></div>
               <div class="st-l"><small>Na kartici</small><div data-l={k} data-ph="Kratki buleti"><Bullets list={v?.b[k] ?? []} /></div></div>
             </div>
           </section>
@@ -127,7 +127,7 @@ talkRoutes.get('/talk', async (c) => {
 
           <section class="panel tt-intro" data-part="Uvod">
             <div class="ch"><h2>Uvod</h2><Pen what="Uvod" tip /></div>
-            <div class="rt" data-e="text" data-ph="Tell me about yourself"><Rich t={v.introMd} /></div>
+            <div class="tt-rt" data-e="text" data-ph="Tell me about yourself"><Rich t={v.introMd} /></div>
           </section>
 
           <section class="panel tt-car" data-part="Karijera">
@@ -136,7 +136,7 @@ talkRoutes.get('/talk', async (c) => {
               {v.roles.map((r, i) => (
                 <li>
                   <span class="tt-p">{r.period}</span>
-                  <div><h3>{r.title}</h3><span class={`faint tt-co${!r.company || r.company === v.roles[i - 1]?.company ? ' rep' : ''}`} data-pii>{r.company}</span><div class="rt" data-r="wins" data-ph="Šta si radio i postigao"><Rich t={r.md ?? null} /></div></div>
+                  <div><h3>{r.title}</h3><span class={`faint tt-co${!r.company || r.company === v.roles[i - 1]?.company ? ' rep' : ''}`} data-pii>{r.company}</span><div class="tt-rt" data-r="wins" data-ph="Šta si radio i postigao"><Rich t={r.md ?? null} /></div></div>
                 </li>
               ))}
             </ol>

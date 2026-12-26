@@ -1543,8 +1543,8 @@ mark.gap{background:none;color:inherit;border-bottom:2px dotted var(--dot-warn);
 .tt .tus [contenteditable]:focus{box-shadow:0 0 0 2px var(--on-tus)}
 .tt [contenteditable]:empty::before{content:attr(data-ph);color:var(--ink-faint);opacity:.75}
 .tt .tus [contenteditable]:empty::before{color:var(--tus-dim)}
-.tt .rt[contenteditable]{margin-top:12px;padding:14px 16px;margin-left:-16px;margin-right:-16px}
-.tt .rt[contenteditable] .tt-b{margin-top:0}
+.tt .tt-rt[contenteditable]{margin-top:12px;padding:14px 16px;margin-left:-16px;margin-right:-16px}
+.tt .tt-rt[contenteditable] .tt-b{margin-top:0}
 .tt-co{display:block;margin-top:2px}
 .tt-co:empty,.tt-co.rep{display:none}
 .ed .tt-b{margin-top:0}
@@ -1556,17 +1556,17 @@ mark.gap{background:none;color:inherit;border-bottom:2px dotted var(--dot-warn);
 .tt-num.ed li span{margin-top:14px}
 .tt-add{margin-top:16px}
 /* oblikovan tekst i njegov meni (public/richtext.js, src/lib/richText.ts) */
-.tt-intro .rt{margin-top:12px;font-size:1.1rem}
-.tt-car .rt{margin-top:12px;font-size:1.04rem}
-.rt{line-height:1.5;overflow-wrap:anywhere}
-.tt :is(.rt,[contenteditable]) b{font-weight:640}
-.rt p{margin:0 0 9px}
-.rt :is(ul,ol){margin:0 0 9px;padding-left:20px}
-.rt :is(ul,ol) :is(ul,ol){margin:7px 0}
-.rt li{margin:0 0 8px;padding-left:2px;display:list-item}
-.rt li::marker{color:var(--ink-faint)}
-.rt blockquote{margin:0 0 0 26px;padding:0;border:0}
-.rt>:last-child,.rt>:last-child>li:last-child{margin-bottom:0}
+.tt-intro .tt-rt{margin-top:12px;font-size:1.1rem}
+.tt-car .tt-rt{margin-top:12px;font-size:1.04rem}
+.tt-rt{line-height:1.5;overflow-wrap:anywhere}
+.tt :is(.tt-rt,[contenteditable]) b{font-weight:640}
+.tt-rt p{margin:0 0 9px}
+.tt-rt :is(ul,ol){margin:0 0 9px;padding-left:20px}
+.tt-rt :is(ul,ol) :is(ul,ol){margin:7px 0}
+.tt-rt li{margin:0 0 8px;padding-left:2px;display:list-item}
+.tt-rt li::marker{color:var(--ink-faint)}
+.tt-rt blockquote{margin:0 0 0 26px;padding:0;border:0}
+.tt-rt>:last-child,.tt-rt>:last-child>li:last-child{margin-bottom:0}
 .tt a[href]:not(.btn){text-decoration:underline;text-underline-offset:3px}
 .tt font[size="2"]{font-size:.84em}
 .tt font[size="3"]{font-size:1rem}
@@ -1582,8 +1582,8 @@ mark.gap{background:none;color:inherit;border-bottom:2px dotted var(--dot-warn);
 .tt font[color="#1c55c8"]{color:var(--c-blue)}
 .tt font[color="#77776f"]{color:var(--c-gray)}
 .tt :is([style*="255, 226, 122"],[style*="190, 236, 170"],[style*="255, 198, 214"]){color:#0b0b0c;--ink:#0b0b0c;--c-red:#c81e00;--c-orange:#a85f00;--c-green:#0f7a3b;--c-blue:#1c55c8;--c-gray:#77776f}
-.rt ul{list-style:disc}
-.rt :is(ul,ol) ul{list-style:circle}
+.tt-rt ul{list-style:disc}
+.tt-rt :is(ul,ol) ul{list-style:circle}
 .rt-bar{display:flex;flex-wrap:wrap;gap:4px 6px;position:sticky;top:82px;z-index:5;margin:8px 0 12px;padding:6px;border-radius:22px;background:var(--surface-2);box-shadow:var(--sh)}
 .rt-bar>span{display:inline-flex;gap:1px;padding-right:6px;border-right:1px solid var(--hairline)}
 .rt-bar>span:last-child{border:0;padding:0}
