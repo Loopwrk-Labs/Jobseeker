@@ -68,16 +68,12 @@
 
   // ------------------------------------------------------------------ izmena na licu mesta
   var btn = function (cls, attr, inner, label) { return '<button type="button" class="' + cls + '" ' + attr + (label ? ' aria-label="' + label + '" title="' + label + '"' : '') + '>' + inner + '</button>'; };
-  function tools(rich, lists) {
+  /** Otkaži i Sačuvaj, a uz njih meni za tekst (public/richtext.js) gde ima šta da se oblikuje. */
+  function tools(rich) {
     var t = document.createElement('div');
     t.className = 'tt-tools';
-    t.innerHTML = (rich ? btn('tt-pen', 'data-cmd="bold"', '<b>B</b>', 'Podebljano') + btn('tt-pen', 'data-cmd="italic"', '<i>I</i>', 'Kurziv') : '') +
-      (lists ? btn('tt-pen', 'data-cmd="insertUnorderedList"', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M10 7h9M10 12h9M10 17h9M5 7h.01M5 12h.01M5 17h.01"/></svg>', 'Lista') : '') +
-      btn('btn btn-line btn-sm', 'data-ed-x', 'Otkaži') + btn('btn btn-go btn-sm', 'data-ed-ok', 'Sačuvaj');
-    all('[data-cmd]', t).forEach(function (b) {
-      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
-      b.addEventListener('click', function () { document.execCommand(b.getAttribute('data-cmd'), false, null); if (ed) ed.touched = true; });
-    });
+    t.innerHTML = btn('btn btn-line btn-sm', 'data-ed-x', 'Otkaži') + btn('btn btn-go btn-sm', 'data-ed-ok', 'Sačuvaj');
+    if (rich) t._menu = window.jsRich.menu();
     return t;
   }
   var paste = function (e) { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain')); };
@@ -104,7 +100,7 @@
     var r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
     var s = getSelection(); s.removeAllRanges(); s.addRange(r);
   }
-  var md = function (el) { return window.jsHtmlToMd ? window.jsHtmlToMd(el) : el.innerText; };
+  var md = function (el) { return window.jsRich.read(el); };
   /** Buleti iz polja: svaki red je jedan bulet. */
   var bullets = function (el, pre) {
     return md(el).split('\n').map(function (l) { return l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim(); }).filter(Boolean).map(function (l) { return '- ' + (pre || '') + l; });
@@ -117,6 +113,7 @@
     box.classList.add('ed');
     if (window.jsTipHide) window.jsTipHide(); // dugme nestaje, pa i njegov oblačić
     slot.hidden = true; slot.after(bar);
+    if (bar._menu) (box.classList.contains('st') ? q('header', box) : q('.ch', box))[box.classList.contains('st') ? 'append' : 'after'](bar._menu);
     var was = null, busy = false;
     ed = {
       box: box,
@@ -134,48 +131,45 @@
   }
 
   function editPart(box) {
-    var part = box.getAttribute('data-part'), e = q('[data-e]', box), kind = e.getAttribute('data-e'), before = box.innerHTML, bar = tools(kind !== 'numbers', false);
+    var part = box.getAttribute('data-part'), e = q('[data-e]', box), kind = e.getAttribute('data-e'), before = box.innerHTML, bar = tools(kind !== 'numbers');
     var read = {
-      list: function () { return bullets(e).join('\n'); },
+      text: function () { return md(e); },
       numbers: function () { return all('li', e).map(function (li) { var n = line(q('[data-n]', li)), l = line(q('[data-l]', li)); return n && l ? '- ' + n + ' | ' + l : ''; }).filter(Boolean).join('\n'); },
-      roles: function () {
-        return all(':scope > li', e).map(function (li) {
-          var f = function (k) { return q('[data-r="' + k + '"]', li); }, w = bullets(f('wins')), t = line(f('title'));
-          return t || w.length ? '### ' + [t || '[pozicija]', line(f('company')), line(f('period'))].join(' | ') + (w.length ? '\n' + w.join('\n') : '') : '';
-        }).filter(Boolean).join('\n');
-      },
+      roles: function () { return JSON.stringify(all('[data-r="wins"]', e).map(md)); },
     }[kind];
     var ready = begin(box, q('[data-edit]', box), bar, read, function (body) {
-      return post('/talk/deo', { part: part, body: body }).then(function () { return refresh(); });
+      return post('/talk/deo', kind === 'roles' ? { part: part, roles: JSON.parse(body) } : { part: part, body: body }).then(function () { return refresh(); });
     }, function () { box.innerHTML = before; box.classList.remove('ed'); });
     if (!ready) return;
 
     var X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
     function row(li) {
-      if (kind === 'roles') { all('[data-r]:not([data-r="wins"])', li).forEach(plain); rich(q('[data-r="wins"]', li), true); }
-      else { plain(q('[data-n]', li)); plain(q('[data-l]', li)); }
+      plain(q('[data-n]', li)); plain(q('[data-l]', li));
       var x = document.createElement('button'); x.type = 'button'; x.className = 'tt-pen tt-x'; x.innerHTML = X; x.setAttribute('aria-label', 'Ukloni');
       x.addEventListener('click', function () { li.remove(); });
       li.appendChild(x);
     }
-    if (kind === 'list') rich(e, true);
+    var add = null;
+    if (kind === 'text') rich(e);
+    else if (kind === 'roles') all('[data-r="wins"]', e).forEach(function (x) { rich(x); });
     else {
       all(':scope > li', e).forEach(row);
-      var add = document.createElement('button');
-      add.type = 'button'; add.className = 'btn btn-line btn-sm tt-add'; add.textContent = kind === 'roles' ? 'Dodaj poziciju' : 'Dodaj broj';
+      add = document.createElement('button');
+      add.type = 'button'; add.className = 'btn btn-line btn-sm tt-add'; add.textContent = 'Dodaj broj';
       add.addEventListener('click', function () {
         var li = document.createElement('li');
-        li.innerHTML = kind === 'roles' ? '<span class="tt-p" data-r="period" data-ph="Od – Do"></span><div><h3 data-r="title" data-ph="Pozicija"></h3><span class="faint tt-co" data-r="company" data-ph="Firma"></span><div data-r="wins" data-ph="Najviše 3 rezultata"></div></div>' : '<b data-n data-ph="50%"></b><span data-l data-ph="Šta znači"></span>';
-        e.appendChild(li); row(li); caret(q(kind === 'roles' ? '[data-r="title"]' : '[data-n]', li));
+        li.innerHTML = '<b data-n data-ph="50%"></b><span data-l data-ph="Šta znači"></span>';
+        e.appendChild(li); row(li); caret(q('[data-n]', li));
       });
       e.after(add);
     }
     ready();
-    caret(kind === 'list' ? e.querySelector('li:last-child') : q('[contenteditable]', e) || add);
+    var first = kind === 'text' ? e : q('[contenteditable]', e) || add;
+    caret(first.lastElementChild && kind !== 'numbers' ? first.lastElementChild : first);
   }
 
   function editStory(st) {
-    var id = st.getAttribute('data-st'), fresh = id === 'nova', bar = tools(true, true);
+    var id = st.getAttribute('data-st'), fresh = id === 'nova', bar = tools(true);
     var fields = ['situation', 'task', 'action', 'result'], lists = all('[data-l]', st);
     var buls = function () { return lists.map(function (l) { return bullets(l, l.getAttribute('data-l').toUpperCase() + ': ').join('\n'); }).filter(Boolean).join('\n'); };
     var read = function () {

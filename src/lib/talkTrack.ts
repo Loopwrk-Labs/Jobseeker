@@ -5,20 +5,22 @@
 //   ## Brojke            - 50% | šta znači
 //   ## Priča <id>        - S: … / - T: … / - A: … / - R: …   (id iz tabele stories)
 // Deo koji još nije napisan računa se iz profila, CV-a i priča, pa strana nikad nije prazna.
+import { richLines, stripRich } from './richText';
 import { parseProfile, resultItems } from './profileDoc';
 
 export type StarKey = 's' | 't' | 'a' | 'r';
 export type StarBullets = Record<StarKey, string[]>;
-export interface TalkRole { title: string; company: string; period: string; wins: string[] }
+export interface TalkRole { title: string; company: string; period: string; wins: string[]; md?: string }
 export interface TalkNumber { n: string; l: string }
-export interface TalkDoc { intro: string[]; roles: TalkRole[]; numbers: TalkNumber[]; stories: Map<number, StarBullets> }
+/** md je tekst sa oblikovanjem kako ga je korisnik sredio; intro i wins su isti redovi za poređenje i brojanje. */
+export interface TalkDoc { intro: string[]; introMd: string; roles: TalkRole[]; numbers: TalkNumber[]; stories: Map<number, StarBullets> }
 export interface Note { id: number; title: string; raw: string }
 export interface StoryText { id: number; title: string; tags: string | null; situation: string | null; task: string | null; action: string | null; result: string | null }
 
 const bullet = (l: string) => /^\s*[-*•]\s+(.+)$/.exec(l)?.[1].trim() ?? null;
 /** Bulet čuva podebljano i kurziv (korisnik ih stavlja olovčicom na strani), ostalo oblikovanje otpada. */
 const keep = (x: string) => x.replace(/`/g, '').replace(/\[([^\]]+)\]\((?:https?:|mailto:)[^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
-const plain = (x: string) => x.replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\((?:https?:|mailto:)[^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+const plain = (x: string) => stripRich(x).replace(/`/g, '').replace(/\[([^\]]+)\]\((?:https?:|mailto:)[^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
 
 function sections(md: string): { h: string; lines: string[] }[] {
   const out: { h: string; lines: string[] }[] = [];
@@ -31,7 +33,7 @@ function sections(md: string): { h: string; lines: string[] }[] {
 }
 
 export function parseTalk(md: string): TalkDoc {
-  const d: TalkDoc = { intro: [], roles: [], numbers: [], stories: new Map() };
+  const d: TalkDoc = { intro: [], introMd: '', roles: [], numbers: [], stories: new Map() };
   for (const { h, lines } of sections(md)) {
     const story = /^pri[cč]a\s+#?(\d+)/i.exec(h);
     if (story) {
@@ -41,7 +43,7 @@ export function parseTalk(md: string): TalkDoc {
         if (m) st[m[1].toLowerCase() as StarKey].push(keep(m[2]));
       }
       if (st.s.length + st.t.length + st.a.length + st.r.length) d.stories.set(Number(story[1]), st);
-    } else if (/^uvod/i.test(h)) d.intro = lines.map(bullet).filter((x): x is string => !!x).map(keep);
+    } else if (/^uvod/i.test(h)) { d.introMd = lines.join('\n').trimEnd(); d.intro = richLines(d.introMd); }
     else if (/^brojke/i.test(h)) {
       for (const l of lines) {
         const [n, ...rest] = (bullet(l) ?? '').split('|').map((x, i) => (i ? keep(x) : plain(x)));
@@ -50,9 +52,10 @@ export function parseTalk(md: string): TalkDoc {
     } else if (/^karijera/i.test(h)) {
       for (const l of lines) {
         const r = /^###\s+(.+)$/.exec(l);
-        if (r) { const [title, company = '', period = ''] = r[1].split('|').map((x) => x.trim()); d.roles.push({ title, company, period, wins: [] }); }
-        else { const b = bullet(l); if (b && d.roles.length) d.roles[d.roles.length - 1].wins.push(keep(b)); }
+        if (r) { const [title, company = '', period = ''] = r[1].split('|').map((x) => x.trim()); d.roles.push({ title, company, period, wins: [], md: '' }); }
+        else if (d.roles.length && l.trim()) d.roles[d.roles.length - 1].md += `${l.trimEnd()}\n`;
       }
+      for (const x of d.roles) x.wins = richLines(x.md ?? '');
     }
   }
   return d;
@@ -124,14 +127,16 @@ export function talkView(md: string, profile: string, cv: string, stories: Story
   const d = parseTalk(md), p = parseProfile(profile ?? '');
   const results = resultItems(p.fixed.results.body).map(plain);
   const roles = d.roles.length ? d.roles : rolesFromCv(cv).length ? rolesFromCv(cv) : rolesFromCv(profile);
+  const asMd = (l: string[]) => l.map((x) => `- ${x}`).join('\n');
+  const intro = d.intro.length ? d.intro : sentences(p.fixed.summary.body).slice(0, 4).map((x) => shorten(x, 14));
   return {
-    intro: d.intro.length ? d.intro : sentences(p.fixed.summary.body).slice(0, 4).map((x) => shorten(x, 14)),
-    roles,
+    intro, introMd: d.intro.length ? d.introMd : asMd(intro),
+    roles: roles.map((x) => ({ ...x, md: x.md ?? asMd(x.wins) })),
     numbers: d.numbers.length ? d.numbers : results.map((r) => ({ n: bigNumber(r) ?? '', l: shorten(r, 11) })).filter((x) => x.n).slice(0, 5),
     stories: stories.map((s) => {
       const own = d.stories.get(s.id), b = own ?? starFallback(s);
       const all = [...b.s, ...b.t, ...b.a, ...b.r].join(' ');
-      return { id: s.id, title: s.title, b, big: bigNumber(b.r.join(' ').replace(/\[[^\]]*\]|\*/g, '')), gaps: (all.match(/\[[^\]]{3,}\]/g) ?? []).length, own: !!own };
+      return { id: s.id, title: s.title, b, big: bigNumber(stripRich(b.r.join(' ')).replace(/\[[^\]]*\]|\*/g, '')), gaps: (all.match(/\[[^\]]{3,}\]/g) ?? []).length, own: !!own };
     }),
     written: d.intro.length > 0 || d.roles.length > 0 || d.stories.size > 0,
   };
@@ -145,8 +150,9 @@ Sve sa note_id je PREDLOG: na strani se ništa ne menja dok ga korisnik ne potvr
 /** Sve što AI treba da napiše ili dopuni talk track, u jednom pozivu (read_rules, keys ["talk_track"]). */
 export function talkForAgent(md: string, profile: string, cv: string, stories: StoryText[], notes: Note[] = []): string {
   return [
-    `PRAVILA: Talk track korisnik čita TOKOM razgovora za posao. Piši na engleskom, samo bulete, nikad rečenice u pasusu. Jedan bulet = jedna misao, najviše 8 reči, glagol na početku. Uvod 3–4 buleta. Karijera: za svaku poziciju „### Naziv | Firma | Od – Do“ i najviše 3 najjača rezultata. Brojke: „- 50% | šta znači“, najviše 5. Priča: najviše 2 S, 1 T, 3 A, 2 R; bar jedan R sa brojem.
+    `PRAVILA: Talk track korisnik čita TOKOM razgovora za posao. Piši na engleskom, samo bulete, nikad rečenice u pasusu. Jedan bulet = jedna misao, najviše 8 reči, glagol na početku. Uvod 3–4 buleta. Karijera: za svaku poziciju „### Naziv | Firma | Od – Do“ pa opis te pozicije; kad opis još ne postoji, najviše 3 najjača rezultata. Brojke: „- 50% | šta znači“, najviše 5. Priča: najviše 2 S, 1 T, 3 A, 2 R; bar jedan R sa brojem.
 Ništa ne izmišljaj: samo ono što piše u profilu, CV-u i pričama ispod, brojevi tačno kako su napisani. Gde fali podatak stavi [zagradu], npr. „[broj lokacija]“. Poverljiva imena klijenata zameni opisom.
+ŠTA JE KORISNIK SAM SREDIO: pravila o dužini važe samo za ono što ti pišeš prvi put. Postojeće redove u Uvodu i Karijeri i ceo tekst priča ne skraćuj, ne spajaj i ne briši; prepiši ih tačno, sa detaljima, uvlačenjem i oznakama oblikovanja (<b>, <u>, <big>, <red>, <myellow>, <center>…), i dodaj samo novo. Nazive pozicija, firme i periode ne menjaj.
 UPIS: update_profile sa section "talk_track", title = deo („Uvod“, „Karijera“, „Brojke“ ili „Priča <id>“) i content = buleti tog dela. Jedan poziv po delu. Buleti priče počinju sa „S: “, „T: “, „A: “ ili „R: “.`,
     ...(notes.length ? [NOTE_RULES] : []),
     `===== Sada upisano =====\n${md.trim() || '(prazno)'}`,
@@ -265,8 +271,15 @@ export function partLines(v: TalkView, part: string): string[] {
 }
 /** Šta predlog menja: novi redovi, oni koji ostaju i oni koji nestaju. */
 export function diffLines(before: string[], body: string): { t: string; k: 'new' | 'same' | 'gone' }[] {
-  const after = body.replace(/\r/g, '').split('\n').map((l) => (bullet(l) ?? l.replace(/^#+\s*/, '')).trim()).filter(Boolean).map(keep);
+  const after = body.replace(/\r/g, '').split('\n').map((l) => l.replace(/^#+\s*|^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean).map(keep);
   const n = (t: string) => plain(t).toLowerCase().replace(/\s*\|\s*/g, '|');
   const had = new Set(before.map(n)), has = new Set(after.map(n));
   return [...after.map((t) => ({ t, k: had.has(n(t)) ? ('same' as const) : ('new' as const) })), ...before.filter((t) => !has.has(n(t))).map((t) => ({ t, k: 'gone' as const }))];
+}
+
+/** Karijera: korisnik na strani menja samo opise. Nazivi, firme i periodi ostaju kakvi jesu. */
+export async function saveCareer(db: D1Database, texts: string[]): Promise<boolean> {
+  const t = await loadTalk(db), { roles } = talkView(t.md, t.profile, t.cv, t.stories);
+  if (!roles.length || roles.length !== texts.length) return false;
+  return saveTalkPart(db, 'Karijera', roles.map((r, i) => `### ${[r.title, r.company, r.period].join(' | ')}\n${texts[i]}`).join('\n'));
 }

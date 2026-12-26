@@ -3,6 +3,7 @@
  * main CV. Suggests to bring forward skills Alex has (CV/profile/STAR) but shows weakly, and flags
  * in-demand skills he has not written down anywhere — those are never added automatically.
  */
+import { stripRich } from './richText';
 import { variantsFor } from './ats';
 
 export type KwState = 'prominent' | 'tools' | 'body' | 'missing';
@@ -60,7 +61,7 @@ export async function marketDemand(db: D1Database, limit = 60): Promise<{ rows: 
   }
   const md = (cv?.content ?? '').toLowerCase();
   const s = sections(md);
-  const knowledge = `${(prof?.value ?? '').toLowerCase()}\n${(stories?.t ?? '').toLowerCase()}`;
+  const knowledge = `${(prof?.value ?? '').toLowerCase()}\n${stripRich(stories?.t ?? '').toLowerCase()}`;
   // Only the 30 most-asked keywords get checked against the CV.
   const top = [...count.values()].sort((a, b) => b.n - a.n).slice(0, 30);
   const rows: KwRow[] = top.map(({ label, n }) => {

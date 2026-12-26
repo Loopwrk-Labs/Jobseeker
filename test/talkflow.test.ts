@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import worker from '../src/index';
 import { addJob, freshDb, setting } from './helpers/d1';
 import { normTitle, similarTitle } from '../src/modules/mcp/mail';
+import { richHtml, richInline, stripRich } from '../src/lib/richText';
 import { diffLines, loadProposals, parseTalk, waitingNotes } from '../src/lib/talkTrack';
 
 const T = 'vlasnikov-tajni-token-0123456789', T1 = 'testerov-tajni-token-01234567890';
@@ -47,9 +48,21 @@ describe('strana', () => {
   });
   it('tekst korisnika nikad ne postaje HTML', async () => {
     await call('/talk/deo', { part: 'Uvod', body: '- <img src=x onerror=alert(1)> **<script>x</script>**' });
-    await call('/talk/prica', { id: 3, title: '<b>x</b>', situation: '<svg onload=alert(1)>', action: '[<i>a</i> praznina]' });
+    await call('/talk/prica', { id: 3, title: '<b>x</b>', situation: '<svg onload=alert(1)>', action: '[<em>a</em> praznina]' });
     const h = await (await call('/talk')).text();
-    expect(h).not.toMatch(/<img src=x|<script>x|<svg onload|<b>x<\/b>|<i>a<\/i>/);
+    expect(h).not.toMatch(/<img src=x|<script>x|<svg onload|<b>x<\/b>|<em>a<\/em>/);
+  });
+  it('Karijera: menjaju se samo opisi, sa detaljima i oblikovanjem', async () => {
+    const t = '<big>Šta sam vodio</big>\n- <red><b>Cut</b></red> time by 50%\n  - detalj uvučen\n1. prvo\n### lažna pozicija | X | Y';
+    expect((await call('/talk/deo', { part: 'Karijera', roles: [t] })).status).toBe(200);
+    const [r, ...more] = parseTalk(await md()).roles;
+    expect(more).toEqual([]); expect(r).toMatchObject({ title: 'Head', company: 'NCR', period: '2021 – 2026' });
+    expect(r.wins).toEqual(['<big>Šta sam vodio</big>', '<red><b>Cut</b></red> time by 50%', 'detalj uvučen', 'prvo', 'lažna pozicija | X | Y']);
+    const h = await (await call('/talk')).text();
+    expect(h).toContain('<li><font color="#c81e00"><b>Cut</b></font> time by 50%</li><ul><li>detalj uvučen</li></ul>');
+    expect((await call('/talk/deo', { part: 'Karijera', roles: ['a', 'b'] })).status).toBe(409);
+    expect((await call('/talk/deo', { part: 'Karijera', body: '### Drugo | X | Y' })).status).toBe(400);
+    expect(await tool('read_rules', { keys: ['talk_track'] })).toContain('ŠTA JE KORISNIK SAM SREDIO');
   });
   it('priča: izmena, nova, brisanje; nedirani buleti ostaju', async () => {
     await call('/talk/prica', { id: 3, title: 'War room 2', situation: 'Big **chain**.', task: 'T', action: 'A', result: 'R' });
@@ -132,5 +145,16 @@ describe('ponovo objavljen oglas', () => {
   it('nivo pravi razliku, a „remote“ i oznake pola ne', () => {
     expect(normTitle('Project Manager (m/w/d) – Remote, Full-time')).toBe('project manager'); expect(normTitle('Project Manager (Berlin)')).toBe('project manager berlin');
     expect(similarTitle('project manager', 'senior project manager')).toBe(false); expect(similarTitle('project manager ai', 'project manager ai first venture')).toBe(true); expect(similarTitle('manager', 'project manager')).toBe(false);
+  });
+});
+
+describe('oblikovan tekst', () => {
+  it('oznake se uvek zatvore, a nepoznate ostaju tekst', () => {
+    expect(richInline('<b>a <red>b</b> c')).toBe('<b>a <font color="#c81e00">b</font></b> c');
+    expect(richInline('</u>x <script>')).toBe('x &lt;script&gt;');
+    expect(richInline('[a](javascript:alert(1)) [b](https://x.rs/?a=1&b=2)')).toBe('[a](javascript:alert(1)) <a href="https://x.rs/?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">b</a>');
+    expect(richInline('[c](https://x.rs/" onclick="alert(1))')).not.toContain('<a ');
+    expect(richHtml('<center>x\n  y')).toBe('<p style="text-align: center;">x</p><blockquote><p>y</p></blockquote>');
+    expect(stripRich('<red>**50%**</red>')).toBe('50%');
   });
 });

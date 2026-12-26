@@ -9,18 +9,15 @@ import { Layout } from '../../views/layout';
 import { InkNote } from '../../views/helpers';
 import { Icon, Mi, ToneDot } from '../../views/icon';
 import { AskClaude, PROMPTS } from '../../lib/claude';
-import { renderMarkdown } from '../../lib/markdown';
-import { NEW_STORY, TALK_PART, acceptProposal, diffLines, loadProposals, loadTalk, partLines, rejectProposal, saveTalkPart, storyFields, talkView, waitingNotes, type Note, type Proposal, type StarKey, type StoryText, type TalkView } from '../../lib/talkTrack';
+import { richBody, richHtml, richInline, stripRich } from '../../lib/richText';
+import { NEW_STORY, TALK_PART, acceptProposal, diffLines, loadProposals, loadTalk, partLines, rejectProposal, saveCareer, saveTalkPart, storyFields, talkView, waitingNotes, type Note, type Proposal, type StarKey, type StoryText, type TalkView } from '../../lib/talkTrack';
 import { toLatin } from '../../lib/latin';
 
 type Vars = { user: SessionUser | null };
 export const talkRoutes = new Hono<{ Bindings: Env; Variables: Vars }>();
 
-const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** [praznina] je podvučena, da se odmah vidi šta fali. */
-const gaps = (html: string) => html.replace(/\[([^\]<>]{3,})\]/g, '<mark class="gap">[$1]</mark>');
-const B = ({ t }: { t: string }) => raw(gaps(esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<i>$2</i>')));
-const Rich = ({ t }: { t: string | null }) => raw(t ? gaps(renderMarkdown(t, { breaks: true })) : '');
+const B = ({ t }: { t: string }) => raw(richInline(t));
+const Rich = ({ t }: { t: string | null }) => raw(richHtml(t ?? ''));
 const plural = (n: number, a: string, b: string, c: string) => { const d = n % 10, h = n % 100; return d === 1 && h !== 11 ? a : d >= 2 && d <= 4 && (h < 12 || h > 14) ? b : c; };
 
 const STAR: [StarKey, string, 'situation' | 'task' | 'action' | 'result'][] = [['s', 'Situation', 'situation'], ['t', 'Task', 'task'], ['a', 'Action', 'action'], ['r', 'Result', 'result']];
@@ -64,7 +61,7 @@ function StorySheet({ st, v }: { st?: StoryText; v?: TalkView['stories'][number]
         <h2 data-f="title" data-ph="Naslov priče">{st?.title ?? ''}</h2>
         {v?.big && <b class="st-n">{v.big}</b>}
         <div class="st-a">
-          {st && <button type="button" class="tt-pen" data-copy-text={[st.title, ...STAR.map(([, n, k]) => `${n}: ${(st[k] ?? '').replace(/\*\*/g, '')}`)].join('\n\n')} aria-label="Kopiraj" title="Kopiraj"><Mi n="kopiraj" /></button>}
+          {st && <button type="button" class="tt-pen" data-copy-text={[st.title, ...STAR.map(([, n, k]) => `${n}: ${stripRich(st[k] ?? '')}`)].join('\n\n')} aria-label="Kopiraj" title="Kopiraj"><Mi n="kopiraj" /></button>}
           {st && <Pen what={st.title} />}
           <button type="button" class="tt-pen" data-close aria-label="Zatvori"><Icon n="x" /></button>
         </div>
@@ -74,7 +71,7 @@ function StorySheet({ st, v }: { st?: StoryText; v?: TalkView['stories'][number]
           <section>
             <span class="st-k" title={name}>{k.toUpperCase()}</span>
             <div>
-              <div class="st-t" data-f={col} data-ph={name}><Rich t={st?.[col] ?? null} /></div>
+              <div class="st-t rt" data-f={col} data-ph={name}><Rich t={st?.[col] ?? null} /></div>
               <div class="st-l"><small>Na kartici</small><div data-l={k} data-ph="Kratki buleti"><Bullets list={v?.b[k] ?? []} /></div></div>
             </div>
           </section>
@@ -130,20 +127,20 @@ talkRoutes.get('/talk', async (c) => {
 
           <section class="panel tt-intro" data-part="Uvod">
             <div class="ch"><h2>Uvod</h2><Pen what="Uvod" tip /></div>
-            <div data-e="list" data-ph="Tell me about yourself: 3–4 kratka buleta"><Bullets list={v.intro} /></div>
+            <div class="rt" data-e="text" data-ph="Tell me about yourself"><Rich t={v.introMd} /></div>
           </section>
 
           <section class="panel tt-car" data-part="Karijera">
-            <div class="ch"><h2>Karijera</h2><Pen what="Karijera" tip /></div>
+            <div class="ch"><h2>Karijera</h2>{v.roles.length > 0 && <Pen what="Karijera" tip />}</div>
             <ol data-e="roles">
               {v.roles.map((r, i) => (
                 <li>
-                  <span class="tt-p" data-r="period" data-ph="Od – Do">{r.period}</span>
-                  <div><h3 data-r="title" data-ph="Pozicija">{r.title}</h3><span class={`faint tt-co${!r.company || r.company === v.roles[i - 1]?.company ? ' rep' : ''}`} data-r="company" data-ph="Firma" data-pii>{r.company}</span><div data-r="wins" data-ph="Najviše 3 rezultata"><Bullets list={r.wins} /></div></div>
+                  <span class="tt-p">{r.period}</span>
+                  <div><h3>{r.title}</h3><span class={`faint tt-co${!r.company || r.company === v.roles[i - 1]?.company ? ' rep' : ''}`} data-pii>{r.company}</span><div class="rt" data-r="wins" data-ph="Šta si radio i postigao"><Rich t={r.md ?? null} /></div></div>
                 </li>
               ))}
             </ol>
-            {v.roles.length === 0 && <p class="faint">Nisam našao pozicije u CV-u. Dodaj ih olovčicom ili ih ispričaj.</p>}
+            {v.roles.length === 0 && <p class="faint">Nisam našao pozicije u CV-u. Dodaj CV u CV i materijali, ili ih ispričaj crvenim dugmetom.</p>}
           </section>
 
           <section class="tus tt-num" aria-label="Brojke" data-part="Brojke">
@@ -182,7 +179,7 @@ talkRoutes.get('/talk', async (c) => {
         </dialog>
       </div>
       <script src="/coverflow.js" defer></script>
-      <script src="/profile-edit.js" defer></script>
+      <script src="/richtext.js" defer></script>
       <script src="/talktrack.js" defer></script>
     </Layout>,
   );
@@ -206,7 +203,11 @@ const body = async (c: any): Promise<Record<string, any>> => { try { const j = a
 talkRoutes.post('/talk/deo', async (c) => {
   const b = await body(c), part = String(b.part ?? '');
   if (!TALK_PART.test(part) || /^pri/i.test(part)) return c.json({ error: 'Nepoznat deo.' }, 400);
-  if (!(await saveTalkPart(c.env.DB, part, String(b.body ?? '').slice(0, 8000)))) return c.json({ error: 'Nije sačuvano, probaj ponovo.' }, 409);
+  if (/^karijera$/i.test(part)) {
+    if (!Array.isArray(b.roles)) return c.json({ error: 'Fali opis pozicija.' }, 400);
+    return (await saveCareer(c.env.DB, b.roles.map((x: unknown) => richBody(x)))) ? c.json({ ok: true }) : c.json({ error: 'Pozicije su se u međuvremenu promenile. Kopiraj tekst, osveži stranu i probaj ponovo.' }, 409);
+  }
+  if (!(await saveTalkPart(c.env.DB, part, richBody(b.body)))) return c.json({ error: 'Nije sačuvano, probaj ponovo.' }, 409);
   return c.json({ ok: true });
 });
 /** Priča: ceo tekst i, ako su menjani, buleti sa kartice. Bez id pravi novu. */
